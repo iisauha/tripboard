@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Boundary } from './trip/Boundary'
 import { cards, offlineCards } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
@@ -30,7 +31,8 @@ export function TripPage({ userId }: { userId: string }) {
       <QuickActions view={view} />
       <div className="cards">
         {savedAt && <p className="offline" role="status">You're looking at the copy saved on this device {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
-        {(savedAt ? offlineCards : cards).map((Card, i) => <Card key={i} view={view} />)}
+        {(savedAt ? offlineCards : cards).map((Card, i) =>
+          <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}
       </div>
       <Sheets open={open} view={view} onClose={() => setOpen(null)} />
     </main>

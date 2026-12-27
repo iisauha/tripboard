@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { PlacePicker, type Picked } from './maps/PlacePicker'
+import { hasPosition } from './maps/routes'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 import { clock, longDay } from './time'
@@ -24,6 +26,10 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
   const [day, setDay] = useState(item ? item.day ?? '' : openDay)
   const [time, setTime] = useState(hm(item?.start_time))
   const [plan, setPlan] = useState(item?.plan ?? 'A')
+  const [title, setTitle] = useState(item?.title ?? '')
+  const [address, setAddress] = useState(item?.address ?? '')
+  const [spot, setSpot] = useState({ lat: item?.lat ?? null, lng: item?.lng ?? null })
+  const foundTitle = useRef('')
   const [links, setLinks] = useState(() => {
     const saved = item ? [item.url, ...(item.links ?? [])].filter((u): u is string => Boolean(u)) : []
     return saved.length ? saved : ['']
@@ -37,6 +43,16 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     if (!item || !sameDay(item)) return others.at(-1)?.id ?? ''
     const sorted = sortDay(items.filter(sameDay))
     return sorted[sorted.findIndex((i) => i.id === item.id) - 1]?.id ?? ''
+  }
+
+  // Fills in what the search found, and keeps a name the person typed.
+  function pick(p: Picked) {
+    const found = p.title?.slice(0, 200)
+    if (found && (!title.trim() || title === foundTitle.current)) { foundTitle.current = found; setTitle(found) }
+    if (p.address) setAddress(p.address.slice(0, 300))
+    if (p.lat !== undefined && p.lng !== undefined) setSpot({ lat: p.lat, lng: p.lng })
+    const { url } = p
+    if (url) setLinks((old) => old.includes(url) || (old.length >= MAX_LINKS && old.at(-1)) ? old : [...old.filter(Boolean), url])
   }
 
   async function save(e: FormEvent<HTMLFormElement>) {
@@ -53,11 +69,12 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
         kind: text('kind'), day: day || null, start_time: time || null, end_time: time ? text('end') : null,
         position: placeable ? positionAfter(others, text('after') ?? '') : item?.position ?? 0,
       }),
-      title: text('title'), status: text('status'), plan, optional: f.has('optional'),
-      reserved_time: text('reserved'), address: text('address'), notes: text('notes'),
+      title: title.trim(), status: text('status'), plan, optional: f.has('optional'),
+      reserved_time: text('reserved'), address: address.trim() || null, notes: text('notes'),
       travel_mode: text('mode'), travel_minutes: minutes ? Number(minutes) : null, travel_note: text('travelNote'),
       url: url ?? null, links: more,
       cost_per_person: cost ? Number(cost) : null, currency: cost ? text('currency')?.toUpperCase() : null,
+      ...(spot.lat !== (item?.lat ?? null) || spot.lng !== (item?.lng ?? null) ? spot : {}),
       cost_estimated: Boolean(cost) && f.has('estimated'),
     }
     setBusy(true)
@@ -86,8 +103,10 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
           {!isFlight && <div className="wide kinds" role="radiogroup" aria-label="Type">
             {kinds.map(([k, l]) => <label key={k}><input type="radio" name="kind" value={k} defaultChecked={k === (item?.kind ?? kind)} />
               <span className={`badge ${k}`}><Icon name={k} /></span>{l}</label>)}</div>}
-          <label className="wide">Name<input name="title" required maxLength={200} defaultValue={item?.title} /></label>
-          <label className="wide">Address<input name="address" maxLength={300} defaultValue={item?.address ?? ''} /></label>
+          {canEdit && !isFlight && <PlacePicker near={items.filter((i) => i.day === day).find(hasPosition) ?? items.find(hasPosition)} onPick={pick} />}
+          <label className="wide">Name<input name="title" required maxLength={200} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="wide">Address<input name="address" maxLength={300} value={address}
+            onChange={(e) => { setAddress(e.target.value); setSpot({ lat: null, lng: null }) }} /></label>
 
           {!isFlight && <>
             <label className="wide">Day<select value={day} onChange={(e) => setDay(e.target.value)}>

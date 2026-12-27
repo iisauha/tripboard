@@ -1,6 +1,7 @@
 import { Badge, Icon } from '../Icon'
 import { clock } from '../time'
 import type { Item, TravelMode } from '../supabase'
+import { legEstimate, legUrl, routeStops } from '../maps/routes'
 import { linkName, linksOf, mapsSearch } from './links'
 import { shortBy } from './order'
 import type { TripView } from './view'
@@ -16,17 +17,23 @@ const length = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m 
 
 function Leg({ item, prev }: { item: Item; prev?: Item }) {
   const { travel_mode: mode, travel_minutes: mins, travel_note: note } = item
-  if (!mode && !mins && !note) return null
+  const routed = prev && routeStops([prev, item]).length === 2 ? legUrl(prev, item, mode ?? 'walk') : null
+  const guess = prev && !mins ? legEstimate(prev, item) : null
+  if (!mode && !mins && !note && !guess) return null
   const label = mode ? travelModes.find(([m]) => m === mode)![1] : 'Travel'
   const short = shortBy(prev, item)
+  const walkable = guess && (mode === 'walk' || (!mode && guess.walkMinutes <= 45))
+  const away = guess && (walkable ? `About ${length(Math.max(1, guess.walkMinutes))} walk`
+    : `${mode ? `${label}, about` : 'About'} ${guess.km < 10 ? guess.km.toFixed(1) : Math.round(guess.km)} km`)
   return (
     <li className="leg">
-      <span className="legicon">{mode && <Icon name={mode} />}</span>
+      <span className="legicon">{(mode || walkable) && <Icon name={mode ?? 'walk'} />}</span>
       <span>
-        {mins ? `${length(mins)} ${mode ? byMode[mode] : 'travel'}` : label}
+        {mins ? `${length(mins)} ${mode ? byMode[mode] : 'travel'}` : away ?? label}
         {note && <small>{note}</small>}
         {short > 0 && <small className="tight">{short} min short of what this needs</small>}
       </span>
+      {routed && <a className="directions" href={routed} target="_blank" rel="noopener noreferrer">Directions</a>}
     </li>
   )
 }
