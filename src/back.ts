@@ -7,7 +7,13 @@ const onSheetStep = () => Boolean((window.history.state as { sheet?: boolean } |
 
 const addStep = () => { if (!onSheetStep()) window.history.pushState({ ...window.history.state, sheet: true }, '') }
 
-window.addEventListener('popstate', () => { if (!onSheetStep()) sheets.at(-1)?.() })
+window.addEventListener('popstate', () => {
+  if (onSheetStep()) return
+  // Taken off the list at once, because it slides away before it's gone. Otherwise a quick
+  // second press would do nothing, or leave the trip.
+  sheets.pop()?.()
+  if (sheets.length) addStep()
+})
 
 export function useBackToClose(close: () => void) {
   const latest = useRef(close)
@@ -17,12 +23,10 @@ export function useBackToClose(close: () => void) {
     sheets.push(own)
     addStep()
     return () => {
-      sheets.splice(sheets.indexOf(own), 1)
+      if (sheets.includes(own)) sheets.splice(sheets.indexOf(own), 1)
       // One sheet can hand over to the next, so wait and see whether another opened.
       window.setTimeout(() => {
         if (!sheets.length && onSheetStep()) window.history.back()
-        // Going back closed a sheet on top of this one, which still needs its own step.
-        if (sheets.length) addStep()
       })
     }
   }, [])

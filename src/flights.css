@@ -1,4 +1,4 @@
-.card.flightcard { container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 1rem; padding: 1rem var(--pad) .25rem; }
+.flightcard { container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 1rem; padding-top: .5rem; }
 .flightcard .end { min-width: 0; max-width: 8.5rem; overflow-wrap: anywhere; display: grid; align-content: start; color: var(--quiet); font-size: .9375rem; }
 .flightcard .end > span:first-child { color: var(--ink); }
 .flightcard strong { font-size: 1.75rem; line-height: 1.2; color: var(--ink); letter-spacing: -.02em; font-weight: 650; }
@@ -11,8 +11,7 @@
 .flightcard footer p { display: flex; flex-wrap: wrap; gap: .125rem .75rem; padding: .5rem 0 0; }
 .flightcard footer b { color: var(--good); }
 .flightcard footer b.late { color: var(--danger); }
-.flightcard footer button { padding-inline: 0; background: none; color: var(--accent); font-size: .875rem; }
-.flightcard footer div { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.flightcard footer button { justify-self: start; padding-inline: 0; white-space: nowrap; background: none; color: var(--accent); font-size: .875rem; }
 @container (min-width: 32rem) { .flightcard footer { grid-template-columns: minmax(0, 1fr) auto; } .flightcard footer p { padding-block: .375rem; } }
 .flightcard footer small { grid-column: 1 / -1; padding-bottom: .375rem; font-size: .75rem; }
 
