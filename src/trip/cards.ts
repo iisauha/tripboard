@@ -5,6 +5,7 @@ import { ToBookCard } from './ListCards'
 import { DocumentsCard } from '../tools/DocumentsCard'
 import { ExpensesCard } from '../tools/ExpensesCard'
 import { IdeasCard, VoteCard } from '../tools/IdeasCard'
+import { JournalCard } from '../tools/JournalCard'
 import { ListsCard } from '../tools/ListsCard'
 import { TakeAlongCard } from '../tools/TakeAlongCard'
 import type { TripView } from './view'
@@ -20,6 +21,7 @@ export const cards: ComponentType<{ view: TripView }>[] = [
   ExpensesCard,
   DocumentsCard,
   ListsCard,
+  JournalCard,
   AllFlights,
   TakeAlongCard,
 ]

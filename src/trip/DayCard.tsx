@@ -3,6 +3,7 @@ import { Badge } from '../Icon'
 import { DayMap } from '../maps/DayMap'
 import { DayRoute } from '../maps/DayRoute'
 import { longDay, weekdayOf } from '../time'
+import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
 import { sortDay } from './order'
 import { Timeline } from './Timeline'
@@ -22,6 +23,7 @@ function Day({ day, view, map }: { day: string; view: TripView; map?: boolean })
       {map && <div className="daymapbox">
         <Boundary key={day} message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>
         <DayRoute items={places} />
+        <Reorder key={`order-${day}`} day={day} items={planA} view={view} />
       </div>}
     </>
   )

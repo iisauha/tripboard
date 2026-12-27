@@ -1,6 +1,7 @@
 import { supabase } from '../supabase'
 
 export const BUCKET = 'trip-files'
+export const PHOTOS = 'trip-photos'
 export const MAX_BYTES = 10 * 1024 * 1024
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic']
 
@@ -18,8 +19,8 @@ export async function fileType(file: Blob): Promise<string | null> {
 
 // Pages opened from a downloaded file run with this app's rights, so the type
 // comes from our own list and must match the contents. Never from the server's reply.
-export async function download(path: string, type: string, title: string) {
-  const { data, error } = await supabase.storage.from(BUCKET).download(path)
+export async function download(path: string, type: string, title: string, bucket = BUCKET) {
+  const { data, error } = await supabase.storage.from(bucket).download(path)
   if (error || !ALLOWED.includes(type) || (await fileType(data)) !== type) return null
   const ending = type === 'application/pdf' ? 'pdf' : type === 'image/jpeg' ? 'jpg' : type.slice(6)
   return new File([data], `${title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim() || 'file'}.${ending}`, { type })

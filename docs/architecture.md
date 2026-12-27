@@ -91,6 +91,13 @@ untrusted there.
   is deleted or a member leaves, the rows go but the stored bytes stay in the private bucket,
   where no user can reach them, until someone clears them in the dashboard.
 
+- **Reordering a day:** stops trade time slots to shorten the straight-line distance. Flights,
+  reservations and stops with no position never move. `reorder_day` saves all of it or nothing, and
+  refuses if anyone edited a stop since. Undo lasts until you leave that day.
+- **Journal:** only the author edits an entry, and the owner can also delete a shared one. Photos
+  are shrunk and redrawn on the device first, which drops their location, and are limited to 300 a trip.
+- **Printing** happens in the browser. Booking codes are left out unless ticked.
+
 ## Offline
 `public/sw.js` stores the app's own files and nothing from other hosts. Trip data is stored on a
 device (IndexedDB) only after someone turns it on for that trip. The copy holds the itinerary,

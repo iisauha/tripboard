@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { calendarFile } from '../src/tools/calendar.ts'
 import { balances, settle, splitEvenly, type Expense } from '../src/tools/money.ts'
+import type { Item } from '../src/supabase.ts'
+import { changesFor, dayLength, shorterOrder, undoFor, usuallyFixed } from '../src/tools/reorder.ts'
+import { sortDay } from '../src/trip/order.ts'
 
 const expense = (paid_by: string, amount: number, shares: Record<string, number>, home_rate = 1): Expense => ({
   id: paid_by + amount, item_id: null, title: 'x', category: 'food', amount, currency: 'EUR', home_rate, spent_on: '2030-06-01',
@@ -32,4 +35,40 @@ test('the calendar file is well formed', () => {
   assert.match(ics, /DTEND;VALUE=DATE:20300701/)
   assert.match(ics, /DESCRIPTION:a\\nb/)
   assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75))
+})
+
+const stop = (id: string, lng: number | null, more: object = {}) => ({
+  id, kind: 'activity', status: 'idea', title: id, lat: lng === null ? null : 0, lng, start_time: null, end_time: null, reserved_time: null,
+  position: 0, travel_minutes: null, travel_note: null, updated_at: `v-${id}`, ...more,
+}) as unknown as Item
+const ids = (items: Item[]) => items.map((i) => i.id).join('')
+const locked = (items: Item[]) => new Set(items.filter(usuallyFixed).map((i) => i.id))
+
+test('a zigzag becomes a line, and fixed stops keep their place', () => {
+  const day = [stop('h', 0, { kind: 'lodging' }), stop('c', 0.3), stop('a', 0.1), stop('b', 0.2), stop('x', null), stop('z', 0.4, { reserved_time: '15:00:00' })]
+  assert.equal(ids(shorterOrder(day, locked(day))), 'habcxz')
+  const pinned = [stop('h', 0, { kind: 'lodging' }), stop('c', 0.3, { reserved_time: '10:00:00' }), stop('b', 0.2), stop('a', 0.1)]
+  assert.equal(shorterOrder(pinned, locked(pinned))[1]!.id, 'c')
+  // Unlocking can't free a reservation.
+  assert.equal(shorterOrder(pinned, new Set())[1]!.id, 'c')
+})
+test('a long day also gets shorter and keeps every stop once', () => {
+  const day = [5, 1, 9, 3, 11, 0, 7, 2, 10, 4, 8, 6].map((n) => stop(String.fromCharCode(97 + n), n / 10))
+  const best = shorterOrder(day, new Set())
+  assert.ok(dayLength(best) < dayLength(day) / 2)
+  assert.equal([...ids(best)].sort().join(''), 'abcdefghijkl')
+})
+test('stops trade time slots, and the result sorts the way it was shown', () => {
+  const day = [stop('h', 0, { kind: 'lodging', start_time: '09:00:00' }), stop('c', 0.3, { start_time: '10:00:00', end_time: '11:00:00', travel_minutes: 12 }), stop('b', 0.2), stop('a', 0.1, { start_time: '14:00:00' }), stop('d', 0.4)]
+  const order = shorterOrder(day, locked(day))
+  assert.equal(ids(order), 'habcd')
+  const changes = changesFor(day, order)
+  const after = day.map((i) => ({ ...i, ...changes.find((c) => c.id === i.id) }))
+  assert.equal(ids(sortDay(after)), 'habcd')
+  assert.equal(after.find((i) => i.id === 'a')!.start_time, '10:00:00')
+  assert.equal(after.find((i) => i.id === 'c')!.travel_minutes, null)
+  assert.ok(!changes.some((c) => c.id === 'h'))
+  const undo = undoFor(day, changes.map((c) => ({ id: c.id, updated_at: 'new' })))
+  const back = after.map((i) => ({ ...i, ...undo.find((c) => c.id === i.id) }))
+  assert.deepEqual(back.map((i) => [i.start_time, i.end_time, i.position, i.travel_minutes]), day.map((i) => [i.start_time, i.end_time, i.position, i.travel_minutes]))
 })

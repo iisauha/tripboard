@@ -1,0 +1,15 @@
+.paper { display: none; }
+@media print {
+  @page { margin: 16mm; }
+  html, body:has(.paper) { background: #fff; min-height: 0; }
+  body:has(.paper) > :not(.paper) { display: none; }
+  .paper { display: block; font-size: 11pt; color: #000; }
+  .paper h1 { font-size: 20pt; }
+  .paper h2 { font-size: 13pt; margin: 6mm 0 1mm; padding-bottom: 1mm; border-bottom: 1px solid #999; break-after: avoid; }
+  .paper table { width: 100%; border-collapse: collapse; }
+  .paper tr { break-inside: avoid; }
+  .paper td { vertical-align: top; padding: 1.5mm 0; }
+  .paper td:first-child { width: 24mm; white-space: nowrap; }
+  .paper td p { font-size: 10pt; color: #333; overflow-wrap: anywhere; }
+  .papernotes { white-space: pre-wrap; }
+}

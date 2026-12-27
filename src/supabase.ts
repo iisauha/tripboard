@@ -29,7 +29,7 @@ export type Member = { user_id: string; role: Role; profiles: { display_name: st
 export type Item = {
   id: string; city_id: string | null; option_group_id: string | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
   url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'; optional: boolean
-  start_time: string | null; end_time: string | null; reserved_time: string | null; position: number
+  start_time: string | null; end_time: string | null; reserved_time: string | null; position: number; updated_at: string
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
   // How you get here from the stop before.
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
