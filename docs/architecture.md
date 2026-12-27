@@ -4,7 +4,7 @@
       |-- Supabase Auth       Google sign-in
       |-- Supabase Postgres   trips, items, bookings; access decided by row-level security
       |-- Supabase Realtime   live edits
-      |-- Edge Functions      hold secret keys (flight lookup)   [not built yet]
+      |-- Edge Functions      hold secret keys (flight lookup)
       |-- OpenFreeMap           map tiles from OpenStreetMap data, no key
       |-- Photon, Nominatim     place search in the same data, no key
       |-- Google Maps links    routes opened from the itinerary order, no key
@@ -60,6 +60,10 @@ untrusted there.
 - **Invites:** random link, works once, expires in 3 days. Only its hash is stored.
 - **Conflicts:** last save wins per row.
 - **Time:** itinerary times are local to the city. Flights store real instants plus both time zones.
+- **Flight lookup:** the `flight-lookup` function checks the sign-in, then the database checks that
+  the person can edit the trip. Answers are saved for up to 7 days (the provider's limit), and
+  calls stop at 180 a month, or 15 a day per person, to stay inside the free plan. Without the
+  `AERODATABOX_RAPIDAPI_KEY` secret, lookup is off and flights are typed in by hand.
 - **Maps:** OpenStreetMap data, because Google's free demo key bans production use and a
   standard key needs a card. If Google is added later, switch search and map together: its
   terms forbid showing Places results on another map, or keeping coordinates past 30 days.
