@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { BASE } from './base'
 import { supabase } from './supabase'
 
 const KEY = 'tripboard.invite'
@@ -7,11 +8,11 @@ const KEY = 'tripboard.invite'
 // The token sits after "#", which browsers never send to a server. It is held
 // in this tab only, so it survives the trip to Google and back.
 export function rememberInvite() {
-  if (window.location.pathname !== '/join') return
+  if (window.location.pathname !== `${BASE}/join`) return
   const token = window.location.hash.slice(1)
   if (!/^[0-9a-f]{64}$/.test(token)) return
   sessionStorage.setItem(KEY, token)
-  window.history.replaceState(null, '', '/join')
+  window.history.replaceState(null, '', `${BASE}/join`)
 }
 
 export function Join() {

@@ -1,6 +1,6 @@
 # Architecture
 
-    Phone or laptop (installable web app, Cloudflare Pages)
+    Phone or laptop (web app on GitHub Pages, under /tripboard/)
       |-- Supabase Auth       Google sign-in
       |-- Supabase Postgres   trips, items, bookings; access decided by row-level security
       |-- Supabase Realtime   live edits
@@ -24,6 +24,17 @@
 
 "Private" means hidden from other users. Whoever administers the Supabase project
 can still read the database, so it is not end-to-end encryption.
+
+## Publishing
+A push to `main` runs every check, then publishes `dist` to GitHub Pages. Pages has no
+rewrites or custom headers, so the build adds `404.html` and `join.html` copies of the app
+and puts the content security policy in a meta tag (`vite.config.ts`). A meta tag cannot
+forbid framing, so the app refuses to start inside a frame. In code, build links from
+`BASE` in `src/base.ts`, never from `/`.
+
+All of one account's GitHub Pages sites share a browser origin. Any other site published
+under the same `github.io` name could read a Tripboard session, so publish nothing
+untrusted there.
 
 ## Decisions
 - **Invites:** random link, works once, expires in 3 days. Only its hash is stored.
