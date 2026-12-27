@@ -91,8 +91,9 @@ untrusted there.
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`) with at most one status, and everything else is in `EventSheet.tsx`.
-- **One day per page** (`src/trip/DayPages.tsx`): only the pages scroll sideways. Up and down the whole screen
-  scrolls, and each day keeps its own place. Only the current day and the two beside it are drawn.
+- **One day per page** (`src/trip/DayPages.tsx`): up and down the whole screen scrolls, and each day keeps its
+  own place. The sideways slide is our own, not browser scroll snapping, which could stop between days on an
+  iPhone. A swipe turns one page, and it always ends on a whole day. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. The other end is that day's

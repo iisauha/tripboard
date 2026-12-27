@@ -7,20 +7,39 @@ const SEEN = 'tripboard:turned-page'
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)) } catch { return true } }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// One day per page, swiped like a book. Only the pages move sideways. Up and down the whole
-// screen scrolls, since a scroller inside a scroller feels stuck on a phone. So that each day
-// still keeps its own place, a neighboring page is held at the height it was left at, and
-// the screen moves there once the page has turned.
+// A drag has to go clearly sideways before the page follows, so reading up and down never moves it.
+const SLACK = 10
+const SIDEWAYS = 1.5
+// The page turns once it is dragged this far, or flicked: at least FLICK px, still moving at SPEED px/ms.
+const FAR = .3
+const FLICK = 40
+const SPEED = .35
+const SLIDE = 300
+
+type Drag = { x: number; y: number; grabbed: number; from: number; px: number; sideways: boolean; trail: { x: number; at: number }[] }
+
+// One day per page, swiped like a book. The sideways movement is done here, not by the
+// browser's scroll snapping, which could stop between two days on an iPhone. The page is always
+// on one day, under a finger, or sliding to one day, and a swipe turns one page at most.
+// Up and down the whole screen scrolls, since a scroller inside a scroller feels stuck on a
+// phone. So that each day still keeps its own place, a neighboring page is held at the height
+// it was left at, and the screen moves there once the page has turned.
 export function DayPages({ days, day, onDay, ref, children }: {
   days: string[]; day: string; onDay: (day: string) => void; ref: Ref<Pager>; children: (day: string) => ReactNode
 }) {
   const bar = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const pages = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
   const places = useRef(new Map<string, number>())
   const settled = useRef(day)
-  const width = useRef(0)
-  const wanted = useRef<{ day: string; row?: string } | null>(null)
+  const goal = useRef(day)
+  const shifts = useRef(new Map<string, number>())
+  const tall = useRef<number[]>([])
+  const drag = useRef<Drag | null>(null)
+  const touching = useRef(false)
+  const timer = useRef(0)
+  const wanted = useRef<string | undefined>(undefined)
   const [nudge, setNudge] = useState(() => days.length > 1 && !seen())
   const at = days.indexOf(day)
 
@@ -41,69 +60,111 @@ export function DayPages({ days, day, onDay, ref, children }: {
   const depth = () => Math.max(0, rest() + bar.current!.offsetHeight - pages.current!.getBoundingClientRect().top)
   const stuck = () => lift() < 1
 
-  function layout() {
+  // Puts the pages at a day, moved px to the side. The card fits the day, and grows or
+  // shrinks along with the finger between two.
+  function place(px: number, ms = 0) {
+    const [box, row] = [pages.current!, track.current!]
+    const n = days.indexOf(goal.current)
+    const x = Math.min(Math.max(0, n - px / (box.clientWidth || 1)), days.length - 1)
+    const [a, b] = [tall.current[Math.floor(x)] ?? 0, tall.current[Math.ceil(x)] ?? 0]
+    row.style.transition = ms ? `transform ${ms}ms var(--ease)` : 'none'
+    box.style.transition = ms ? `height ${ms}ms var(--ease)` : 'none'
+    row.style.transform = `translateX(calc(${-100 * n}% + ${px}px))`
+    box.style.height = `${a + (b - a) * (x % 1)}px`
+  }
+
+  function measure() {
     const box = pages.current
     if (!box?.clientWidth) return
     const held = stuck()
-    const deep = depth()
-    const x = box.scrollLeft / box.clientWidth
-    const tall: number[] = []
-    for (const page of box.children as HTMLCollectionOf<HTMLElement>) {
-      const d = page.dataset.day!
-      const shift = d === settled.current || !held ? 0 : deep - (places.current.get(d) ?? 0)
+    tall.current = [...track.current!.children as HTMLCollectionOf<HTMLElement>].map((page) => {
+      const shift = shifts.current.get(page.dataset.day!) ?? 0
       page.style.translate = shift ? `0 ${shift}px` : ''
-      tall.push(Math.max(0, shift + page.offsetHeight))
-    }
-    // The card fits the day, and grows or shrinks along with the finger between two.
-    const n = Math.min(Math.max(0, Math.floor(x)), tall.length - 1)
-    const next = tall[n + 1] ?? tall[n]!
-    box.style.height = `${tall[n]! + (next - tall[n]!) * Math.max(0, x - n)}px`
+      return Math.max(0, shift + page.offsetHeight)
+    })
     // Room below the cards, not in them, so a short day can't pull the strip down.
     const panel = box.closest<HTMLElement>('.tabpanel')
     if (panel) panel.style.minHeight = held ? `${window.innerHeight - panel.getBoundingClientRect().top}px` : ''
   }
 
-  // The page has come to rest on a day.
-  function settle() {
+  // Content changed size: a map opened, or something was added.
+  function resized() {
+    measure()
+    if (drag.current?.sideways) place(drag.current.px)
+    else if (timer.current) pages.current!.style.height = `${tall.current[days.indexOf(goal.current)] ?? 0}px`
+    else place(0)
+  }
+
+  // Lines the other days up at the height they were left at.
+  function prepare() {
+    const deep = depth()
+    const held = stuck()
+    if (held) places.current.set(settled.current, deep)
+    shifts.current = new Map(held ? days.filter((d) => d !== settled.current).map((d) => [d, deep - (places.current.get(d) ?? 0)]) : [])
+    measure()
+  }
+
+  // The day has arrived. The screen takes over its height, so nothing moves to the eye.
+  function finish() {
+    window.clearTimeout(timer.current)
+    timer.current = 0
     const box = pages.current
     if (!box?.clientWidth) return
-    const x = box.scrollLeft / box.clientWidth
-    const next = days[Math.round(x)]
-    if (!next || Math.abs(x - Math.round(x)) > .02) return
-    if (next !== settled.current) {
-      const held = stuck()
-      if (held) places.current.set(settled.current, depth())
-      settled.current = next
-      layout()
-      // Measured again, since a shorter day may have moved the screen by itself.
-      if (held) scrollBy((places.current.get(next) ?? 0) - depth())
-      if (nudge) setNudge(false)
-      try { localStorage.setItem(SEEN, '1') } catch { /* private browsing: the hint shows again */ }
-    }
-    layout()
+    const shift = shifts.current.get(goal.current) ?? 0
+    const top = box.getBoundingClientRect().top + shift
+    shifts.current = new Map()
+    settled.current = goal.current
+    measure()
+    place(0)
+    if (shift) scrollBy(box.getBoundingClientRect().top - top)
+    measure()
   }
-  const latest = useRef({ settle, layout })
-  useLayoutEffect(() => { latest.current = { settle, layout } })
+
+  function arrive() {
+    // Not under a finger that is scrolling: moving the screen then makes it jump.
+    if (touching.current) timer.current = window.setTimeout(() => latest.current.arrive(), 100)
+    else finish()
+  }
+
+  // Slides to a day from px beside where the current one rests.
+  function slide(to: string, px: number) {
+    const from = days.indexOf(goal.current)
+    const n = days.indexOf(to)
+    goal.current = to
+    place(px + (n - from) * pages.current!.clientWidth)
+    track.current!.getBoundingClientRect() // the slide starts from here
+    const ms = calm() ? 0 : SLIDE
+    place(0, ms)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => latest.current.arrive(), ms + 20)
+    if (to === day) return
+    try { localStorage.setItem(SEEN, '1') } catch { /* private browsing: the hint shows again */ }
+    onDay(to)
+  }
 
   const reveal = (row: string) => pages.current!.querySelector(`[data-moment=${row}]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
   // Jumps wait for the day to be on the page, then open it without sliding past the ones between.
   useLayoutEffect(() => {
-    const box = pages.current!
-    const to = wanted.current
-    wanted.current = null
-    if (!to && days.indexOf(settled.current) >= 0) return latest.current.layout()
-    box.scrollLeft = at * box.clientWidth
-    if (!to) settled.current = day
-    latest.current.settle()
-    if (to?.row) reveal(to.row)
+    if (day !== goal.current) {
+      finish()
+      prepare()
+      goal.current = day
+      finish()
+    } else resized()
+    if (wanted.current) reveal(wanted.current)
+    wanted.current = undefined
   }, [day, days.join()])
 
   function go(to: string, row?: string) {
     const n = days.indexOf(to)
     if (n < 0) return
+    if (nudge) setNudge(false)
     if (to === day) return row ? reveal(row) : scrollBy(-depth())
-    if (!row && Math.abs(n - at) === 1 && !calm()) return pages.current!.scrollTo({ left: n * pages.current!.clientWidth, behavior: 'smooth' })
-    wanted.current = { day: to, row }
+    if (!row && Math.abs(n - at) === 1) {
+      const px = grab()
+      return slide(to, px)
+    }
+    wanted.current = row
     onDay(to)
   }
   // Under the cover photo the strip can sit low on the screen, with its day out of sight.
@@ -113,34 +174,113 @@ export function DayPages({ days, day, onDay, ref, children }: {
   }
   useImperativeHandle(ref, () => ({ go, toTop: () => scrollBy(-depth()) }))
 
-  // The strip follows the finger. The rest waits until the page stops.
-  const timer = useRef(0)
-  function scrolled() {
-    const box = pages.current!
-    if (!box.clientWidth) return
-    const near = days[Math.round(box.scrollLeft / box.clientWidth)]
-    if (near && near !== day) onDay(near)
-    layout()
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => latest.current.settle(), 120)
+  // Takes hold of the pages where they are, also halfway through a slide.
+  function grab() {
+    const px = new DOMMatrix(getComputedStyle(track.current!).transform).m41 + days.indexOf(goal.current) * pages.current!.clientWidth
+    finish()
+    prepare()
+    place(px)
+    return px
   }
+
+  function down(e: TouchEvent) {
+    touching.current = true
+    if (nudge) setNudge(false)
+    const was = drag.current
+    drag.current = null
+    if (was?.sideways) slide(goal.current, was.px) // a second finger lets go of the page
+    const at = e.target as Element
+    // Days turn on their card and on the empty space under it, but not on a map or a sheet.
+    if (e.touches.length !== 1 || !pages.current?.offsetParent || at.closest('dialog, .daymap, input, select, textarea') || (at.closest('.card') && !pages.current.contains(at))) return
+    const { clientX: x, clientY: y } = e.touches[0]!
+    drag.current = { x, y, grabbed: x, from: 0, px: 0, sideways: false, trail: [{ x, at: e.timeStamp }] }
+  }
+
+  function move(e: TouchEvent) {
+    const d = drag.current
+    if (!d) return
+    const { clientX, clientY } = e.touches[0]!
+    if (!d.sideways) {
+      const [x, y] = [Math.abs(clientX - d.x), Math.abs(clientY - d.y)]
+      if (Math.max(x, y) < SLACK) return
+      // Decided once: a scroll stays a scroll until the finger lifts.
+      if (x < SIDEWAYS * y || !e.cancelable) { drag.current = null; return }
+      d.sideways = true
+      d.grabbed = clientX
+      d.from = grab()
+    }
+    if (e.cancelable) e.preventDefault()
+    const wide = pages.current!.clientWidth
+    const n = days.indexOf(goal.current)
+    const px = Math.min(wide, Math.max(-wide, d.from + clientX - d.grabbed))
+    // Before the first day and after the last there is nothing, so the page only gives a little.
+    d.px = (px > 0 && n === 0) || (px < 0 && n === days.length - 1) ? px / 4 : px
+    d.trail = [...d.trail.filter((t) => e.timeStamp - t.at < 100), { x: clientX, at: e.timeStamp }]
+    place(d.px)
+  }
+
+  function up(e: TouchEvent) {
+    touching.current = e.touches.length > 0
+    const d = drag.current
+    drag.current = null
+    if (!d?.sideways) return
+    const last = d.trail.at(-1)!
+    const by = last.x - d.x
+    // A finger that rests before it lifts is not a flick.
+    const speed = (last.x - d.trail[0]!.x) / Math.max(1, e.timeStamp - d.trail[0]!.at)
+    const way = Math.sign(by)
+    const flicked = Math.abs(by) >= FLICK && speed * way >= SPEED
+    const dragged = Math.abs(by) >= FAR * pages.current!.clientWidth && speed * way > -SPEED
+    const next = e.type === 'touchend' && (flicked || dragged) ? days[days.indexOf(goal.current) - way] : undefined
+    slide(next ?? goal.current, d.px)
+  }
+
+  const latest = useRef({ arrive, resized, down, move, up })
+  useLayoutEffect(() => { latest.current = { arrive, resized, down, move, up } })
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  // Days grow when a map opens or something is added. Turning the phone, or coming back to
-  // this tab, loses the sideways place.
+  useEffect(() => {
+    const area = pages.current!.closest<HTMLElement>('.cards') ?? pages.current!
+    const start = (e: TouchEvent) => latest.current.down(e)
+    const drags = (e: TouchEvent) => latest.current.move(e)
+    const end = (e: TouchEvent) => latest.current.up(e)
+    area.addEventListener('touchstart', start, { passive: true })
+    area.addEventListener('touchmove', drags, { passive: false })
+    area.addEventListener('touchend', end)
+    area.addEventListener('touchcancel', end)
+    return () => {
+      area.removeEventListener('touchstart', start)
+      area.removeEventListener('touchmove', drags)
+      area.removeEventListener('touchend', end)
+      area.removeEventListener('touchcancel', end)
+    }
+  }, [])
+
+  // Two fingers sideways on a laptop's trackpad turn one page, until they stop.
+  const turnBy = useRef<(step: number) => void>(() => {})
+  useEffect(() => { turnBy.current = (step) => { if (days[at + step]) go(days[at + step]!) } })
   useEffect(() => {
     const box = pages.current!
-    const watch = new ResizeObserver(() => {
-      if (box.clientWidth !== width.current) {
-        width.current = box.clientWidth
-        box.scrollLeft = Math.max(0, days.indexOf(settled.current)) * box.clientWidth
-      }
-      latest.current.layout()
-    })
-    watch.observe(box)
-    for (const page of box.children) watch.observe(page)
+    let [sum, turned, quiet] = [0, false, 0]
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || (e.target as Element).closest('dialog, .daymap')) return
+      e.preventDefault()
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(() => { sum = 0; turned = false }, 150)
+      sum += e.deltaX
+      if (turned || Math.abs(sum) < 60) return
+      turned = true
+      turnBy.current(Math.sign(sum))
+    }
+    box.addEventListener('wheel', wheel, { passive: false })
+    return () => { window.clearTimeout(quiet); box.removeEventListener('wheel', wheel) }
+  }, [])
+
+  useEffect(() => {
+    const watch = new ResizeObserver(() => latest.current.resized())
+    for (const page of track.current!.children) watch.observe(page)
     return () => watch.disconnect()
-  }, [day, days.join()])
+  }, [days.join()])
 
   // Keep the chosen day in sight without moving the page itself.
   useEffect(() => {
@@ -160,28 +300,6 @@ export function DayPages({ days, day, onDay, ref, children }: {
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
   })
-
-  // A short day leaves space under its card, right where a thumb swipes, so that turns pages too.
-  const turnBy = useRef<(step: number) => void>(() => {})
-  useEffect(() => { turnBy.current = (step) => { if (days[at + step]) go(days[at + step]!) } })
-  useEffect(() => {
-    const area = pages.current!.closest('.cards')
-    let from: Touch | null = null
-    const down = (e: Event) => {
-      const { touches, target } = e as TouchEvent
-      from = touches.length === 1 && pages.current?.offsetParent && !(target as Element).closest('.card, dialog') ? touches[0]! : null
-    }
-    const up = (e: Event) => {
-      const to = (e as TouchEvent).changedTouches[0]
-      if (!from || !to) return
-      const [x, y] = [to.clientX - from.clientX, to.clientY - from.clientY]
-      from = null
-      if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y)) turnBy.current(x < 0 ? 1 : -1)
-    }
-    area?.addEventListener('touchstart', down, { passive: true })
-    area?.addEventListener('touchend', up, { passive: true })
-    return () => { area?.removeEventListener('touchstart', down); area?.removeEventListener('touchend', up) }
-  }, [])
 
   // As many dots as fit. On a long trip they slide along, smaller where more days follow.
   const most = 9
@@ -204,11 +322,13 @@ export function DayPages({ days, day, onDay, ref, children }: {
       {arrow(days[at + 1], 'after')}
       {days.length > 1 && <div className="dots" aria-hidden="true">{dots}</div>}
     </div>
-    <div className={nudge ? 'pages nudge' : 'pages'} ref={pages} onScroll={(e) => { if (e.target === e.currentTarget) scrolled() }}>
+    <div className={nudge ? 'pages nudge' : 'pages'} ref={pages}>
+      <div className="track" ref={track}>
       {days.map((d, n) => <section key={d} className="page" data-day={d} inert={d !== day}>
         {/* Only the days beside this one, so a long trip stays light. */}
         {Math.abs(n - at) <= 1 && <>{children(d)}<nav className="turn" aria-label="Other days">{turn(days[n - 1], 'before')}{turn(days[n + 1], 'after')}</nav></>}
       </section>)}
+      </div>
     </div>
   </>
 }

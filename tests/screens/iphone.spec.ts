@@ -11,7 +11,7 @@ const spills = (page: Page) => page.evaluate(() => {
   const found = new Set<string>()
   for (const e of document.querySelectorAll('body *')) {
     // The day strip, the days beside the open one and the city filter wait off screen on purpose. Covers are cropped on purpose.
-    if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg, .cover, .days, .pills, .page[inert]')) continue
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.matches('.track') || e.closest('svg, .cover, .days, .pills, .page[inert]')) continue
     const box = e.getBoundingClientRect()
     if (box.width < 2 || box.height < 2) continue
     if (box.right > width + 1 || box.left < -1) found.add(`${name(e)} spans ${Math.round(box.left)} to ${Math.round(box.right)} of ${width}`)
@@ -24,7 +24,7 @@ const spills = (page: Page) => page.evaluate(() => {
   return [...found]
 })
 // The open day fills the card once its page has stopped.
-const atRest = (page: Page) => expect.poll(() => page.locator('.page:not([inert])').evaluate((e) => Math.round(e.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left))).toBe(0)
+const atRest = (page: Page) => expect.poll(() => page.locator('.page:not([inert])').evaluate((e) => Math.round(e.getBoundingClientRect().left - e.closest('.pages')!.getBoundingClientRect().left))).toBe(0)
 const clean = async (page: Page, where: string) => expect(await spills(page), where).toEqual([])
 
 // Lengths like the ones real trips have: long hotel names, checked flights, full addresses.
