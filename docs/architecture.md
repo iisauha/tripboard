@@ -7,6 +7,7 @@
       |-- Edge Functions      hold secret keys (flight lookup)
       |-- OpenFreeMap           map tiles from OpenStreetMap data, no key
       |-- Photon, Nominatim     place search in the same data, no key
+      |-- Wikimedia Commons     photos of destinations, no key
       |-- Google Maps links    routes opened from the itinerary order, no key
 
 ## Rules
@@ -85,8 +86,16 @@ untrusted there.
 - **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
   minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
 - **Travel** is stored on the stop you arrive at: how you got there from the stop before.
-- **Cover photos** are shrunk and redrawn on the device, which drops hidden location data, then kept
-  in `trip_covers` under the same access rules as the trip. No outside image host is used.
+- **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
+  data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
+- **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
+  and the cover shows the chosen day's place. The time zone is filled in only when it is certain.
+- **Destination photos** come from Wikimedia Commons (`src/places/photos.ts`). Adding or renaming a place
+  sends its name to Commons, and anyone who opens the trip loads the photo from Wikimedia, which sees
+  their IP address. The database stores the address and credit, never the file, and accepts only
+  Wikimedia addresses. Only public domain, CC BY and CC BY-SA photos are used, and the credit must link to
+  the photo's page wherever it shows. Commons can be busy or remove a file. The app then shows a
+  drawing made from the place's name (`PlaceArt.tsx`). Commons serves fixed widths only, such as 500 and 1280.
 - **Voting:** options wait in the ideas list with no day. `choose_option` moves the winner onto
   the group's day and moves the previous winner back.
 - **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
@@ -114,7 +123,7 @@ untrusted there.
 ## Offline
 `public/sw.js` stores the app's own files and nothing from other hosts. Trip data is stored on a
 device (IndexedDB) only after someone turns it on for that trip. The copy holds the itinerary,
-notes, flights and cover photo, and leaves out booking codes, documents, costs and lists. It is
+notes, flights, destinations and uploaded cover, and leaves out booking codes, documents, costs and lists. It is
 read-only and not encrypted, and any site on the same `github.io` name could read it, which is why
 it is off by default. Signing out, or signing in as someone else, erases it. So does opening a trip
 you no longer belong to, but only once the device is online again.
