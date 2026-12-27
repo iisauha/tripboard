@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useBackToClose } from './back'
 import { Icon } from './Icon'
 
 // iPhones lay the keyboard over the page, so a sheet has to move up by its height.
@@ -23,6 +24,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     sheet.classList.add('leaving')
     window.setTimeout(() => sheet.close(), 180)
   }
+  useBackToClose(leave)
   return (
     <dialog ref={ref} aria-label={title}
       onClose={(e) => { if (e.target === ref.current) onClose() }}

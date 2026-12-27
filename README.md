@@ -15,3 +15,4 @@ A private, shared trip planner: one itinerary that everyone on the trip can edit
 
 `npm run test:fn` tests the flight lookup function without calling any outside service.
 `npm run test:db` runs the security tests in a throwaway local Postgres database.
+`npm run test:screens` opens the built app at phone and laptop size with a stand-in for the database, so run `npm run build` first.

@@ -1,8 +1,8 @@
 .places { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.places li { display: grid; grid-template-columns: 92px 1fr; gap: 2px 14px; align-items: center; }
+.places li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 2px 14px; align-items: center; }
 .places .placephoto { grid-row: span 2; width: 92px; height: 72px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: none; }
 .places .placephoto .cover { display: block; position: static; width: 100%; height: 100%; object-fit: cover; }
-.places .placename { justify-content: start; display: block; padding: 0; background: none; text-align: left; font-weight: 600; }
+.places .placename { justify-content: start; display: block; padding: 0; background: none; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 .places .placename small { display: block; color: var(--quiet); font-weight: 400; }
 .places .credit { position: static; padding: 0; background: none; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .photosearch { display: flex; gap: 8px; }
@@ -12,10 +12,10 @@
 .photogrid button[aria-pressed=true] { outline: 3px solid currentColor; outline-offset: 2px; }
 .photogrid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .photogrid small { display: block; margin-top: 4px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.route { min-height: 2.75rem; margin: 0 auto; padding: 0 .75rem; background: none; color: inherit; font-size: .9375rem; text-shadow: inherit; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .5); text-underline-offset: .25em; }
+button.route { max-width: 100%; overflow-wrap: anywhere; min-height: 2.75rem; margin: 0 auto; padding: 0 .75rem; background: none; color: inherit; font-size: .9375rem; text-shadow: inherit; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .5); text-underline-offset: .25em; }
 .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trips li { position: relative; }
 .trips .credit, .cityhead .credit { max-width: 60%; }
-.cityhead b { font: 400 1.375rem/1.15 var(--display); }
+.cityhead b { max-width: 100%; overflow-wrap: anywhere; font: 400 1.375rem/1.15 var(--display); }
 .cityhead::before { content: ""; position: absolute !important; z-index: 1; inset: 30% 0 0; background: linear-gradient(transparent, rgb(9 28 34 / .75)); }
 .cityhead > b, .cityhead > span { z-index: 2; }
