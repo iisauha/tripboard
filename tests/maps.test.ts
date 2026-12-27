@@ -1,7 +1,7 @@
 // Run with `npm run test:unit`. Made-up links only: never paste a real plan here.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseLink, parsePosition } from '../src/maps/links.ts'
+import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
 import { fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
 import { directionsUrl, legEstimate, routeLegs, routeStops, type Stop } from '../src/maps/routes.ts'
 
@@ -117,4 +117,9 @@ test('Nominatim is only asked when Photon fails, never after a cancel, and answe
   photonUp = false
   await assert.rejects(searchPlaces('three', undefined, AbortSignal.abort()))
   assert.equal(asked.at(-1), 'photon.komoot.io')
+})
+
+test('a web address is told apart from a place name', () => {
+  for (const link of ['https://example.com', 'see http://user:sample@example.com/a', 'www.example.com', 'example.com/a', 'example.com?code=1', 'example.com:8080/a', 'ftp://example.com/a']) assert.ok(looksLikeLink(link), link)
+  for (const name of ['Sample Cafe', 'St. Mary / Old Town', 'Bar 24/7', 'Cafe No.5', 'No. 5/7 Main St.', 'What? Wine Bar', '41.5, 2.5', 'Hotel.com']) assert.ok(!looksLikeLink(name), name)
 })

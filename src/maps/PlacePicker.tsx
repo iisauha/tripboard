@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { parseLink, parsePosition } from './links'
+import { looksLikeLink, parseLink, parsePosition } from './links'
 import { searchPlaces, type Place } from './places'
 import './maps.css'
 
@@ -25,7 +25,11 @@ export function PlacePicker({ near, onPick, name }: Props) {
 
   async function search(q: string) {
     running.current?.abort()
-    if (q.trim().length < 2) return
+    if (q.trim().length < 2) return setBusy(false)
+    if (looksLikeLink(q)) {
+      setBusy(false)
+      return setNote("That looks like a link, so it wasn't searched. Paste one that starts with https://, or type the place's name.")
+    }
     setSearched(q.trim())
     const ctl = running.current = new AbortController()
     setBusy(true)
