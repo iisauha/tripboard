@@ -1,0 +1,81 @@
+import { Badge, Icon } from '../Icon'
+import { clock } from '../time'
+import type { Item, TravelMode } from '../supabase'
+import { linkName, linksOf, mapsSearch } from './links'
+import { shortBy } from './order'
+import type { TripView } from './view'
+import './timeline.css'
+
+export const travelModes: [TravelMode, string][] = [
+  ['walk', 'Walk'], ['transit', 'Transit'], ['taxi', 'Taxi'], ['drive', 'Drive'], ['bike', 'Bike'], ['train', 'Train'], ['ferry', 'Ferry'],
+]
+const byMode: Record<TravelMode, string> = {
+  walk: 'walk', transit: 'by transit', taxi: 'by taxi', drive: 'drive', bike: 'bike ride', train: 'by train', ferry: 'by ferry',
+}
+const length = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
+
+function Leg({ item, prev }: { item: Item; prev?: Item }) {
+  const { travel_mode: mode, travel_minutes: mins, travel_note: note } = item
+  if (!mode && !mins && !note) return null
+  const label = mode ? travelModes.find(([m]) => m === mode)![1] : 'Travel'
+  const short = shortBy(prev, item)
+  return (
+    <li className="leg">
+      <span className="legicon">{mode && <Icon name={mode} />}</span>
+      <span>
+        {mins ? `${length(mins)} ${mode ? byMode[mode] : 'travel'}` : label}
+        {note && <small>{note}</small>}
+        {short > 0 && <small className="tight">{short} min short of what this needs</small>}
+      </span>
+    </li>
+  )
+}
+
+function price(i: Item) {
+  if (i.cost_per_person === null || !i.currency) return null
+  const n = Number(i.cost_per_person)
+  if (!n) return 'Free'
+  const amount = n.toLocaleString(undefined, { style: 'currency', currency: i.currency, minimumFractionDigits: n % 1 ? 2 : 0 })
+  return `${i.cost_estimated ? 'About ' : ''}${amount} each`
+}
+
+function Notes({ text }: { text: string }) {
+  const lines = text.split('\n').map((l) => l.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean)
+  if (lines.length === 1) return <p className="notes">{lines[0]}</p>
+  return <ul className="notes">{lines.map((l, n) => <li key={n}>{l}</li>)}</ul>
+}
+
+function Stop({ item: i, view }: { item: Item; view: TripView }) {
+  const links = linksOf(i)
+  const cost = price(i)
+  const facts = i.reserved_time || cost || i.optional || i.status !== 'idea'
+  return (
+    <li className={`stop ${i.status}`}>
+      <button className="stophead" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>
+        <Badge name={i.kind} />
+        <span className="name">{i.title}</span>
+        <span className="when">{clock(i.start_time)}{i.end_time && <small>to {clock(i.end_time)}</small>}</span>
+      </button>
+      {(facts || i.address || i.notes || links.length > 0) && <div className="stopbody">
+        {facts && <p className="facts">
+          {i.reserved_time && <span className="reserved">Reserved for {clock(i.reserved_time)}</span>}
+          {i.status === 'to_book' && <span className="tobook">Needs booking</span>}
+          {i.status === 'booked' && !i.reserved_time && <span className="reserved">Booked</span>}
+          {i.status === 'done' && <span>Done</span>}
+          {cost && <span>{cost}</span>}
+          {i.optional && <span>Optional</span>}
+        </p>}
+        {i.address && <a className="address" href={mapsSearch(i.address)} target="_blank" rel="noopener noreferrer">{i.address}</a>}
+        {i.notes && <Notes text={i.notes} />}
+        {links.length > 0 && <p className="links">{links.map((u) => (
+          <a key={u} href={u} target="_blank" rel="noopener noreferrer"><Icon name="link" />{linkName(u)}</a>))}</p>}
+      </div>}
+    </li>
+  )
+}
+
+export const Timeline = ({ items, view }: { items: Item[]; view: TripView }) => (
+  <ol className="timeline">
+    {items.flatMap((i, n) => [<Leg key={`${i.id}-leg`} item={i} prev={items[n - 1]} />, <Stop key={i.id} item={i} view={view} />])}
+  </ol>
+)

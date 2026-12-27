@@ -2,8 +2,17 @@ import { useState } from 'react'
 import { Cover } from './Cover'
 import { supabase } from './supabase'
 
+// Supabase sends people back here with the reason in the address when it refuses them.
+function refusal() {
+  const { search, hash } = window.location
+  const params = [new URLSearchParams(search), new URLSearchParams(hash.slice(1))]
+  if (!params.some((p) => p.has('error') || p.has('error_code'))) return undefined
+  if (params.some((p) => p.get('error') === 'access_denied')) return 'Google sign-in was cancelled. Try again when you are ready.'
+  return "You couldn't be signed in. Tripboard only accepts invited travelers, so if you're new here, ask the trip's owner to make room for you."
+}
+
 export function SignIn({ problem }: { problem?: string }) {
-  const [error, setError] = useState(problem)
+  const [error, setError] = useState(problem ?? refusal)
 
   async function signIn() {
     const { error } = await supabase.auth.signInWithOAuth({

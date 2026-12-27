@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { daysBetween, today } from '../time'
-import { supabase, TRIP_FIELDS, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
+import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
 
 // Sheets that can slide up over the trip. Add a line here and one in Sheets.tsx.
 export type Open =
   | { sheet: 'item'; kind: Kind; item?: Item }
   | { sheet: 'flight' }
   | { sheet: 'people' }
+  | { sheet: 'trip' }
 
-export type TripData = { trip: Trip; members: Member[]; items: Item[]; flights: Flight[] }
+export type TripData = { trip: Trip; members: Member[]; items: Item[]; flights: Flight[]; cover: string | null }
 
 // Everything a card on the trip page can use. Every card takes just this.
 export type TripView = TripData & {
@@ -30,18 +31,19 @@ export function useTripData(id: string | undefined) {
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(async () => {
-    const [t, m, i, f] = await Promise.all([
-      supabase.from('trips').select(TRIP_FIELDS).eq('id', id).maybeSingle<Trip>(),
+    const [t, m, i, f, c] = await Promise.all([
+      supabase.from('trips').select('*').eq('id', id).maybeSingle<Trip>(),
       supabase.from('trip_members').select('user_id, role, profiles(display_name)').eq('trip_id', id).order('joined_at').overrideTypes<Member[], { merge: false }>(),
-      supabase.from('items').select('id, kind, status, title, notes, address, url, day, start_time, plan, cost_per_person, currency')
-        .eq('trip_id', id).order('start_time', { nullsFirst: false }).order('position').order('created_at').overrideTypes<Item[], { merge: false }>(),
+      supabase.from('items').select('*').eq('trip_id', id).order('created_at').overrideTypes<Item[], { merge: false }>(),
       // Every column, so the page still loads if the app goes live before a new column does.
       supabase.from('flights').select('*')
         .eq('trip_id', id).order('departs_at').overrideTypes<Flight[], { merge: false }>(),
+      supabase.from('trip_covers').select('image').eq('trip_id', id).maybeSingle<{ image: string }>(),
     ])
+    // A missing cover photo is not worth failing the page for.
     if (t.error || m.error || i.error || f.error) return setFailed(true)
     setFailed(false)
-    setData(t.data && { trip: t.data, members: m.data, items: i.data, flights: f.data })
+    setData(t.data && { trip: t.data, members: m.data, items: i.data, flights: f.data, cover: c.data?.image ?? null })
   }, [id])
 
   useEffect(() => {

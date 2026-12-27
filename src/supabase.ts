@@ -14,12 +14,16 @@ export const supabase = createClient(
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Kind = 'activity' | 'food' | 'flight' | 'lodging' | 'transport' | 'note'
 export type Status = 'idea' | 'to_book' | 'booked' | 'done'
-export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string }
+export type TravelMode = 'walk' | 'transit' | 'taxi' | 'drive' | 'bike' | 'train' | 'ferry'
+export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string; countries?: string[] }
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null }
 export type Item = {
   id: string; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
-  url: string | null; day: string | null; start_time: string | null; plan: 'A' | 'B'
-  cost_per_person: number | null; currency: string | null
+  url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'; optional: boolean
+  start_time: string | null; end_time: string | null; reserved_time: string | null; position: number
+  cost_per_person: number | null; currency: string | null; cost_estimated: boolean
+  // How you get here from the stop before.
+  travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
 }
 export type Flight = {
   item_id: string; trip_id: string; flight_number: string; from_airport: string; to_airport: string
@@ -27,4 +31,3 @@ export type Flight = {
   from_terminal: string | null; to_terminal: string | null; live_status: string | null; status_checked_at: string | null
   expected_departs_at: string | null; expected_arrives_at: string | null
 }
-export const TRIP_FIELDS = 'id, title, start_date, end_date, home_currency'

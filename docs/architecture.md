@@ -22,8 +22,24 @@
 | Invite, remove, change roles, delete trip | yes | no | no | no |
 | See another person's private booking | no | no | no | no |
 
-"Private" means hidden from other users. Whoever administers the Supabase project
-can still read the database, so it is not end-to-end encryption.
+"Private" means hidden from other users, including the trip's owner.
+
+## Encryption
+- **Everything** travels over TLS and sits on encrypted disks (Supabase does both).
+- **Booking codes, seats and booking notes** are also encrypted in the database with a
+  random key kept in Supabase Vault. The app reads and writes them only through
+  `trip_reservations` and `save_reservation`. A copied table or database dump does not
+  show them.
+- **Not covered:** trip names, itinerary, addresses and flights are readable by whoever
+  administers the Supabase project, and so are bookings, since an administrator can use
+  the key. This is not end-to-end encryption. That would need a key on each device, and
+  losing it would lose the trip.
+- Moving the data to another project by hand needs the old project's Vault root key.
+
+## Accounts
+A trigger on `auth.users` refuses anyone who does not come through Google, and refuses
+everyone once `private.settings.max_accounts` (2) is reached. It works whatever the
+dashboard says. To add a traveler, raise the number in the Supabase SQL editor.
 
 ## Publishing
 A push to `main` runs every check, then publishes `dist` to GitHub Pages. Pages has no
@@ -49,3 +65,8 @@ untrusted there.
   deleted row's random ID, never its contents.
 - **Leaving a trip** erases that person's private bookings. The last owner must hand over or
   delete the trip first, and that also applies before deleting an account.
+- **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
+  minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
+- **Travel** is stored on the stop you arrive at: how you got there from the stop before.
+- **Cover photos** are shrunk and redrawn on the device, which drops hidden location data, then kept
+  in `trip_covers` under the same access rules as the trip. No outside image host is used.
