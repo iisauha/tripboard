@@ -78,6 +78,7 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
         if (day === 'Tuesday, Jun 4') await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
         await atRest(page)
       }
+      if (tab === 'Documents') await page.locator('.tabpanel:not([hidden]) details').evaluateAll((all) => all.forEach((e) => { (e as HTMLDetailsElement).open = true }))
       await clean(page, tab)
       // Then every sheet the tab can open. The trip's own buttons are the same on each tab.
       const area = tab === 'Itinerary' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
@@ -115,7 +116,8 @@ test('there are three tabs, and a place without a day waits under the itinerary'
 test('list rows are all the same height, however long the names are', async ({ page }) => {
   await realTrip(page)
   await page.goto(`trip/${TRIP}?tab=documents`)
-  const rows = page.locator('.tabpanel:not([hidden]) .card > ul > li')
+  await page.getByText('Lists', { exact: true }).click()
+  const rows = page.locator('.tabpanel:not([hidden]) .card').filter({ hasText: /^(Documents|Lists)/ }).locator('ul > li')
   await expect(rows.filter({ hasText: 'Boarding passes' })).toBeVisible()
   await expect(rows.filter({ hasText: 'Packing' })).toBeVisible()
   expect(new Set(await rows.evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([60]))

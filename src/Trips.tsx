@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Cover, Flags } from './Cover'
+import { Fold } from './Fold'
 import { Icon } from './Icon'
-import { route, splitNames, type City } from './places/cities'
+import { splitNames, type City } from './places/cities'
 import { addFirstPhoto } from './places/Destinations'
 import { Credit } from './places/PlacePhoto'
 import { SlideCover, useSlides } from './places/rotation'
 import { guessZone } from './places/zones'
 import { Sheet } from './Sheet'
-import { countdown, dayCount, dayRange } from './time'
+import { countdown, dayRange, today } from './time'
 import { supabase, type Trip } from './supabase'
 
 export function Trips() {
@@ -21,6 +22,13 @@ export function Trips() {
   const [adding, setAdding] = useState(false)
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
+  const [places, setPlaces] = useState('')
+  const [name, setName] = useState('')
+  // Named after its places unless the person picks a name.
+  const autoName = listed(splitNames(places)).slice(0, 120)
+  const past = trips?.filter((t) => t.end_date < today()).reverse() ?? []
+  const next = trips?.filter((t) => t.end_date >= today()) ?? []
+  const card = (t: Trip, i: number) => <TripCard key={t.id} trip={t} cover={covers[t.id]} cities={cities.filter((c) => c.trip_id === t.id)} wait={(i % 4) * 1500} />
 
   useEffect(() => {
     void supabase.from('trips').select('*').order('start_date').overrideTypes<Trip[], { merge: false }>()
@@ -39,11 +47,11 @@ export function Trips() {
     setSaving(true)
     setProblem('')
     const { data, error } = await supabase.rpc('create_trip', {
-      p_title: form.get('title'), p_start: form.get('start'), p_end: form.get('end'),
+      p_title: name.trim() || autoName, p_start: form.get('start'), p_end: form.get('end'),
     })
-    if (error) { setSaving(false); return setProblem("Couldn't create the trip. Check the name and dates, then try again.") }
+    if (error) { setSaving(false); return setProblem("Couldn't create the trip. Check the dates, then try again.") }
     // With one place, it lasts the whole trip. With several, only they know the dates.
-    const names = splitNames(String(form.get('places') ?? ''))
+    const names = splitNames(places)
     const dates = names.length === 1 ? { arrive_on: form.get('start'), leave_on: form.get('end') } : {}
     const rows = names.map((name, position) => ({ id: crypto.randomUUID(), trip_id: data as string, name, position, time_zone: guessZone(name), ...dates }))
     if (rows.length) {
@@ -65,19 +73,19 @@ export function Trips() {
       {trips?.length === 0 && <section className="welcome">
         <Cover />
         <h2>Where to first?</h2>
-        <p>Name a trip and pick its dates. You can invite people once it exists.</p>
       </section>}
-      <ul className="trips">
-        {trips?.map((t, i) => <TripCard key={t.id} trip={t} cover={covers[t.id]} cities={cities.filter((c) => c.trip_id === t.id)} wait={(i % 4) * 1500} />)}
-      </ul>
+      {next.length > 0 && <ul className="trips">{next.map(card)}</ul>}
       {trips && <button className="primary light" onClick={() => setAdding(true)}><Icon name="plus" />New trip</button>}
+      {past.length > 0 && <section className="card"><Fold badge="calendar" title="Past trips" summary={String(past.length)}><ul className="trips">{past.map(card)}</ul></Fold></section>}
       {adding && <Sheet title="New trip" onClose={() => setAdding(false)}>
         <form onSubmit={(e) => void create(e)}>
           <fieldset disabled={saving}>
-            <label className="wide">Name<input name="title" required maxLength={120} placeholder="Summer road trip" /></label>
-            <label className="wide">Where to?<input name="places" maxLength={500} placeholder="Barcelona, Madrid, Lisbon" /></label>
+            <label className="wide">Where to?<input maxLength={500} required={!name.trim()} pattern=".*[^\s,].*" title="A place" placeholder="Barcelona, Madrid" value={places} onChange={(e) => setPlaces(e.target.value)} /></label>
             <label>First day<input name="start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label>Last day<input name="end" type="date" required min={start} /></label>
+            <div className="wide"><Fold title="Trip name" summary={name.trim() || autoName} empty="Same as the place">
+              <input aria-label="Trip name" maxLength={120} placeholder={autoName || 'Summer road trip'} value={name} onChange={(e) => setName(e.target.value)} />
+            </Fold></div>
           </fieldset>
           {problem && <p role="alert" className="error">{problem}</p>}
           <div className="actions"><button className="primary" disabled={saving}>{saving ? 'Creating…' : 'Create trip'}</button></div>
@@ -87,6 +95,9 @@ export function Trips() {
   )
 }
 
+// "Rome", "Rome and Oslo", "Rome, Oslo and Bergen".
+const listed = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
 function TripCard({ trip: t, cover, cities, wait }: { trip: Trip; cover?: string; cities: City[]; wait: number }) {
   const slides = useSlides(cities, !cover, wait)
   return (
@@ -95,9 +106,7 @@ function TripCard({ trip: t, cover, cities, wait }: { trip: Trip; cover?: string
       <span>
         <Flags countries={t.countries ?? []} />
         <strong>{t.title}</strong>
-        {cities.length > 0 && <span className="route">{route(cities).join(', ')}</span>}
-        <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
-        {dayRange(t.start_date, t.end_date)}
+        <span>{countdown(t.start_date, t.end_date)} • {dayRange(t.start_date, t.end_date)}</span>
       </span>
     </Link>{!cover && <Credit city={slides.now} named={cities.length > 1} />}</li>
   )

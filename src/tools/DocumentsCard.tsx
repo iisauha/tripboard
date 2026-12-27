@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Fold } from '../Fold'
 import { Badge, Icon, type IconName } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
@@ -34,14 +35,14 @@ export function DocumentsCard({ view }: { view: TripView }) {
     <section className="card">
       <header><Badge name="folder" /><h2>Documents</h2>
         <button className="cardicon add" aria-label="Add a document" onClick={() => setOpen('new')}><Icon name="plus" /></button></header>
-      <ul>{(all ? newest : newest.slice(0, 4)).map((d) => (
+      <ul>{(all ? newest : newest.slice(0, 3)).map((d) => (
         <li key={d.id}><button onClick={() => setOpen(d.id)}><Badge name={iconOf(d)} />
           <span className="name">{d.title}
-            <small>{eventOf(d) ?? 'Whole trip'}</small></span>
-          {d.visibility === 'private' && <span className="when">Only you</span>}</button></li>
+            {eventOf(d) && <small>{eventOf(d)}</small>}</span>
+          {d.visibility === 'private' && <span className="when onlyyou" role="img" aria-label="Only you can see this"><Icon name="lock" /></span>}</button></li>
       ))}</ul>
-      {rows.length === 0 && <p className="empty">Tickets, saved links and notes such as the hotel wifi.</p>}
-      {rows.length > 4 && !all && <button className="more" onClick={() => setAll(true)}>See all documents</button>}
+      {rows.length === 0 && <p className="empty">Tickets, links and notes, all in one place.</p>}
+      {rows.length > 3 && !all && <button className="more" onClick={() => setAll(true)}>See all {rows.length}</button>}
       {open === 'new' && <NewDocument view={view} onClose={close} onSaved={() => { close(); void reload() }} />}
       {current && <OpenDocument key={current.id} doc={current} view={view} onClose={close} onDeleted={() => { close(); void reload() }} />}
     </section>
@@ -54,10 +55,16 @@ export function NewDocument({ view, itemId, onClose, onSaved }: { view: TripView
   const { busy, error, setError, save } = useSave()
   const [kind, setKind] = useState<Doc['kind']>('file')
   const [title, setTitle] = useState('')
+  const [picked, setPicked] = useState(false)
+  const [shared, setShared] = useState(false)
+  const [forItem, setForItem] = useState(itemId ?? '')
   const event = items.find((i) => i.id === itemId)
+  const who = canEdit && shared ? 'Everyone' : 'Only me'
+  const what = itemId ? '' : `, ${items.find((i) => i.id === forItem)?.title ?? 'whole trip'}`
 
   // Saves typing a name on a phone, and keeps one the person already typed.
   const nameFrom = (file?: File) => {
+    setPicked(Boolean(file))
     if (file && !title.trim()) setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 200))
   }
 
@@ -74,8 +81,8 @@ export function NewDocument({ view, itemId, onClose, onSaved }: { view: TripView
       if (!mime) return setError('Use a PDF or a photo (JPEG, PNG, WebP or HEIC).')
     }
     const row = {
-      id, trip_id: trip.id, kind, title: title.trim(), item_id: itemId ?? (field(f, 'item') || null), mime_type: mime,
-      visibility: canEdit ? field(f, 'visibility') : 'private',
+      id, trip_id: trip.id, kind, title: title.trim(), item_id: forItem || null, mime_type: mime,
+      visibility: canEdit && shared ? 'shared' : 'private',
       url: kind === 'link' ? asLink(field(f, 'url')) : null, body: kind === 'note' ? field(f, 'body') : null,
     }
     if (await save(async () => {
@@ -100,11 +107,13 @@ export function NewDocument({ view, itemId, onClose, onSaved }: { view: TripView
             onChange={(e) => nameFrom(e.target.files?.[0])} /></label>}
           {kind === 'link' && <label className="wide">Link<input name="url" inputMode="url" required maxLength={1990} /></label>}
           {kind === 'note' && <label className="wide">Note<textarea name="body" rows={4} required maxLength={5000} /></label>}
-          <label className="wide">Name<input name="title" required maxLength={200} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          {canEdit && <label>Who sees it<select name="visibility"><option value="private">Only me</option><option value="shared">Everyone</option></select></label>}
-          {!itemId && <label>For<select name="item"><option value="">The whole trip</option>{items.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}</select></label>}
+          {(kind !== 'file' || picked) && <label className="wide">Name<input name="title" required maxLength={200} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTitle(e.target.value)} /></label>}
+          {(canEdit || !itemId) && <div className="wide"><Fold title={itemId ? 'Who sees it' : 'Who and what for'} summary={`${who}${what}`}><div className="fields">
+            {canEdit && <label className="wide">Who sees it<select value={shared ? 'shared' : 'private'} onChange={(e) => setShared(e.target.value === 'shared')}><option value="private">Only me</option><option value="shared">Everyone</option></select></label>}
+            {!itemId && <label className="wide">For<select value={forItem} onChange={(e) => setForItem(e.target.value)}><option value="">The whole trip</option>{items.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}</select></label>}
+          </div></Fold></div>}
         </fieldset>
-        <p className="hint">Don't add passports, payment cards or account passwords.</p>
+        <p className="hint">No passports, cards or passwords.</p>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>
@@ -118,6 +127,8 @@ export function OpenDocument({ doc, view, onClose, onDeleted }: { doc: Doc; view
   const [file, setFile] = useState<{ file: File; url: string } | null>()
   const canChange = doc.visibility === 'shared' ? view.canEdit : doc.created_by === view.userId
   const item = view.items.find((i) => i.id === doc.item_id)
+  // A phone's share menu also saves the file, so a phone needs no download button.
+  const canShare = file && window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file.file] })
 
   useEffect(() => {
     if (!doc.path || !doc.mime_type) return
@@ -144,7 +155,7 @@ export function OpenDocument({ doc, view, onClose, onDeleted }: { doc: Doc; view
 
   return (
     <Sheet title={doc.title} onClose={onClose}>
-      <p className="lead">{doc.visibility === 'private' ? 'Only you can see this.' : `Shared by ${midSentence(nameOf(view, doc.created_by))}.`}{item && ` For ${item.title}.`}</p>
+      <p className="lead">{doc.visibility === 'private' ? 'Only you' : `Shared by ${midSentence(nameOf(view, doc.created_by))}`}{item && ` • ${item.title}`}</p>
       {doc.body && <p className="notebody">{doc.body}</p>}
       {doc.url && <a className="button" href={doc.url} target="_blank" rel="noopener noreferrer">Open link</a>}
       {doc.kind === 'file' && file === undefined && <p>Loading…</p>}
@@ -152,8 +163,9 @@ export function OpenDocument({ doc, view, onClose, onDeleted }: { doc: Doc; view
       {file && file.file.type.startsWith('image/') && file.file.type !== 'image/heic' && <img className="preview" src={file.url} alt={doc.title} />}
       {file && <div className="actions">
         {doc.mime_type === 'application/pdf' && !installed() && <a className="button" href={file.url} target="_blank" rel="noopener">Open</a>}
-        <a className="button" href={file.url} download={file.file.name}>Download</a>
-        {navigator.canShare?.({ files: [file.file] }) && <button onClick={() => void navigator.share({ files: [file.file] }).catch(() => {})}>Open or share</button>}
+        {canShare
+          ? <button className={installed() ? 'primary' : undefined} onClick={() => void navigator.share({ files: [file.file] }).catch(() => {})}>{installed() ? 'Open or share' : 'Share'}</button>
+          : <a className="button second" href={file.url} download={file.file.name}>Download</a>}
       </div>}
       {error && <p role="alert" className="error">{error}</p>}
       {canChange && <div className="actions"><button className="danger" disabled={busy} onClick={() => void remove()}>{confirming ? 'Tap again to delete' : 'Delete'}</button></div>}
