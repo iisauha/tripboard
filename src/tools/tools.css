@@ -1,0 +1,57 @@
+/* Voting, expenses, lists, documents, bookings and offline. */
+.badge.heart { --c: #e5325f; }
+.badge.checklist, .badge.phone { --c: #0c8f83; }
+.badge.bag { --c: #8a5cf0; }
+.card > header > .cardicon { margin-left: auto; }
+.cardicon { display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--quiet); }
+.cardicon.add { color: var(--accent); margin-right: -.6rem; }
+.cardicon svg { width: 22px; height: 22px; }
+.cardlinks { display: flex; flex-wrap: wrap; column-gap: 1.2rem; }
+.more.quiet { color: var(--quiet); }
+.name small { display: block; }
+.card .totals li { align-items: center; gap: .7rem; min-height: 50px; padding: .35rem 0; }
+.lead { margin-bottom: .6rem; }
+.hint { color: var(--quiet); font-size: .88rem; margin: .7rem 0; }
+.spaced { margin-top: 1rem; }
+
+.budget { padding: .3rem 0 .5rem; color: var(--quiet); font-size: .9rem; }
+.budget meter { width: 100%; height: 14px; }
+
+.rows + form { margin-top: 1rem; }
+.home .rows li:first-child { border-top: 0; }
+.rows li { display: flex; align-items: center; gap: .7rem; min-height: 54px; border-top: 1px solid var(--line); }
+.rows li > button:not(:only-child):not(.cardicon) { flex: none; width: auto; min-height: 44px; padding: .3rem .8rem; background: var(--field); border-radius: 14px; font-weight: 600; }
+.rows li > button:only-child { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .4rem 0; background: none; text-align: left; font-weight: 500; }
+.rows li > button:only-child:disabled { opacity: 1; }
+.rows .cardicon { flex: none; }
+.inline { display: flex; align-items: center; gap: .7rem; flex: 1; min-height: 44px; padding: .4rem 0; font-size: 1rem; font-weight: 500; }
+.inline input[type=checkbox] { flex: none; width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); }
+.inline input[type=number] { flex: none; width: 8rem; }
+.ticked { color: var(--quiet); text-decoration: line-through; }
+.addrow { display: flex; gap: .6rem; margin-top: .8rem; }
+.split { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.split > span { color: var(--quiet); }
+
+.pills { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: .2rem 1rem .6rem; }
+.pills button { flex: none; border-radius: 22px; font-size: .9rem; }
+.pills [aria-pressed=true], .choices [aria-pressed=true] { background: var(--ink); color: #fff; }
+.choices { display: flex; gap: .4rem; margin-bottom: 1rem; }
+.choices button { flex: 1; }
+
+.decision { border-top: 1px solid var(--line); }
+.decision .split { margin-top: .3rem; }
+.decision h3 { font-size: 1rem; color: var(--ink); }
+.card .option { display: flex; align-items: center; gap: .5rem; min-height: 56px; }
+.card .option button { width: auto; min-height: 44px; padding: .3rem .8rem; background: var(--field); border-radius: 14px; font-weight: 600; }
+.card .option .optionname { flex: 1; min-width: 0; padding: 0; background: none; font-weight: 500; text-align: left; }
+.card .option .vote { gap: .35rem; border-radius: 22px; color: var(--quiet); }
+.card .option .vote[aria-pressed=true] { color: #c81e4b; background: #fde7ed; }
+.chosen { display: flex; align-items: center; gap: .3rem; color: #14793d; font-weight: 600; font-size: .9rem; }
+
+.button { display: inline-grid; place-items: center; min-height: 44px; padding: .5rem 1rem; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; }
+.preview { display: block; width: 100%; max-height: 60dvh; object-fit: contain; border-radius: 14px; background: var(--field); }
+.notebody { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.bookings { margin-top: 1.4rem; }
+.bookings h3 { margin-bottom: .6rem; }
+.offline { padding: .7rem 1rem; border-radius: 16px; background: rgb(0 0 0 / .25); }
+.savedlink { display: grid; width: 100%; padding: .6rem 0; text-decoration: none; }

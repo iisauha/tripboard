@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Boundary } from './trip/Boundary'
-import { cards } from './trip/cards'
+import { cards, offlineCards } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
 import { Sheets } from './trip/Sheets'
@@ -9,7 +9,7 @@ import { useDays, useTripData, type Open, type TripView } from './trip/view'
 
 export function TripPage({ userId }: { userId: string }) {
   const { id } = useParams()
-  const { data, failed, load } = useTripData(id)
+  const { data, failed, savedAt, load } = useTripData(id)
   const days = useDays(data?.trip)
   const [open, setOpen] = useState<Open | null>(null)
 
@@ -20,7 +20,7 @@ export function TripPage({ userId }: { userId: string }) {
   const role = data.members.find((m) => m.user_id === userId)?.role
   const view: TripView = {
     ...data, ...days, userId, role,
-    canEdit: role === 'owner' || role === 'editor',
+    canEdit: !savedAt && (role === 'owner' || role === 'editor'),
     open: setOpen,
     reload: () => void load(),
   }
@@ -29,7 +29,11 @@ export function TripPage({ userId }: { userId: string }) {
     <main className="trip">
       <Hero view={view} />
       <QuickActions view={view} />
-      <div className="cards">{cards.map((Card, i) => <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}</div>
+      <div className="cards">
+        {savedAt && <p className="offline" role="status">You're looking at the copy saved on this device {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
+        {(savedAt ? offlineCards : cards).map((Card, i) =>
+          <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}
+      </div>
       <Sheets open={open} view={view} onClose={() => setOpen(null)} />
     </main>
   )
