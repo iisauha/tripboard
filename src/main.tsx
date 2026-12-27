@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
 import { BASE } from './base'
+import { UpdateBar } from './UpdateBar'
+import { watchForUpdates } from './updates'
 import './styles.css'
 
 // GitHub Pages can't forbid framing by header, so refuse to run inside another site.
@@ -13,8 +15,10 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter basename={BASE}>
       <App />
     </BrowserRouter>
+    <UpdateBar />
   </StrictMode>,
 )
 
 // Lets the app open without a connection. It stores the app's own files, never trip data.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${BASE}/sw.js`).catch(() => {})
+watchForUpdates()

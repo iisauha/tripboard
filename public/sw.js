@@ -31,7 +31,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET' || !request.url.startsWith(HOME)) return
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then((response) => {
+    // Always ask the server, because GitHub Pages lets browsers reuse a page for 10 minutes.
+    event.respondWith(fetch(request, { cache: 'no-cache' }).then((response) => {
       // Only the home page is stored. It serves every address in the app.
       if (response.ok && request.url.split(/[?#]/)[0] === HOME) event.waitUntil(storePage(response.clone()).catch(() => {}))
       return response

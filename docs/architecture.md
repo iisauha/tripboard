@@ -52,6 +52,12 @@ and puts the content security policy in a meta tag (`vite.config.ts`). A meta ta
 forbid framing, so the app refuses to start inside a frame. In code, build links from
 `BASE` in `src/base.ts`, never from `/`.
 
+Open and installed apps move to a new build by themselves (`src/updates.ts`). They look for
+one on opening, on coming back to the app and every 5 minutes. They reload only when nobody
+has touched the screen for a minute (or the app was just opened) and no sheet, typed text or
+save would be lost. Otherwise a bar offers the update. Put forms in a `Sheet`, or in fields
+that empty after saving, so this keeps working.
+
 All of one account's GitHub Pages sites share a browser origin. Any other site published
 under the same `github.io` name could read a Tripboard session, so publish nothing
 untrusted there.
