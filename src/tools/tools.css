@@ -47,7 +47,8 @@
 .addrow button { min-height: 3rem; }
 .split { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .sheetbody .split { margin: 1.5rem 0 .25rem; }
-.split > span { color: var(--quiet); font-size: .9375rem; }
+.split > h3 { min-width: 0; overflow-wrap: anywhere; }
+.split > span { flex: none; color: var(--quiet); font-size: .9375rem; }
 .split > button { min-height: 2.5rem; font-size: .9375rem; }
 
 .pills { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) .75rem; }

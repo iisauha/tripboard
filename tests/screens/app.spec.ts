@@ -1,0 +1,237 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+
+const LONG = `${'Verylongname'.repeat(8)} and then more ordinary words to wrap around`
+const open = (page: Page, tab = 'plan') => page.goto(`trip/${TRIP}?tab=${tab}`)
+const sheet = (page: Page) => page.getByRole('dialog')
+const save = (page: Page) => sheet(page).getByRole('button', { name: 'Save', exact: true })
+
+// On a phone, anything too wide makes the whole page zoom out and cuts off the sheets.
+async function fits(page: Page) {
+  const width = page.viewportSize()!.width
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+}
+
+test.beforeEach(({ page }) => {
+  page.on('pageerror', (e) => { throw e })
+})
+
+test('very long text never makes a screen too wide, or covers its buttons', async ({ page }) => {
+  const f = item({ kind: 'flight', title: LONG, day: '2030-06-02' })
+  await fake(page, {
+    trips: [trip({ title: LONG, countries: ['ES', 'PT', 'FR', 'IT', 'DE', 'NL', 'BE', 'CH', 'AT', 'GB', 'IE', 'GR'] })],
+    items: [f, item({ title: LONG, address: LONG, notes: `${LONG}\n${LONG}`, url: `https://example.com/${'x'.repeat(300)}`, start_time: '09:00:00', status: 'to_book',
+      travel_mode: 'walk', travel_minutes: 95, travel_note: LONG, cost_per_person: 99999999, currency: 'JPY' }), item({ title: LONG, day: null })],
+    flights: [flight(f.id)],
+    trip_cities: [{ id: 'c', trip_id: TRIP, name: LONG, time_zone: 'Europe/Lisbon', arrive_on: null, leave_on: null }],
+    trip_lists: [{ id: 'l', trip_id: TRIP, title: LONG, visibility: 'shared' }],
+    list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: LONG, done: false }],
+    documents: [{ id: 'd', trip_id: TRIP, kind: 'note', title: LONG, visibility: 'shared', body: LONG, created_at: '2030-01-01T00:00:00Z' }],
+    journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: LONG, visibility: 'shared' }],
+    expenses: [{ id: 'x', trip_id: TRIP, title: LONG, category: 'food', amount: 99999999, currency: 'USD', home_rate: 1, spent_on: '2030-06-03', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 99999999 }] }],
+    option_groups: [{ id: 'g', trip_id: TRIP, title: LONG, day: '2030-06-03', start_time: '19:00:00', chosen_item_id: null }],
+  })
+  await page.goto('')
+  await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+  await fits(page)
+  for (const tab of ['plan', 'ideas', 'costs', 'documents', 'journal']) {
+    await open(page, tab)
+    await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await fits(page)
+  }
+  await page.getByRole('button', { name: 'Edit trip' }).click()
+  await expect(sheet(page)).toBeVisible()
+  await fits(page)
+  await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await page.locator('.hero').getByRole('link', { name: 'Back to your trips' }).click()
+  await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+})
+
+test('tapping Save twice adds one plan', async ({ page }) => {
+  const db = await fake(page)
+  db.delay = 150
+  await open(page)
+  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Castle')
+  await save(page).dblclick()
+  await expect(sheet(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
+  expect(db.tables.items).toHaveLength(1)
+})
+
+test('a very full trip opens and every day can be reached', async ({ page }) => {
+  await fake(page, {
+    trips: [trip({ end_date: '2030-08-31' })],
+    items: Array.from({ length: 450 }, (_, n) => item({ title: `Stop ${n}`, day: new Date(Date.UTC(2030, 5, 3 + (n % 90))).toISOString().slice(0, 10), start_time: '09:00:00' })),
+  })
+  await open(page)
+  await page.getByRole('button', { name: 'Saturday, Aug 31' }).click()
+  await expect(page.getByRole('button', { name: /Stop 89/ })).toBeVisible()
+  await page.getByRole('button', { name: 'See all days' }).click()
+  await expect(page.getByRole('button', { name: /^Stop / })).toHaveCount(450)
+  await fits(page)
+})
+
+test('tapping Create trip twice makes one trip', async ({ page }) => {
+  const db = await fake(page)
+  db.delay = 150
+  await page.goto('')
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Name').fill('Weekend')
+  await page.getByLabel('First day').fill('2030-07-01')
+  await page.getByLabel('Last day').fill('2030-07-02')
+  await page.getByRole('button', { name: 'Create trip' }).dblclick()
+  await expect(page.getByRole('heading', { name: 'Weekend' })).toBeVisible()
+  expect(db.writes.filter((w) => w.table === 'create_trip')).toHaveLength(1)
+})
+
+test('a lost connection keeps what was typed, and saving works afterwards', async ({ page }) => {
+  const db = await fake(page)
+  await open(page)
+  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Castle')
+  db.broken = true
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText("Couldn't save")
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Castle')
+  db.broken = false
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  expect(db.tables.items).toHaveLength(1)
+})
+
+test('a plan can run past midnight', async ({ page }) => {
+  const db = await fake(page)
+  await open(page)
+  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Late show')
+  await page.getByLabel('Starts').fill('22:00')
+  await page.getByLabel('Ends').fill('01:00')
+  await expect(sheet(page).getByText('Ends the next day')).toBeVisible()
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  expect(db.tables.items![0]).toMatchObject({ start_time: '22:00', end_time: '01:00' })
+})
+
+test('a flight before the first day can be opened, and does not block editing the trip', async ({ page }) => {
+  const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
+  const db = await fake(page, { items: [f], flights: [flight(f.id)] })
+  await open(page)
+  const details = page.getByRole('button', { name: 'Details of flight XX123' })
+  await details.evaluate((e) => e.scrollIntoView({ block: 'center' })) // clear of the tab bar
+  await details.click()
+  await expect(sheet(page).getByRole('button', { name: 'Delete' })).toBeVisible()
+  await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Edit trip' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('New name')
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  expect(db.tables.trips![0]!.title).toBe('New name')
+})
+
+test('shortening a trip never hides a plan', async ({ page }) => {
+  await fake(page, { items: [item({ day: '2030-06-06' })] })
+  await open(page)
+  await page.getByRole('button', { name: 'Edit trip' }).click()
+  await page.getByLabel('Last day').fill('2030-06-05')
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('1 plan falls outside these dates')
+})
+
+test('changing the day a flight leaves moves its times too', async ({ page }) => {
+  await fake(page)
+  await open(page)
+  await page.getByRole('button', { name: 'Flight', exact: true }).click()
+  await page.getByLabel('Leaves on').fill('2030-06-05')
+  await expect(page.getByLabel('Departs (local time)')).toHaveValue('2030-06-05T09:00')
+  await expect(page.getByLabel('Lands (local time there)')).toHaveValue('2030-06-05T11:00')
+})
+
+test('the phone back button closes an open sheet and stays on the trip', async ({ page }) => {
+  await fake(page)
+  await page.goto('')
+  await page.getByRole('link', { name: /Sample trip/ }).click()
+  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Castle')
+  await page.goBack()
+  await expect(sheet(page)).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Sample trip' })).toBeVisible()
+})
+
+test('a viewer sees the trip and no way to change it', async ({ page }) => {
+  await fake(page, { items: [item({ title: 'Castle', start_time: '09:00:00' })] }, { role: 'viewer' })
+  await open(page)
+  await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
+  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to this day']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: /Castle/ }).click()
+  await expect(save(page)).toHaveCount(0)
+  await expect(page.getByLabel('Name', { exact: true })).toBeDisabled()
+})
+
+test('only the owner can delete a trip, after typing its name', async ({ page }) => {
+  const db = await fake(page)
+  await open(page)
+  await page.getByRole('button', { name: 'Edit trip' }).click()
+  await sheet(page).getByRole('button', { name: 'Delete trip' }).click()
+  const last = sheet(page).getByRole('button', { name: 'Delete for everyone' })
+  await expect(last).toBeDisabled()
+  await sheet(page).getByLabel(/to confirm/).fill('Sample')
+  await expect(last).toBeDisabled()
+  await sheet(page).getByLabel(/to confirm/).fill('sample trip')
+  await last.click()
+  await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+  expect(db.writes).toEqual([{ method: 'POST', table: 'delete-trip', body: { trip: TRIP } }])
+})
+test('an editor has no delete button', async ({ page }) => {
+  await fake(page, {}, { role: 'editor' })
+  await open(page)
+  await page.getByRole('button', { name: 'Edit trip' }).click()
+  await expect(save(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Delete trip' })).toHaveCount(0)
+})
+
+test('an expense splits to the cent', async ({ page }) => {
+  const db = await fake(page)
+  await open(page, 'costs')
+  await page.getByRole('button', { name: 'Add expense' }).click()
+  await page.getByLabel('What for').fill('Lunch')
+  await page.getByLabel('Amount', { exact: true }).fill('10.01')
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  const { p_shares } = db.writes[0]!.body as { p_shares: Record<string, number> }
+  expect(Object.values(p_shares).sort()).toEqual([5, 5.01])
+  await expect(page.getByText('$10.01').first()).toBeVisible()
+})
+
+test('a file that is not really a PDF is refused', async ({ page }) => {
+  const db = await fake(page)
+  await open(page, 'documents')
+  await page.getByRole('button', { name: 'Add a document' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Ticket')
+  await page.locator('input[type=file]').setInputFiles({ name: 'ticket.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<html>') })
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('Use a PDF or a photo')
+  expect(db.writes).toHaveLength(0)
+})
+
+test('a missing or closed trip explains itself', async ({ page }) => {
+  await fake(page, { trips: [] })
+  await open(page)
+  await expect(page.getByRole('heading', { name: "This trip isn't open to you" })).toBeVisible()
+  await page.getByRole('link', { name: 'See your trips' }).click()
+  await expect(page.getByText('Where to first?')).toBeVisible()
+})
+
+test.describe('far from the trip', () => {
+  test.use({ timezoneId: 'Pacific/Kiritimati' })
+  test('days and flight times stay those of the place', async ({ page }) => {
+    const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
+    await fake(page, { items: [f, item({ title: 'Castle', start_time: '09:00:00' })], flights: [flight(f.id)] })
+    await open(page)
+    await expect(page.locator('.days button').first()).toHaveAccessibleName('Monday, Jun 3')
+    await expect(page.locator('.flightcard')).toContainText('10:00 PM')
+    await expect(page.locator('.flightcard')).toContainText('Sunday, Jun 2')
+    await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
+  })
+})

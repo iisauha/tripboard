@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto'
+import type { Page, Route } from '@playwright/test'
+
+// A small stand-in for Supabase, answering only what the app asks for. It keeps rows in
+// memory and checks no permissions: supabase/tests covers those against a real Postgres.
+export type Row = Record<string, unknown>
+type Tables = Record<string, Row[]>
+
+export const ME = '00000000-0000-4000-8000-0000000000aa'
+export const FRIEND = '00000000-0000-4000-8000-0000000000bb'
+export const TRIP = '00000000-0000-4000-8000-000000000001'
+
+export const trip = (over: Row = {}): Row => ({
+  id: TRIP, title: 'Sample trip', start_date: '2030-06-03', end_date: '2030-06-06', home_currency: 'USD', countries: [], ...over,
+})
+let made = 0
+export const item = (over: Row = {}): Row => ({
+  id: randomUUID(), trip_id: TRIP, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: 'Stop', notes: null,
+  address: null, url: null, links: [], day: '2030-06-03', plan: 'A', optional: false, start_time: null, end_time: null, reserved_time: null,
+  position: 0, cost_per_person: null, currency: null, cost_estimated: false, travel_mode: null, travel_minutes: null, travel_note: null,
+  lat: null, lng: null, created_at: new Date(1_900_000_000_000 + ++made).toISOString(), updated_at: `v${made}`, ...over,
+})
+export const flight = (itemId: unknown, over: Row = {}): Row => ({
+  item_id: itemId, trip_id: TRIP, flight_number: 'XX123', from_airport: 'JFK', to_airport: 'LIS',
+  from_time_zone: 'America/New_York', to_time_zone: 'Europe/Lisbon', departs_at: '2030-06-03T02:00:00Z', arrives_at: '2030-06-03T09:00:00Z',
+  from_terminal: null, to_terminal: null, live_status: null, status_checked_at: null, expected_departs_at: null, expected_arrives_at: null, ...over,
+})
+
+export async function fake(page: Page, start: Tables = {}, options: { role?: string } = {}) {
+  const tables: Tables = {
+    trips: [trip()], items: [],
+    trip_members: [
+      { trip_id: TRIP, user_id: ME, role: options.role ?? 'owner', joined_at: '1', profiles: { display_name: 'Alex Sample' } },
+      { trip_id: TRIP, user_id: FRIEND, role: 'editor', joined_at: '2', profiles: { display_name: 'Sam Sample' } },
+    ],
+    ...start,
+  }
+  const writes: { method: string; table: string; body: unknown }[] = []
+  const state = { tables, writes, broken: false, delay: 0 }
+  const user = { id: ME, aud: 'authenticated', role: 'authenticated', email: 'alex@example.com', app_metadata: {}, user_metadata: {}, created_at: '2030-01-01T00:00:00Z' }
+
+  const matches = (row: Row, query: URLSearchParams) => [...query].every(([key, value]) => {
+    if (['select', 'order', 'columns', 'limit', 'on_conflict'].includes(key)) return true
+    if (value.startsWith('eq.')) return String(row[key]) === value.slice(3)
+    if (value.startsWith('in.(')) return value.slice(4, -1).split(',').map((v) => v.replace(/"/g, '')).includes(String(row[key]))
+    if (value === 'is.null') return row[key] == null
+    throw new Error(`The pretend database doesn't know the filter ${key}=${value}`)
+  })
+
+  const calls: Record<string, (args: Row) => unknown> = {
+    create_trip: (a) => { const id = randomUUID(); tables.trips!.push(trip({ id, title: a.p_title, start_date: a.p_start, end_date: a.p_end })); tables.trip_members!.push({ ...tables.trip_members![0], trip_id: id }); return id },
+    create_invite: () => 'f'.repeat(64),
+    trip_reservations: () => tables.reservations ?? [],
+    save_expense: (a) => {
+      (tables.expenses ??= []).push({ id: randomUUID(), trip_id: a.p_trip, item_id: null, title: a.p_title, category: a.p_category, amount: a.p_amount, currency: a.p_currency,
+        home_rate: a.p_home_rate, spent_on: a.p_spent_on, paid_by: a.p_paid_by, expense_shares: Object.entries(a.p_shares as Row).map(([user_id, amount]) => ({ user_id, amount })) })
+      return null
+    },
+  }
+
+  async function answer(route: Route) {
+    const request = route.request()
+    const url = new URL(request.url())
+    const method = request.method()
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (state.delay) await new Promise((done) => setTimeout(done, state.delay))
+    if (state.broken) return route.abort('internetdisconnected')
+    const send = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) })
+    const path = url.pathname
+    if (path.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204, headers: cors })
+    if (path.startsWith('/auth/v1/')) return send(path.endsWith('/user') ? user : { external: { google: true } })
+    if (path.startsWith('/functions/v1/')) {
+      const name = path.split('/').at(-1)!
+      writes.push({ method, table: name, body: request.postDataJSON() })
+      return send(name === 'delete-trip' ? { deleted: true, clean: true } : { state: 'off' })
+    }
+    if (path.startsWith('/rest/v1/rpc/')) {
+      const name = path.split('/').at(-1)!
+      const args = (request.postDataJSON() ?? {}) as Row
+      if (name !== 'trip_reservations') writes.push({ method, table: name, body: args })
+      return send(calls[name] ? calls[name](args) : null)
+    }
+    if (!path.startsWith('/rest/v1/')) return send({ message: 'not here' }, 404)
+
+    const table = path.split('/').at(-1)!
+    const rows = tables[table] ??= []
+    const single = request.headers()['accept']?.includes('vnd.pgrst.object')
+    const reply = (found: Row[], status = 200) => single ? (found.length === 1 ? send(found[0], status) : send({ code: 'PGRST116', details: `The result contains ${found.length} rows`, message: 'none' }, 406)) : send(found, status)
+    if (method === 'GET') {
+      const [column, direction] = (url.searchParams.get('order') ?? '').split('.')
+      const found = rows.filter((r) => matches(r, url.searchParams))
+      if (column) found.sort((a, b) => String(a[column] ?? '').localeCompare(String(b[column] ?? '')) * (direction === 'desc' ? -1 : 1))
+      return reply(found)
+    }
+    const body = request.postDataJSON() as Row | Row[] | null
+    writes.push({ method, table, body })
+    if (method === 'POST') {
+      const added = (Array.isArray(body) ? body : [body!]).map((r) => table === 'items' ? item(r) : { id: randomUUID(), created_at: new Date().toISOString(), created_by: ME, user_id: ME, visibility: 'shared', ...r })
+      rows.push(...added)
+      return reply(added, 201)
+    }
+    const hit = rows.filter((r) => matches(r, url.searchParams))
+    if (method === 'PATCH') hit.forEach((r) => Object.assign(r, body))
+    if (method === 'DELETE') tables[table] = rows.filter((r) => !hit.includes(r))
+    return reply(hit)
+  }
+
+  await page.route(/supabase\.co\//, answer)
+  await page.routeWebSocket(/supabase\.co\//, () => { /* stays open and quiet */ })
+  // No test may depend on, or bother, an outside service.
+  await page.route(/openfreemap|komoot|openstreetmap/, (route) => route.abort())
+  await page.addInitScript((user) => {
+    const part = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '')
+    const expires_at = Math.floor(Date.now() / 1000) + 36_000
+    const access_token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: user.id, exp: expires_at, role: 'authenticated' })}.x`
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('sb-pjaahvmvwihttzxvlchu-auth-token', JSON.stringify({ access_token, refresh_token: 'x', token_type: 'bearer', expires_in: 36_000, expires_at, user }))
+    }
+  }, user)
+  return state
+}
+
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' }
