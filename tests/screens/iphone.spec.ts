@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+import { cost, fake, flight, FRIEND, item, ME, share, trip, TRIP } from './fake.ts'
 
 test.skip(({ isMobile }) => !isMobile, 'Phone sizes only')
 
@@ -47,7 +47,11 @@ async function realTrip(page: Page) {
     list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: 'European plug adapters, two per person, plus the charging bricks', done: false }],
     documents: [{ id: 'd', trip_id: TRIP, item_id: f.id, kind: 'note', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'private', body: long, created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
     journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: long, visibility: 'shared', user_id: ME }],
-    expenses: [{ id: 'x', trip_id: TRIP, title: 'Dinner at the restaurant on the harbor', category: 'food', amount: 1284.55, currency: 'EUR', home_rate: 1.0862, spent_on: '2030-06-04', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 642.28 }, { user_id: ME, amount: 642.27 }] }],
+    expenses: [
+      cost('Dinner at the restaurant on the harbor', 1284.55, [share(FRIEND, 642.28), share(ME, 642.27, 1284.55)], { category: 'food', currency: 'EUR', home_rate: 1.0862 }),
+      cost('Hotel Gran Sample Plaza Catalunya & Spa', 12480.5, [share(FRIEND, 8736.35, 6000, 70), share(ME, 3744.15, 6480.5, 30)], { split_by: 'percent', settled: true }),
+      cost('Train', 80, [share(FRIEND, 40, 40), share(ME, 40, 40)], { charged: false }),
+      cost('Paid back', 20, [share(ME, 20), share(FRIEND, 0, 20)], { category: 'payment', split_by: 'amount' })],
     option_groups: [{ id: 'g', trip_id: TRIP, title: 'Which cooking class on Thursday evening?', day: '2030-06-06', start_time: '19:00:00', chosen_item_id: null }],
   })
 }
