@@ -230,6 +230,9 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
 .fold > summary > .icon { flex: none; width: 1.25rem; height: 1.25rem; color: var(--quiet); transition: transform .2s var(--ease); }
 .fold[open] > summary > .icon { transform: rotate(180deg); }
 .foldbody { padding: .25rem 0 1rem; }
+.card > .fold { border: 0; }
+.card > .fold > summary { gap: .875rem; min-height: 4rem; }
+.card > .fold .foldtitle { font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
 .linklist { display: grid; gap: .75rem; justify-items: start; }
 .linklist label { width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
