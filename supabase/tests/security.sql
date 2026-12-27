@@ -94,6 +94,9 @@ insert into public.trip_covers (trip_id, image) select id, 'data:image/jpeg;base
 select t.denied($$update public.trip_covers set image='data:image/svg+xml;base64,AAAA'$$, 'covers must be photos');
 select t.denied($$update public.trip_covers set image='https://example.com/track.jpg'$$, 'covers cannot load from elsewhere');
 select t.denied($$update public.trip_covers set image='data:image/jpeg;base64,' || repeat('A', 600000)$$, 'huge covers are refused');
+select t.touches('update public.items set lat=48.8, lng=2.3', 1, 'editor can place an item on the map');
+select t.denied('update public.items set lng=null', 'half a coordinate is refused');
+select t.denied('update public.items set lat=91', 'impossible coordinates are refused');
 select t.touches('delete from public.trips', 0, 'editor cannot delete the trip');
 select t.denied(format('select public.create_invite(%L)', id), 'editor cannot invite') from t.v where k='trip';
 select t.touches('update public.trip_members set role=''owner''', 0, 'editor cannot promote self');

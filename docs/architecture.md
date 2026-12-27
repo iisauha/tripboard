@@ -5,7 +5,9 @@
       |-- Supabase Postgres   trips, items, bookings; access decided by row-level security
       |-- Supabase Realtime   live edits
       |-- Edge Functions      hold secret keys (flight lookup)   [not built yet]
-      |-- Google Maps, Places browser key locked to our domain   [not built yet]
+      |-- OpenFreeMap           map tiles from OpenStreetMap data, no key
+      |-- Photon, Nominatim     place search in the same data, no key
+      |-- Google Maps links    routes opened from the itinerary order, no key
 
 ## Rules
 1. The database decides who sees what. The app is never trusted to enforce access.
@@ -56,7 +58,13 @@ untrusted there.
 - **Invites:** random link, works once, expires in 3 days. Only its hash is stored.
 - **Conflicts:** last save wins per row.
 - **Time:** itinerary times are local to the city. Flights store real instants plus both time zones.
-- **Google content:** store the place ID and what the user typed, not Google's details.
+- **Maps:** OpenStreetMap data, because Google's free demo key bans production use and a
+  standard key needs a card. If Google is added later, switch search and map together: its
+  terms forbid showing Places results on another map, or keeping coordinates past 30 days.
+- **Place search** runs only when asked, never per keystroke. Photon is tried first,
+  then Nominatim. Both are for occasional use, promise no uptime, and see the search text
+  and a rough area.
+- **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.
 - **Leaving a trip** erases that person's private bookings. The last owner must hand over or

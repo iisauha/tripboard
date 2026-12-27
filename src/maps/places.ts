@@ -1,0 +1,67 @@
+// Place search on free OpenStreetMap services with no key: Photon first, then Nominatim
+// when it doesn't answer. Both public servers are for occasional use, so search when
+// asked, never on each keystroke. Nominatim forbids that and needs the referrer.
+// https://github.com/komoot/photon
+// https://operations.osmfoundation.org/policies/nominatim/
+export type Place = { title: string; address: string; lat: number; lng: number }
+type Feature = { geometry?: { coordinates?: unknown }; properties?: Record<string, unknown> }
+
+type Near = { lat: number; lng: number } | undefined
+
+const seen = new Map<string, Place[]>()
+
+export function fromPhoton(f: Feature): Place | null {
+  const at = f.geometry?.coordinates
+  if (!Array.isArray(at) || typeof at[0] !== 'number' || typeof at[1] !== 'number') return null
+  const p = (k: string) => typeof f.properties?.[k] === 'string' ? f.properties[k] as string : ''
+  const street = [p('street'), p('housenumber')].filter(Boolean).join(' ')
+  const town = [p('postcode'), p('city')].filter(Boolean).join(' ')
+  const parts = [street, town || p('state'), p('country')].filter(Boolean)
+  const title = p('name') || street || p('city')
+  return title ? { title: title.slice(0, 200), address: parts.join(', ').slice(0, 300), lat: at[1], lng: at[0] } : null
+}
+
+type Found = { lat?: string; lon?: string; name?: string; display_name?: string }
+export function fromNominatim(r: Found): Place | null {
+  const lat = Number(r.lat), lng = Number(r.lon)
+  const all = r.display_name ?? ''
+  const title = r.name || all.split(',')[0]!.trim()
+  if (!title || !r.lat || !r.lon || Number.isNaN(lat) || Number.isNaN(lng)) return null
+  const address = all.startsWith(`${title}, `) ? all.slice(title.length + 2) : all
+  return { title: title.slice(0, 200), address: address.slice(0, 300), lat, lng }
+}
+
+async function get(url: string, signal: AbortSignal): Promise<unknown> {
+  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), credentials: 'omit' })
+  if (!res.ok) throw new Error(`Place search failed: ${res.status}`)
+  return res.json()
+}
+
+export async function searchPlaces(text: string, near: Near, signal: AbortSignal) {
+  const q = text.trim()
+  // A rough area is enough to rank nearby places first.
+  const lat = near && Math.round(near.lat * 10) / 10
+  const lng = near && Math.round(near.lng * 10) / 10
+  const key = `${q}|${lat}|${lng}`
+  const known = seen.get(key)
+  if (known) return known
+
+  const photon = new URLSearchParams({ q, limit: '6', lang: 'en' })
+  const nominatim = new URLSearchParams({ q, limit: '6', format: 'jsonv2', 'accept-language': 'en' })
+  if (lat !== undefined && lng !== undefined) {
+    photon.set('lat', String(lat))
+    photon.set('lon', String(lng))
+    nominatim.set('viewbox', [lng - 0.3, lat + 0.3, lng + 0.3, lat - 0.3].map((n) => n.toFixed(1)).join(','))
+  }
+  let places: (Place | null)[]
+  try {
+    const body = await get(`https://photon.komoot.io/api/?${photon}`, signal) as { features?: Feature[] }
+    places = (body.features ?? []).map(fromPhoton)
+  } catch {
+    signal.throwIfAborted()
+    places = (await get(`https://nominatim.openstreetmap.org/search?${nominatim}`, signal) as Found[]).map(fromNominatim)
+  }
+  const found = places.filter((x) => x !== null)
+  seen.set(key, found)
+  return found
+}
