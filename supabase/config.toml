@@ -1,1 +1,2 @@
+# Migrations in this folder deploy to production when main changes.
 project_id = "tripboard"

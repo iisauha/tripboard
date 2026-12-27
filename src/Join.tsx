@@ -34,6 +34,6 @@ export function Join() {
     })
   }, [navigate])
 
-  if (!error) return <p className="quiet">Joining the trip…</p>
-  return <><p role="alert" className="error">{error}</p><Link to="/">See your trips</Link></>
+  if (!error) return <p>Joining the trip…</p>
+  return <><p role="alert">{error}</p><Link to="/">See your trips</Link></>
 }

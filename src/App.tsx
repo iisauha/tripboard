@@ -19,23 +19,15 @@ export function App() {
   }, [])
 
   if (!configured) return <SignIn problem="This copy of Tripboard isn't connected to a database yet." />
-  if (session === undefined) return <p className="page quiet">Loading…</p>
+  if (session === undefined) return <main className="plainpage"><p>Loading…</p></main>
   if (!session) return <SignIn />
 
   return (
-    <>
-      <header className="bar">
-        <Link to="/" className="brand"><img src="/icon.svg" alt="" width="28" height="28" />Tripboard</Link>
-        <button className="plain" onClick={() => void supabase.auth.signOut()}>Sign out</button>
-      </header>
-      <main className="page">
-        <Routes>
-          <Route path="/" element={<Trips />} />
-          <Route path="/join" element={<Join />} />
-          <Route path="/trip/:id" element={<TripPage userId={session.user.id} />} />
-          <Route path="*" element={<p>That page doesn't exist. <Link to="/">See your trips</Link></p>} />
-        </Routes>
-      </main>
-    </>
+    <Routes>
+      <Route path="/" element={<Trips />} />
+      <Route path="/join" element={<main className="plainpage"><Join /></main>} />
+      <Route path="/trip/:id" element={<TripPage userId={session.user.id} />} />
+      <Route path="*" element={<main className="plainpage"><p>That page doesn't exist.</p><Link to="/">See your trips</Link></main>} />
+    </Routes>
   )
 }
