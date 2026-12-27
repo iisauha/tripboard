@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+import { cost, fake, flight, FRIEND, item, ME, share, trip, TRIP } from './fake.ts'
 
 test.skip(({ isMobile }) => !isMobile, 'Phone sizes only')
 
@@ -10,8 +10,8 @@ const spills = (page: Page) => page.evaluate(() => {
   const name = (e: Element) => `${e.tagName.toLowerCase()}.${(e.getAttribute('class') ?? '').replaceAll(' ', '.')}`
   const found = new Set<string>()
   for (const e of document.querySelectorAll('body *')) {
-    // The day strip and city filter scroll sideways on purpose. Covers are cropped on purpose.
-    if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg, .cover, .days, .pills')) continue
+    // The day strip, the days beside the open one and the city filter wait off screen on purpose. Covers are cropped on purpose.
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg, .cover, .days, .pills, .page[inert]')) continue
     const box = e.getBoundingClientRect()
     if (box.width < 2 || box.height < 2) continue
     if (box.right > width + 1 || box.left < -1) found.add(`${name(e)} spans ${Math.round(box.left)} to ${Math.round(box.right)} of ${width}`)
@@ -23,6 +23,8 @@ const spills = (page: Page) => page.evaluate(() => {
   }
   return [...found]
 })
+// The open day fills the card once its page has stopped.
+const atRest = (page: Page) => expect.poll(() => page.locator('.page:not([inert])').evaluate((e) => Math.round(e.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left))).toBe(0)
 const clean = async (page: Page, where: string) => expect(await spills(page), where).toEqual([])
 
 // Lengths like the ones real trips have: long hotel names, checked flights, full addresses.
@@ -47,7 +49,11 @@ async function realTrip(page: Page) {
     list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: 'European plug adapters, two per person, plus the charging bricks', done: false }],
     documents: [{ id: 'd', trip_id: TRIP, item_id: f.id, kind: 'note', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'private', body: long, created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
     journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: long, visibility: 'shared', user_id: ME }],
-    expenses: [{ id: 'x', trip_id: TRIP, title: 'Dinner at the restaurant on the harbor', category: 'food', amount: 1284.55, currency: 'EUR', home_rate: 1.0862, spent_on: '2030-06-04', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 642.28 }, { user_id: ME, amount: 642.27 }] }],
+    expenses: [
+      cost('Dinner at the restaurant on the harbor', 1284.55, [share(FRIEND, 642.28), share(ME, 642.27, 1284.55)], { category: 'food', currency: 'EUR', home_rate: 1.0862 }),
+      cost('Hotel Gran Sample Plaza Catalunya & Spa', 12480.5, [share(FRIEND, 8736.35, 6000, 70), share(ME, 3744.15, 6480.5, 30)], { split_by: 'percent', settled: true }),
+      cost('Train', 80, [share(FRIEND, 40, 40), share(ME, 40, 40)], { charged: false }),
+      cost('Paid back', 20, [share(ME, 20), share(FRIEND, 0, 20)], { category: 'payment', split_by: 'amount' })],
     option_groups: [{ id: 'g', trip_id: TRIP, title: 'Which cooking class on Thursday evening?', day: '2030-06-06', start_time: '19:00:00', chosen_item_id: null }],
   })
 }
@@ -63,16 +69,20 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
     await page.getByRole('button', { name: 'New trip' }).click()
     await clean(page, 'New trip')
 
-    for (const tab of ['Plan', 'Ideas', 'Costs', 'Documents', 'Journal']) {
-      await page.goto(`trip/${TRIP}?tab=${tab.toLowerCase()}`)
+    for (const tab of ['Itinerary', 'Costs', 'Documents']) {
+      await page.goto(`trip/${TRIP}?tab=${tab === 'Itinerary' ? 'plan' : tab.toLowerCase()}`)
       await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
-      if (tab === 'Plan') await expect(page.getByText('Now leaves').first()).toBeVisible()
+      if (tab === 'Itinerary') {
+        await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
+        await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
+        await atRest(page)
+      }
       await clean(page, tab)
       // Then every sheet the tab can open. The trip's own buttons are the same on each tab.
-      const area = tab === 'Plan' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
+      const area = tab === 'Itinerary' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
       const names = await area.getByRole('button').evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') ?? e.textContent!.trim()))
       for (const name of new Set(names)) {
-        if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Plan|Ideas|Costs|Documents|Journal)$/.test(name)) continue
+        if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Itinerary|Costs|Documents)$/.test(name)) continue
         const button = page.getByRole('button', { name, exact: true }).first()
         if (!await button.isVisible()) continue
         await button.click()
@@ -88,16 +98,38 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
   })
 }
 
+test('there are three tabs, and a place without a day waits under the itinerary', async ({ page }) => {
+  await realTrip(page)
+  // An old link to a tab that is gone opens the itinerary.
+  await page.goto(`trip/${TRIP}?tab=ideas`)
+  await expect(page.locator('.tabbar').getByRole('button')).toHaveText(['Itinerary', 'Costs', 'Documents'])
+  await expect(page.getByRole('button', { name: /Montserrat day trip/ })).toBeHidden()
+  await page.getByText('Not scheduled yet').click()
+  await page.getByRole('button', { name: /Montserrat day trip/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('list rows are all the same height, however long the names are', async ({ page }) => {
+  await realTrip(page)
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  const rows = page.locator('.tabpanel:not([hidden]) .card > ul > li')
+  await expect(rows.filter({ hasText: 'Boarding passes' })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Packing' })).toBeVisible()
+  expect(new Set(await rows.evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([60]))
+})
+
 test('every event is one row of the same height, shown once, and opens on tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   await realTrip(page)
   await page.goto(`trip/${TRIP}`)
-  await expect(page.getByText('Now leaves').first()).toBeVisible()
-  await expect(page.getByText('Getting to JFK')).toBeVisible() // rides load after the plan does
+  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
+  await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
+  await atRest(page)
+  await expect(page.locator('.page:not([inert])').getByText(/^Getting from/).first()).toBeVisible() // rides load after the plan does
   const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(8)
   expect(new Set(heights)).toEqual(new Set([60]))
-  await expect(page.locator('.tabpanel').getByText(/Fly to Lisbon/)).toHaveCount(1)
+  await expect(page.locator('.page:not([inert])').getByText(/Fly to Lisbon/)).toHaveCount(1)
   // Nothing of a flight sits outside its row until it's tapped.
   await expect(page.locator('.flightcard')).toHaveCount(0)
 

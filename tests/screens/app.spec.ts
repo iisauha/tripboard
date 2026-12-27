@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+import { cost, fake, flight, FRIEND, item, ME, share, trip, TRIP } from './fake.ts'
 
 const LONG = `${'Verylongname'.repeat(8)} and then more ordinary words to wrap around`
 const open = (page: Page, tab = 'plan') => page.goto(`trip/${TRIP}?tab=${tab}`)
@@ -28,13 +28,13 @@ test('very long text never makes a screen too wide, or covers its buttons', asyn
     list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: LONG, done: false }],
     documents: [{ id: 'd', trip_id: TRIP, kind: 'note', title: LONG, visibility: 'shared', body: LONG, created_at: '2030-01-01T00:00:00Z' }],
     journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: LONG, visibility: 'shared' }],
-    expenses: [{ id: 'x', trip_id: TRIP, title: LONG, category: 'food', amount: 99999999, currency: 'USD', home_rate: 1, spent_on: '2030-06-03', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 99999999 }] }],
+    expenses: [cost(LONG, 99999999, [share(FRIEND, 99999999), share(ME, 0, 99999999)])],
     option_groups: [{ id: 'g', trip_id: TRIP, title: LONG, day: '2030-06-03', start_time: '19:00:00', chosen_item_id: null }],
   })
   await page.goto('')
   await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
   await fits(page)
-  for (const tab of ['plan', 'ideas', 'costs', 'documents', 'journal']) {
+  for (const tab of ['plan', 'costs', 'documents']) {
     await open(page, tab)
     await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -67,7 +67,7 @@ test('an empty trip shows every tab without problems', async ({ page }) => {
   page.on('pageerror', (e) => problems.push(e.message))
   await fake(page)
   await open(page)
-  for (const tab of ['Ideas', 'Costs', 'Documents', 'Journal', 'Plan']) {
+  for (const tab of ['Costs', 'Documents', 'Itinerary']) {
     await page.getByRole('navigation').getByText(tab, { exact: true }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
     await fits(page)
@@ -81,7 +81,7 @@ test('a very full trip opens and every day can be reached', async ({ page }) => 
     items: Array.from({ length: 450 }, (_, n) => item({ title: `Stop ${n}`, day: new Date(Date.UTC(2030, 5, 3 + (n % 90))).toISOString().slice(0, 10), start_time: '09:00:00' })),
   })
   await open(page)
-  await expect(page.getByRole('button', { name: /^Stop / })).toHaveCount(450)
+  await expect(page.locator('.page:not([inert])').getByRole('button', { name: /^Stop / })).toHaveCount(5)
   await page.getByRole('button', { name: 'Saturday, Aug 31', exact: true }).click()
   await expect(page.getByRole('button', { name: /Stop 89/ })).toBeInViewport()
   await fits(page)
@@ -202,6 +202,7 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
   await page.goBack()
   await expect(plan).toBeHidden()
   await expect(sheet(page)).toHaveCount(1) // the event's own sheet
+  await page.waitForFunction(() => (history.state as { sheet?: boolean } | null)?.sheet)
   await page.goBack()
   await expect(sheet(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/trip\//)
@@ -261,7 +262,7 @@ test('an editor has no delete button', async ({ page }) => {
 test('an expense splits to the cent', async ({ page }) => {
   const db = await fake(page)
   await open(page, 'costs')
-  await page.getByRole('button', { name: 'Add expense' }).click()
+  await page.getByRole('button', { name: 'Add a cost' }).click()
   await page.getByLabel('What for').fill('Lunch')
   await page.getByLabel('Amount', { exact: true }).fill('10.01')
   await save(page).click()
@@ -269,6 +270,48 @@ test('an expense splits to the cent', async ({ page }) => {
   const { p_shares } = db.writes[0]!.body as { p_shares: Record<string, number> }
   expect(Object.values(p_shares).sort()).toEqual([5, 5.01])
   await expect(page.getByText('$10.01').first()).toBeVisible()
+})
+
+test('two people pay, the split is 70 to 30, and one payment settles it', async ({ page }) => {
+  const db = await fake(page, { expenses: [cost('Rail pass', 40, [share(ME, 20), share(FRIEND, 20)], { charged: false })] })
+  await open(page, 'costs')
+  await page.getByRole('button', { name: 'Add a cost' }).click()
+  await page.getByLabel('What for').fill('Hotel')
+  await page.getByLabel('Amount', { exact: true }).fill('200')
+  await page.getByLabel('Paid by').selectOption('Several people')
+  await page.getByLabel('You, paid').fill('150')
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('$250.00, not $200.00')
+  await page.getByLabel('Sam Sample, paid').fill('50')
+  await page.getByLabel('Split', { exact: true }).selectOption('By percent')
+  await page.getByLabel('You, percent').fill('30')
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('80, not 100')
+  await page.getByLabel('Sam Sample, percent').fill('70')
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  expect(db.writes.at(-1)!.body).toMatchObject({ p_shares: { [ME]: 60, [FRIEND]: 140 }, p_paid: { [ME]: 150, [FRIEND]: 50 }, p_split_by: 'percent' })
+
+  // A cost not charged yet is in the total, but nobody owes for it.
+  await expect(page.getByRole('button', { name: /^Total/ })).toContainText('$240.00')
+  await expect(page.getByText('Sam owes you $90.00')).toBeVisible()
+  await page.getByRole('button', { name: /^Hotel/ }).click()
+  await sheet(page).getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Sam Sample, percent')).toHaveValue('70')
+  await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: /^Sam owes you/ }).click()
+  await sheet(page).getByRole('button', { name: 'Mark as paid' }).click()
+  await expect(page.getByText('All settled up')).toBeVisible()
+  expect(db.writes.at(-1)!.body).toMatchObject({ p_from: FRIEND, p_to: ME, p_amount: 90, p_close: true })
+})
+
+test('a viewer can look at a cost but not change it', async ({ page }) => {
+  await fake(page, { expenses: [cost('Hotel', 100, [share(ME, 50), share(FRIEND, 50, 100)])] }, { role: 'viewer' })
+  await open(page, 'costs')
+  await expect(page.getByRole('button', { name: 'Add a cost' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Hotel/ }).click()
+  await expect(sheet(page).getByRole('switch', { name: /^Charged/ })).toBeDisabled()
+  await expect(sheet(page).getByRole('button', { name: 'Edit' })).toHaveCount(0)
 })
 
 test('a file that is not really a PDF is refused', async ({ page }) => {
@@ -282,23 +325,49 @@ test('a file that is not really a PDF is refused', async ({ page }) => {
   expect(db.writes).toHaveLength(0)
 })
 
-test('the day strip jumps to a day, follows the scroll, and each day opens its own map', async ({ page }) => {
-  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 8 }, (_, n) =>
-    item({ title: `Stop ${n + 1}`, day, start_time: `${10 + n}:00:00`, address: `Street ${n}` })))
+const shownDay = (page: Page) => page.locator('.page:not([inert])')
+// Where a day really sits, not just which one is marked.
+const inPlace = (page: Page, day: string) => expect.poll(() => page.evaluate((d) => {
+  const [box, el] = [document.querySelector('.pages')!, document.querySelector(`[data-day="${d}"]`)!].map((e) => e.getBoundingClientRect())
+  return Math.abs(box!.left - el!.left)
+}, day)).toBeLessThan(2)
+
+test('each day is a page: jump, turn, and come back to where you were', async ({ page, isMobile }) => {
+  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 16 }, (_, n) =>
+    item({ title: `Stop ${n + 1}`, day, start_time: `${String(6 + n).padStart(2, '0')}:00:00`, address: `Street ${n}` })))
   await fake(page, { items: stops })
   await open(page)
   const chosen = page.locator('.days [aria-pressed=true]')
-  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
-  await expect(page.locator('[data-day="2030-06-04"] h3').first()).toBeInViewport()
-  await page.locator('[data-day="2030-06-05"]').evaluate((el) => el.scrollIntoView())
-  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+  await expect(chosen).toHaveAccessibleName('Monday, Jun 3') // the first day, outside the trip's dates
+  await page.getByRole('button', { name: 'Wednesday, Jun 5', exact: true }).click()
+  await inPlace(page, '2030-06-05')
+  await page.keyboard.press('ArrowLeft')
+  await inPlace(page, '2030-06-04')
+  await expect(chosen).toHaveAccessibleName('Tuesday, Jun 4')
 
-  await page.getByRole('button', { name: 'Map of Tuesday, Jun 4' }).click()
-  await expect(page.locator('[data-day="2030-06-04"] .routelinks')).toBeInViewport()
-  await page.getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
-  await expect(page.locator('.routelinks')).toHaveCount(1) // the other one closed
-  await expect(page.locator('[data-day="2030-06-05"] h3').first()).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Map of Thursday, Jun 6' })).toHaveCount(0) // nothing to show there
+  // Read to the end of Tuesday, swipe to Monday, which opens at its top, and back.
+  const stop = (n: number) => shownDay(page).getByRole('button', { name: `Stop ${n} `, exact: false })
+  await stop(15).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const swipe = (by: number) => page.locator('.pages').evaluate((el, d) => el.scrollBy({ left: d * el.clientWidth }), by)
+  await swipe(-1)
+  await inPlace(page, '2030-06-03')
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+  await swipe(1)
+  await inPlace(page, '2030-06-04')
+  await expect(stop(15)).toBeInViewport()
+  await fits(page)
+
+  await shownDay(page).getByRole('button', { name: 'Next day, Wednesday, Jun 5' }).click()
+  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+  await expect(page.getByRole('button', { name: 'Next day', exact: true })).toHaveCount(isMobile ? 0 : 1)
+  await shownDay(page).getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
+  await expect(page.locator('.routelinks')).toHaveCount(1)
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+
+  // Other tabs don't lose the page.
+  await page.getByRole('navigation').getByText('Costs', { exact: true }).click()
+  await page.getByRole('navigation').getByText('Itinerary', { exact: true }).click()
+  await inPlace(page, '2030-06-05')
 })
 
 test('a missing or closed trip explains itself', async ({ page }) => {
@@ -316,8 +385,10 @@ test.describe('far from the trip', () => {
     await fake(page, { items: [f, item({ title: 'Castle', start_time: '09:00:00' })], flights: [flight(f.id)] })
     await open(page)
     await expect(page.locator('.days button').first()).toHaveAccessibleName('Sunday, Jun 2') // the flight leaves the evening before
-    await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
     await expect(page.getByRole('button', { name: /Fly to Lisbon/ })).toContainText('10:00 PM')
+    // Each end of the flight names the other, on its own day.
+    await expect(page.getByRole('button', { name: /Fly to Lisbon/ })).toContainText('lands Mon 10:00 AM')
+    await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
     await page.getByRole('button', { name: /Fly to Lisbon/ }).click()
     await expect(page.locator('.flightcard')).toContainText('10:00 PM')
     await expect(page.locator('.flightcard')).toContainText('Sunday, Jun 2')

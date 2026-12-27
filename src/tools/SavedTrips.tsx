@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { countdown, shortDay } from '../time'
+import { countdown, dayRange } from '../time'
 import { savedTrips, type Saved } from './offline'
 import './tools.css'
 
@@ -15,7 +15,7 @@ export function SavedTrips({ onSignIn }: { onSignIn?: () => void }) {
       {copies?.length === 0 && <p>No trips are saved here. When you're back online, open a trip and choose "Keep on this device for offline".</p>}
       <section className="card"><ul className="rows">{copies?.map(({ id, data: { trip } }) => (
         <li key={id}><Link className="savedlink" to={`/trip/${id}`}><b>{trip.title}</b>
-          <small>{countdown(trip.start_date, trip.end_date)}, {shortDay(trip.start_date)} to {shortDay(trip.end_date)}</small></Link></li>))}</ul></section>
+          <small>{countdown(trip.start_date, trip.end_date)}, {dayRange(trip.start_date, trip.end_date)}</small></Link></li>))}</ul></section>
     </main>
   )
 }

@@ -91,6 +91,8 @@ untrusted there.
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`) with at most one status, and everything else is in `EventSheet.tsx`.
+- **One day per page** (`src/trip/DayPages.tsx`): only the pages scroll sideways. Up and down the whole screen
+  scrolls, and each day keeps its own place. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
@@ -99,7 +101,8 @@ untrusted there.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
-  and the cover shows the chosen day's place. The time zone is filled in only when it is certain.
+  and the cover fades slowly between their photos in order (`src/places/rotation.tsx`). It holds still in
+  the background, with Reduce Motion on, and when someone uploaded a cover. The time zone is filled in only when it is certain.
 - **Destination photos** come from Wikimedia Commons (`src/places/photos.ts`). Adding or renaming a place
   sends its name to Commons, and anyone who opens the trip loads the photo from Wikimedia, which sees
   their IP address. The database stores the address and credit, never the file, and accepts only
@@ -113,9 +116,16 @@ untrusted there.
   warn about another traveler's private booking. A stay swaps only with a stay, and flights have no backups.
   A `plan` of B is older: a spare for the whole day, until someone names its event.
 - **Voting:** a group where nothing is chosen yet takes votes (`option_votes`), then an editor picks one.
-- **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
-  Each expense keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
-  it has expenses. Someone who leaves stays on the expenses they were part of.
+- **Costs** work like a shared spreadsheet (`src/tools/money.ts`). `save_expense` is the only way to write one, so
+  what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
+  they put in, `amount` is their share, `weight` is the percentage or shares typed in. Only the charged and settled
+  ticks can be changed directly.
+  A cost that is not charged yet counts in the total but nobody owes for it. A settled one is left out of who owes whom.
+  Spending per person is their share of everything charged, whoever paid.
+  `record_payment` saves a payback only if no open cost changed since the person saw it. The payment that leaves
+  everyone even also settles every open cost, and deleting it opens them again (`settled_with`).
+  Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
+  it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
   whole trip. Deleting an event keeps them and moves them to the whole trip.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the
@@ -131,7 +141,7 @@ untrusted there.
 - **Reordering a day:** stops trade time slots to shorten the straight-line distance. Flights,
   reservations and stops with no position never move. `reorder_day` saves all of it or nothing, and
   refuses if anyone edited a stop since. Undo lasts until you leave that day.
-- **Journal:** only the author edits an entry, and the owner can also delete a shared one. Photos
+- **Journal:** (hidden too, data kept) only the author edits an entry, and the owner can also delete a shared one. Photos
   are shrunk and redrawn on the device first, which drops their location, and are limited to 300 a trip.
 - **Printing** happens in the browser. Booking codes are left out unless ticked.
 

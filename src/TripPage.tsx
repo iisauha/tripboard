@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Loading } from './Loading'
 import { Boundary } from './trip/Boundary'
-import { coverCity } from './places/cities'
 import { offlineTabs, tabs } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
@@ -33,7 +32,6 @@ export function TripPage({ userId }: { userId: string }) {
     open: setOpen,
     reload: () => void load(),
   }
-  const backdrop = view.cover ?? coverCity(view.cities, view.day)?.photo_url
   const shown = savedAt ? offlineTabs : tabs
   const tab = shown.find((t) => t.id === params.get('tab')) ?? shown[0]!
 
@@ -50,11 +48,10 @@ export function TripPage({ userId }: { userId: string }) {
 
   return (
     <main className="trip" data-tab={tab === shown[0] ? undefined : tab.id}>
-      {backdrop && <div className="backdrop" aria-hidden="true"><img src={backdrop} alt="" /></div>}
       <TopBar view={view} always={tab !== shown[0]} />
       <Hero view={view} />
       <QuickActions view={view} />
-      <TabBar tabs={shown} current={tab.id} onPick={pick} />
+      {shown.length > 1 && <TabBar tabs={shown} current={tab.id} onPick={pick} />}
       <div className="cards" ref={content}>
         {savedAt && <p className="offline" role="status">You're looking at the copy saved on this device {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
         {/* Every tab stays loaded, so switching is instant and nothing typed is lost. */}

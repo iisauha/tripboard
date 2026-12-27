@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, flight, item, ME, TRIP } from './fake.ts'
+import { fake, flight, FRIEND, item, ME, TRIP } from './fake.ts'
 
 const group = (over = {}) => ({ id: 'g', trip_id: TRIP, title: 'Dinner by the harbor', day: '2030-06-03', start_time: '19:00:00', chosen_item_id: null, ...over })
 const dinner = (over = {}) => item({ kind: 'food', title: 'Dinner by the harbor', start_time: '19:00:00', end_time: '21:00:00', reserved_time: '19:00:00', status: 'booked', option_group_id: 'g', cost_per_person: 40, currency: 'EUR', lat: 41.4, lng: 2.17, ...over })
@@ -73,6 +73,20 @@ test('adding a backup, new or saved', async ({ page }) => {
   await expect(row(page, 'Dinner by the harbor')).toContainText('3 backups')
   await expect(row(page, 'Museum')).toHaveCount(0)
   expect(db.tables.items!.find((i) => i.title === 'Bakery')).toMatchObject({ backup_reason: 'If tired', kind: 'food', day: null })
+})
+
+test('a saved choice nobody made waits under Not scheduled yet', async ({ page }) => {
+  const a = tapas({ title: 'One' })
+  const db = await fake(page, { items: [a, tapas({ title: 'Two' })], option_groups: [group({ title: 'First night' })], option_votes: [{ trip_id: TRIP, item_id: a.id, user_id: FRIEND }] })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByText('Not scheduled yet').click()
+  await page.getByRole('button', { name: 'First night' }).click()
+  await expect(sheet(page)).toContainText('Sam Sample')
+  await page.getByRole('button', { name: 'Vote for Two' }).click()
+  await expect.poll(() => db.tables.option_votes!.length).toBe(2)
+  await page.getByRole('button', { name: 'Pick Two' }).click()
+  await expect(row(page, 'Two')).toContainText('1 backup')
+  await expect(page.getByText('Not scheduled yet')).toHaveCount(0)
 })
 
 test('a viewer sees backups but cannot swap', async ({ page }) => {

@@ -1,5 +1,23 @@
-/* The day picker stays in view while the trip scrolls. */
-.days { position: sticky; z-index: 10; top: calc(var(--top) + 3.5rem); display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)); padding: .25rem var(--pad) .75rem; background: var(--card); }
+/* The day picker stays in view while a day scrolls. */
+.daybar { position: sticky; z-index: 10; top: calc(var(--top) + 3.5rem); display: flex; align-items: center; margin: 0 calc(-1 * var(--pad)); padding: .25rem 0 .75rem; background: var(--card); }
+.days { position: relative; flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 var(--pad); }
+.daybar > .arrow { display: none; }
+.before .icon { rotate: 180deg; }
+@media (hover: hover) and (pointer: fine) { .daybar > .arrow { display: grid; } .arrow.before { margin-left: var(--pad); } .arrow.after { margin-right: var(--pad); } }
+
+/* A page per day, as wide as the card. */
+/* A short day still leaves room to swipe on. */
+.itinerary { overflow-anchor: none; }
+.pages { min-height: 20rem; position: relative; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--pad)); }
+.page { flex: 0 0 100%; min-width: 0; min-height: 1px; padding: 0 var(--pad); scroll-snap-align: start; scroll-snap-stop: always; }
+.turn { display: flex; justify-content: space-between; margin-top: .5rem; border-top: 1px solid var(--line); }
+.turn button { gap: .25rem; min-height: 3rem; padding: 0; background: none; color: var(--quiet); font-size: .9375rem; font-weight: 500; }
+.turn button:hover:not(:disabled) { background: none; color: var(--ink); }
+.turn .after { flex-direction: row-reverse; }
+.turn .icon { width: 1.25rem; height: 1.25rem; }
+/* The first time, the page lifts a little to show there is another one. */
+@media (prefers-reduced-motion: no-preference) { .nudge > .page { animation: nudge .9s 1.2s var(--ease); } }
+@keyframes nudge { 40% { transform: translateX(-2.5rem); } }
 .days button { flex: none; flex-direction: column; gap: 0; width: 3rem; min-height: 3.25rem; padding: .375rem 0; font-size: .75rem; line-height: 1.3; font-weight: 500; color: var(--quiet); background: none; }
 .days b { font-size: 1.125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .days [aria-pressed=true], .days [aria-pressed=true]:hover:not(:disabled) { background: var(--ink); color: #fff; }
@@ -24,9 +42,7 @@ b.bad { color: var(--danger); }
 .timeline > li:last-child::before { bottom: 50%; }
 .timeline .badge { position: relative; box-shadow: 0 0 0 4px var(--card); }
 
-.fullday { padding-bottom: .5rem; }
-.fullday + .fullday { border-top: 1px solid var(--line); }
 .itinerary .planb { margin: 0; padding: .75rem 0 .25rem; color: var(--quiet); font-size: .8125rem; font-weight: 600; }
 .daymapbox:not(:empty) { margin-bottom: .5rem; padding: .25rem 0 .75rem; border-bottom: 1px solid var(--line); }
 
-@media (min-width: 1000px) { .days { top: 0; } }
+@media (min-width: 1000px) { .daybar { top: 0; } }
