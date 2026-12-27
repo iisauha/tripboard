@@ -6,6 +6,6 @@
 .shop { margin-top: .9rem; font-size: .9rem; color: var(--quiet); }
 .flightcard footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; border-top: 1px solid var(--line); margin-top: -.2rem; padding-top: .3rem; font-size: .85rem; color: var(--quiet); }
 .flightcard footer b { color: var(--ink); }
-.flightcard footer b.late { color: light-dark(#b42318, #ff9c8f); }
+.flightcard footer b.late { color: #b42318; }
 .flightcard footer button { margin-left: auto; background: none; color: var(--accent); padding-inline: 0; font-size: .85rem; }
 .flightcard footer small { flex-basis: 100%; }
