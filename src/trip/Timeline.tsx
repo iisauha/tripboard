@@ -4,6 +4,7 @@ import type { Item, TravelMode } from '../supabase'
 import { legEstimate, legUrl, routeStops } from '../maps/routes'
 import { linkName, linksOf, mapsSearch } from './links'
 import { shortBy } from './order'
+import { Attachments, hasAttachments } from '../tools/Attachments'
 import type { TripView } from './view'
 import './timeline.css'
 
@@ -66,7 +67,7 @@ function Stop({ item: i, view }: { item: Item; view: TripView }) {
         <span className="name">{flight ? `${flight.from_airport} → ${flight.to_airport}` : i.title}</span>
         <span className="when">{clock(i.start_time)}{i.end_time && <small>to {clock(i.end_time)}</small>}</span>
       </button>
-      {(facts || i.address || i.notes || links.length > 0) && <div className="stopbody">
+      {(facts || i.address || i.notes || links.length > 0 || hasAttachments(view, i.id)) && <div className="stopbody">
         {facts && <p className="facts">
           {flight && <span>{flight.flight_number}, lands {clockIn(flight.arrives_at, flight.to_time_zone)}</span>}
           {i.reserved_time && <span className="reserved">Reserved for {clock(i.reserved_time)}</span>}
@@ -80,6 +81,7 @@ function Stop({ item: i, view }: { item: Item; view: TripView }) {
         {i.notes && <Notes text={i.notes} />}
         {links.length > 0 && <p className="links">{links.map((u) => (
           <a key={u} href={u} target="_blank" rel="noopener noreferrer"><Icon name="link" />{linkName(u)}</a>))}</p>}
+        <Attachments itemId={i.id} view={view} />
       </div>}
     </li>
   )

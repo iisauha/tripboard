@@ -4,6 +4,7 @@ import { lookUpFlight } from '../flightLookup'
 import { Icon } from '../Icon'
 import { clockIn, dayCount, duration, isoToZoned, longDay } from '../time'
 import { supabase, type Flight } from '../supabase'
+import { Attachments } from '../tools/Attachments'
 import type { TripView } from './view'
 import '../flights.css'
 
@@ -78,6 +79,7 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
         {note && <small role="status">{note}</small>}
         {f.status_checked_at && <small>Checked {new Date(f.status_checked_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Flight data by AeroDataBox.</small>}
       </footer>
+      <Attachments itemId={f.item_id} view={view} add />
     </article>
   )
 }

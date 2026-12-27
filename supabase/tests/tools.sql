@@ -62,6 +62,7 @@ insert into storage.objects (bucket_id, name) select 'trip-files', path from pub
 select t.denied(format('insert into storage.objects (bucket_id,name) values (''trip-files'',%L)', t.id('trip') || '/loose.pdf'), 'no upload without a document row');
 select t.denied(format('insert into public.documents (trip_id,kind,title,url) values (%L,''link'',''x'',''javascript:alert(1)'')', t.id('trip')), 'script links are refused in documents');
 select t.denied(format('insert into public.documents (trip_id,kind,title,mime_type) values (%L,''file'',''x'',''text/html'')', t.id('trip')), 'web pages are refused as files');
+select t.touches(format('update public.documents set item_id = %L where title = ''Private ticket''', t.id('a')), 1, 'a ticket can be attached to an event');
 
 select t.login('owner');
 select t.touches('select * from public.trip_lists', 1, 'even the owner cannot see a private list');
@@ -84,6 +85,9 @@ insert into public.trip_lists (trip_id, title, visibility) values (t.id('trip'),
 insert into public.list_items (trip_id, list_id, label) select trip_id, id, 'Socks' from public.trip_lists where title = 'Viewer list';
 select t.touches('update public.list_items set done = true', 1, 'viewer can use their own packing list');
 select t.denied(format('insert into public.documents (trip_id,kind,title,body,visibility) values (%L,''note'',''x'',''x'',''shared'')', t.id('trip')), 'viewer cannot add a shared document');
+select t.touches(format('insert into public.documents (trip_id,item_id,kind,title,body,visibility) values (%L,%L,''note'',''Viewer note'',''x'',''private'')', t.id('trip'), t.id('a')), 1, 'viewer can attach something private to an event');
+select t.touches('select * from public.documents where item_id is not null', 1, 'but not see another person''s private ticket on it');
+select t.touches('delete from public.documents where title = ''Viewer note''', 1, 'and remove their own again');
 
 -- outsider
 select t.login('outsider');
@@ -102,6 +106,7 @@ select t.denied(format('insert into public.trip_budgets values (%L, 1)', t.id('t
 select t.denied(format('insert into public.trip_lists (trip_id,title,visibility) values (%L,''x'',''private'')', t.id('trip')), 'outsider cannot add a list');
 select t.denied(format('insert into public.list_items (trip_id,list_id,label) select %L, l.id, ''x'' from (select %L::uuid id) l', t.id('trip'), gen_random_uuid()), 'outsider cannot add list entries');
 select t.denied(format('insert into public.documents (trip_id,kind,title,body,visibility) values (%L,''note'',''x'',''x'',''private'')', t.id('trip')), 'outsider cannot add a document');
+select t.denied(format('insert into public.documents (trip_id,item_id,kind,title,body,visibility) values (%L,%L,''note'',''x'',''x'',''private'')', t.id('trip2'), t.id('a')), 'cannot attach to another trip''s event through my own');
 
 -- leaving
 select t.login('editor');

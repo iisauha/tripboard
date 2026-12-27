@@ -9,6 +9,7 @@ import { withScheme } from './trip/links'
 import { positionAfter, sortDay } from './trip/order'
 import { travelModes } from './trip/Timeline'
 import type { TripView } from './trip/view'
+import { AttachmentsSection } from './tools/Attachments'
 import { Bookings } from './tools/Bookings'
 import { ItemCity } from './tools/IdeasCard'
 
@@ -99,6 +100,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
 
   return (
     <Sheet title={item ? item.title : kind === 'lodging' ? 'Add a stay' : 'Add to the trip'} onClose={onClose}>
+      {item && <AttachmentsSection itemId={item.id} view={view} />}
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={!canEdit || busy}>
           {!isFlight && <div className="wide kinds" role="radiogroup" aria-label="Type">
@@ -155,6 +157,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           {item && <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>{confirming ? 'Tap again to delete' : 'Delete'}</button>}
         </div>}
+        {!item && <p className="hint">Tickets and files can be added once it's saved.</p>}
       </form>
       {item && canEdit && <ItemCity item={item} tripId={trip.id} onChanged={view.reload} />}
       {item && <Bookings item={item} view={view} />}

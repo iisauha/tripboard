@@ -92,6 +92,8 @@ untrusted there.
 - **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
   Each expense keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has expenses. Someone who leaves stays on the expenses they were part of.
+- **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
+  whole trip. Deleting an event keeps them and moves them to the whole trip.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the
   same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
   not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a
