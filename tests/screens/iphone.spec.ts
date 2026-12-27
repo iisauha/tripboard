@@ -159,7 +159,7 @@ test('the date strip shows whole dates edge to edge, and the card fits each day'
       // No date is cut by either edge, and the outer ones touch both.
       await expect.poll(() => page.locator('.days').evaluate((strip) => {
         const box = strip.getBoundingClientRect()
-        const seen = [...strip.children].map((e) => e.getBoundingClientRect()).filter((e) => e.right > box.left + 1 && e.left < box.right - 1)
+        const seen = [...strip.querySelectorAll('button')].map((e) => e.getBoundingClientRect()).filter((e) => e.right > box.left + 1 && e.left < box.right - 1)
         return Math.max(Math.abs(seen[0]!.left - box.left), Math.abs(seen.at(-1)!.right - box.right)) < 1.5 && Math.min(...seen.map((e) => e.width)) >= 44
       }), `${width}, ${name}`).toBe(true)
       // Nothing but the card's own edge under the day.
