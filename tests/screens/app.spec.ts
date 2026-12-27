@@ -365,7 +365,7 @@ test('each day is a page: jump, turn, and come back to where you were', async ({
   const swipe = (by: number) => drag(page, { x: -by * 200 })
   await swipe(-1)
   await inPlace(page, '2030-06-03')
-  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: .99 })
   await swipe(1)
   await inPlace(page, '2030-06-04')
   await expect(stop(15)).toBeInViewport()

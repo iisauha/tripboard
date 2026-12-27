@@ -63,7 +63,8 @@ export function DayPages({ days, day, onDay, ref, children }: {
   // Puts the pages at a day, moved px to the side. The card fits the day, and grows or
   // shrinks along with the finger between two.
   function place(px: number, ms = 0) {
-    const [box, row] = [pages.current!, track.current!]
+    const [box, row] = [pages.current, track.current]
+    if (!box || !row) return // closed while a size change was on its way
     const n = days.indexOf(goal.current)
     const x = Math.min(Math.max(0, n - px / (box.clientWidth || 1)), days.length - 1)
     const [a, b] = [tall.current[Math.floor(x)] ?? 0, tall.current[Math.ceil(x)] ?? 0]
