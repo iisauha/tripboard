@@ -148,7 +148,7 @@ export function VoteCard({ view }: { view: TripView }) {
         return (
           <div key={g.id} className="decision">
             <div className="split"><h3>{g.title}</h3><span>{[g.day && shortDay(g.day), clock(g.start_time)].filter(Boolean).join(', ')}</span></div>
-            <ul>{(settled ? [winner] : [...options].sort((a, b) => tally(b).length - tally(a).length)).map((i) => {
+            <ul>{(settled ? [winner] : [...options].sort((a, b) => tally(b).length - tally(a).length || a.title.localeCompare(b.title))).map((i) => {
               const voters = tally(i)
               const mine = voters.some((v) => v.user_id === userId)
               return <li key={i.id} className="option">

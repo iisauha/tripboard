@@ -53,7 +53,9 @@ export function PrintTrip({ view, onClose }: { view: TripView; onClose: () => vo
 }
 
 function Paper({ view, options }: { view: TripView; options: Options }) {
-  const { trip, items, flights, days } = view
+  const { trip, items, flights } = view
+  // A flight can leave before the first day or land after the last.
+  const days = [...new Set([...view.days, ...items.flatMap((i) => i.day ?? [])])].sort()
   return (
     <div className="paper">
       <h1>{trip.title}</h1>
@@ -66,7 +68,7 @@ function Paper({ view, options }: { view: TripView; options: Options }) {
             const flight = flights.find((f) => f.item_id === i.id)
             const mode = travelModes.find(([m]) => m === i.travel_mode)?.[1]
             return <tr key={i.id}>
-              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : clock(i.start_time)}</td>
+              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : clock(i.start_time)}{!flight && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
               <td><b>{i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
                 {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}</p>}
                 {i.reserved_time && <p>Reserved for {clock(i.reserved_time)}</p>}

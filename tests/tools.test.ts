@@ -37,6 +37,14 @@ test('the calendar file is well formed', () => {
   assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75))
 })
 
+test('the calendar keeps end times, also past midnight', () => {
+  const trip = { id: 't', title: 'Trip', start_date: '2030-06-01', end_date: '2030-06-30', home_currency: 'USD' }
+  const item = { id: 'i', kind: 'activity', title: 'x', notes: null, address: null, day: '2030-06-30', start_time: '22:00:00', end_time: '23:30:00', plan: 'A' }
+  assert.match(calendarFile(trip, [item] as never, []), /DTEND:20300630T233000/)
+  assert.match(calendarFile(trip, [{ ...item, end_time: '01:00:00' }] as never, []), /DTEND:20300701T010000/)
+  assert.match(calendarFile(trip, [{ ...item, end_time: null }] as never, []), /DURATION:PT1H/)
+})
+
 const stop = (id: string, lng: number | null, more: object = {}) => ({
   id, kind: 'activity', status: 'idea', title: id, lat: lng === null ? null : 0, lng, start_time: null, end_time: null, reserved_time: null,
   position: 0, travel_minutes: null, travel_note: null, updated_at: `v-${id}`, ...more,
