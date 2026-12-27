@@ -111,8 +111,13 @@ untrusted there.
   Wikimedia addresses. Only public domain, CC BY and CC BY-SA photos are used, and the credit must link to
   the photo's page wherever it shows. Commons can be busy or remove a file. The app then shows a
   drawing made from the place's name (`PlaceArt.tsx`). Commons serves fixed widths only, such as 500 and 1280.
-- **Voting:** (hidden since the app went down to three tabs, data kept) options wait in the ideas list with no day. `choose_option` moves the winner onto
-  the group's day and moves the previous winner back.
+- **Backups:** an event and its backups are one `option_groups` row. The chosen item is on a day, and
+  the others have no day, a `backup_reason`, and show only inside the event. `swap_backup` trades places:
+  the day always follows the event, but an item keeps its own time, booking, files, cost and map pin, so
+  swapping back restores it. Nothing is ever cancelled, and the app warns when the event is booked. It can't
+  warn about another traveler's private booking. A stay swaps only with a stay, and flights have no backups.
+  A `plan` of B is older: a spare for the whole day, until someone names its event.
+- **Voting:** a group where nothing is chosen yet takes votes (`option_votes`), then an editor picks one.
 - **Costs** work like a shared spreadsheet (`src/tools/money.ts`). `save_expense` is the only way to write one, so
   what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
   they put in, `amount` is their share, `weight` is the percentage or shares typed in. Only the charged and settled

@@ -7,6 +7,7 @@ import { supabase, type Flight, type Item } from '../supabase'
 import { clock, clockIn, longDay, shortDay, weekdayOf } from '../time'
 import { useSave } from '../tools/live'
 import { flightTrouble } from './FlightCard'
+import { backupNote } from './backups'
 import type { Hint } from './gaps'
 import { curb, departs, lands, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
 import { EventRow, length, price, travelTo, type Row, type Way } from './Timeline'
@@ -25,19 +26,20 @@ export function statusOf(i: Item): Row['status'] {
   return i.status === 'booked' ? { text: 'Booked', tone: 'good' } : null
 }
 
-export function stopRow(i: Item, way: Way): Row {
+export function stopRow(i: Item, way: Way, items: Item[] = []): Row {
+  const backups = backupNote(i, items)
   const base = { icon: i.kind, title: i.title, when: clock(i.start_time), status: statusOf(i), done: i.status === 'done' }
-  if (i.kind === 'lodging') return { ...base, detail: join(['Check in', i.end_day && `until ${shortDay(i.end_day)}`]) }
+  if (i.kind === 'lodging') return { ...base, detail: join([backups, 'Check in', i.end_day && `until ${shortDay(i.end_day)}`]) }
   const travel = travelTo(i, way)
   const tight = Boolean(travel?.short)
   return {
     ...base,
     status: base.status?.tone === 'todo' || !tight ? base.status : { text: `Tight: ${travel!.text}`, tone: 'bad' },
-    detail: join([i.optional && 'Optional', (!tight || base.status?.tone === 'todo') && travel?.text, i.end_time && `until ${clock(i.end_time)}`, i.address, price(i)].filter(Boolean).slice(0, 2)),
+    detail: join([backups, i.optional && 'Optional', (!tight || base.status?.tone === 'todo') && travel?.text, i.end_time && `until ${clock(i.end_time)}`, i.address, price(i)].filter(Boolean).slice(0, 2)),
   }
 }
 
-function rowOf(e: Entry, way: Way): Row {
+function rowOf(e: Entry, way: Way, items: Item[]): Row {
   switch (e.type) {
     case 'item': {
       const { flight: f, ride, item } = e
@@ -48,7 +50,7 @@ function rowOf(e: Entry, way: Way): Row {
           // One that lands another day has a row there too, and each names the other.
           detail: join([f.flight_number, `lands ${e.overnight ? `${weekdayOf(lands(f).day)} ` : ''}${back}`, terminal(f.from_terminal)]) }
       }
-      if (!ride) return stopRow(item, way)
+      if (!ride) return stopRow(item, way, items)
       return { icon: 'transport', mode: item.travel_mode, title: rideTitle(item, ride),
         // Without a length nobody knows when to leave yet.
         when: item.travel_minutes === null && ride.end === 'to_airport' ? null : clock(item.start_time), status: statusOf(item), done: item.status === 'done',
@@ -69,8 +71,8 @@ function rowOf(e: Entry, way: Way): Row {
   }
 }
 
-export function ScheduleDay({ day: d, moment, onRide, onEvent }: {
-  day: Day; moment: { now?: string; next?: string }; onRide: OpenRide; onEvent: (key: string) => void
+export function ScheduleDay({ day: d, items, moment, onRide, onEvent }: {
+  day: Day; items: Item[]; moment: { now?: string; next?: string }; onRide: OpenRide; onEvent: (key: string) => void
 }) {
   if (!d.entries.length && !d.planB.length) return <p className="empty">Nothing planned yet.</p>
   // Every row opens the event it belongs to, so a landing opens its flight.
@@ -79,7 +81,7 @@ export function ScheduleDay({ day: d, moment, onRide, onEvent }: {
     <>
       {d.entries.length > 0 && <ol className="timeline">{d.entries.map((e) => {
         const at = e.key === moment.now ? 'now' : e.key === moment.next ? 'next' : undefined
-        return <li key={e.key} data-moment={at}><EventRow row={rowOf(e, wayTo(d, e.key))} onOpen={() => open(e)}
+        return <li key={e.key} data-moment={at}><EventRow row={rowOf(e, wayTo(d, e.key), items)} onOpen={() => open(e)}
           mark={at && <small className={`moment ${at}`}>{at === 'now' ? 'Now' : 'Next'}</small>} /></li>
       })}</ol>}
       {d.planB.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
