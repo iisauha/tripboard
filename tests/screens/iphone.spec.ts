@@ -141,3 +141,27 @@ test('every event is one row of the same height, shown once, and opens on tap', 
   await page.getByRole('dialog', { name: 'Still to book' }).getByRole('button', { name: /Sagrada/ }).click()
   await expect(page.getByRole('dialog', { name: /Sagrada/ })).toBeVisible()
 })
+
+test('the date strip shows whole dates edge to edge, and the card fits each day', async ({ page }) => {
+  await realTrip(page)
+  await page.goto(`trip/${TRIP}`)
+  const card = page.locator('.itinerary')
+  for (const width of [320, 375, 402, 440]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const name of ['Monday, Jun 3', 'Tuesday, Jun 4', 'Friday, Jun 7', 'Tuesday, Jun 11']) {
+      const button = page.locator('.days').getByRole('button', { name, exact: true })
+      await button.evaluate((e) => (e as HTMLElement).click())
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      await atRest(page)
+      // No date is cut by either edge, and the outer ones touch both.
+      await expect.poll(() => page.locator('.days').evaluate((strip) => {
+        const box = strip.getBoundingClientRect()
+        const seen = [...strip.children].map((e) => e.getBoundingClientRect()).filter((e) => e.right > box.left + 1 && e.left < box.right - 1)
+        return Math.max(Math.abs(seen[0]!.left - box.left), Math.abs(seen.at(-1)!.right - box.right)) < 1.5 && Math.min(...seen.map((e) => e.width)) >= 44
+      }), `${width}, ${name}`).toBe(true)
+      // Nothing but the card's own edge under the day.
+      await expect.poll(() => card.evaluate((e) => Math.round(e.getBoundingClientRect().bottom - e.querySelector('.page:not([inert])')!.getBoundingClientRect().bottom)), `${width}, ${name}`).toBeLessThanOrEqual(5)
+      await expect(page.locator('.dots .on')).toHaveCount(1)
+    }
+  }
+})
