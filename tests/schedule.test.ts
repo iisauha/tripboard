@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
 import { findGaps } from '../src/trip/gaps.ts'
-import { buildSchedule, curb, layovers, nowAndNext, rideStart } from '../src/trip/schedule.ts'
+import { buildSchedule, curb, layovers, nowAndNext, ridePlace, rideStart, rideUrl } from '../src/trip/schedule.ts'
 import { daysBetween } from '../src/time.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
@@ -110,4 +110,19 @@ test('a picked ride that no longer fits the flight is pointed out', () => {
   assert.deepEqual(ids(gaps([outItem, ride], [out], [group])), ['checkin:out'])
   const late = { ...out, departs_at: '2030-06-01T23:00:00Z' }
   assert.deepEqual(gaps([outItem, ride], [late], [group]).at(-1)!.change!.to, { day: '2030-06-01', start_time: '16:20' })
+})
+
+test('a ride goes to that day\'s stay, or the place picked instead, and maps never get just a name', () => {
+  const items = [hotel, outItem]
+  assert.equal(ridePlace(items, out, 'from_airport')?.stay?.id, 'hotel')
+  const url = new URL(rideUrl(out, 'from_airport', ridePlace(items, out, 'from_airport'), 'transit')!)
+  assert.deepEqual(['origin', 'destination', 'travelmode'].map((k) => url.searchParams.get(k)), ['LIS airport', 'Rua 1', 'transit'])
+  const group = { place_title: 'Museum', place_address: 'Rua 2', place_lat: 38.7, place_lng: -9.1, leg: 'from_airport' } as OptionGroup
+  const picked = new URL(rideUrl(out, 'from_airport', ridePlace(items, out, 'from_airport', group), 'taxi')!)
+  assert.equal(picked.searchParams.get('destination'), '38.7,-9.1')
+  assert.equal(rideUrl(out, 'from_airport', ridePlace([{ ...hotel, address: null }], out, 'from_airport'), 'taxi'), null)
+  // The day a flight leaves, the ride starts where you slept the night before.
+  const home = flight('home', ['LIS', PT, '2030-06-04T16:00:00Z'], ['JFK', NY, '2030-06-05T00:00:00Z'])
+  assert.equal(ridePlace(items, home, 'to_airport')?.title, 'hotel')
+  assert.equal(new URL(rideUrl(home, 'to_airport', ridePlace(items, home, 'to_airport'), 'drive')!).searchParams.get('origin'), 'Rua 1')
 })

@@ -57,6 +57,12 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
   const calls: Record<string, (args: Row) => unknown> = {
     create_trip: (a) => { const id = randomUUID(); tables.trips!.push(trip({ id, title: a.p_title, start_date: a.p_start, end_date: a.p_end })); tables.trip_members!.push({ ...tables.trip_members![0], trip_id: id }); return id },
     create_invite: () => 'f'.repeat(64),
+    choose_option: (a) => {
+      const group = tables.option_groups!.find((g) => g.id === a.p_group)!
+      for (const i of tables.items!) if (i.option_group_id === group.id) Object.assign(i, i.id === a.p_item ? { day: group.day, start_time: group.start_time } : { day: null, start_time: null })
+      group.chosen_item_id = a.p_item
+      return null
+    },
     trip_reservations: () => tables.reservations ?? [],
     save_expense: (a) => {
       const shares = a.p_shares as Row, paid = (a.p_paid ?? { [a.p_paid_by as string]: a.p_amount }) as Row, weights = (a.p_weights ?? {}) as Row

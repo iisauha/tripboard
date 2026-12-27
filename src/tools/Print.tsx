@@ -60,7 +60,7 @@ function Paper({ view, options }: { view: TripView; options: Options }) {
       <h1>{trip.title}</h1>
       <p>{longDay(trip.start_date)} to {longDay(trip.end_date)}, {dayCount(trip.start_date, trip.end_date)} days</p>
       {days.map(({ day: d, entries, planB }) => {
-        const stops = [...entries, ...(options.planB ? planB : []).map((item) => ({ type: 'item' as const, item }))]
+        const stops = [...entries, ...(options.planB ? planB : []).map((item) => ({ type: 'item' as const, item, ride: undefined }))]
         if (!stops.length) return null
         return <section key={d}><h2>{longDay(d)}</h2>
           <table><tbody>{stops.map((e) => {
@@ -69,10 +69,12 @@ function Paper({ view, options }: { view: TripView; options: Options }) {
             if (e.type === 'layover') return <tr key={e.key}><td></td><td>{length(e.minutes)} layover at {e.from.to_airport}</td></tr>
             if (e.type === 'checkout') return <tr key={e.key}><td>{clock(e.item.end_time)}</td><td><b>Check out of {e.item.title}</b></td></tr>
             const i = e.item
+            // A ride without a length has no start yet, only a time to be there.
+            const noStart = e.ride?.end === 'to_airport' && i.travel_minutes === null
             const flight = flights.find((f) => f.item_id === i.id)
             const mode = travelModes.find(([m]) => m === i.travel_mode)?.[1]
             return <tr key={i.id}>
-              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : clock(i.start_time)}{!flight && i.kind !== 'lodging' && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
+              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : noStart ? '' : clock(i.start_time)}{!flight && i.kind !== 'lodging' && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
               <td><b>{i.kind === 'lodging' ? `Check in: ${i.title}` : i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
                 {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}{flight.from_terminal && `. Leaves from terminal ${flight.from_terminal}`}</p>}
                 {i.reserved_time && <p>Reserved for {clock(i.reserved_time)}</p>}

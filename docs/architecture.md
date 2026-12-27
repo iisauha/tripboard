@@ -95,7 +95,9 @@ untrusted there.
   scrolls, and each day keeps its own place. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
-  `choose_option`. Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
+  `choose_option`. The other end is that day's
+  stay, or the place saved in `place_*`. Google Maps gets its position or address, never just a name.
+  Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
   dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
