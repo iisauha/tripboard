@@ -2,13 +2,14 @@ import { useRef, useState, type FormEvent } from 'react'
 import { PlacePicker, type Picked } from './maps/PlacePicker'
 import { hasPosition } from './maps/routes'
 import { Icon } from './Icon'
-import { Sheet } from './Sheet'
+import { Part, Sheet } from './Sheet'
 import { clock, longDay } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { withScheme } from './trip/links'
 import { positionAfter, sortDay } from './trip/order'
 import { travelModes } from './trip/Timeline'
 import type { TripView } from './trip/view'
+import { AttachmentsSection } from './tools/Attachments'
 import { Bookings } from './tools/Bookings'
 import { ItemCity } from './tools/IdeasCard'
 
@@ -98,6 +99,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
 
   return (
     <Sheet title={item ? item.title : kind === 'lodging' ? 'Add a stay' : 'Add to the trip'} onClose={onClose}>
+      {item && <AttachmentsSection itemId={item.id} view={view} />}
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={!canEdit || busy}>
           {!isFlight && <div className="wide kinds" role="radiogroup" aria-label="Type">
@@ -111,20 +113,22 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
           {!isFlight && <>
             <label className="wide">Day<select value={day} onChange={(e) => setDay(e.target.value)}>
               <option value="">Not sure yet</option>{days.map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
-            <label>Starts<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+            <label className={time ? undefined : 'wide'}>Starts<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
             {time && <label>Ends<input name="end" type="time" defaultValue={hm(item?.end_time)} /></label>}
-            {placeable && <label key={`${day}${plan}`}>Comes after<select name="after" defaultValue={currentAfter()}>
+            {placeable && <label className="wide" key={`${day}${plan}`}>Comes after<select name="after" defaultValue={currentAfter()}>
               <option value="">First thing</option>
               {others.map((i) => <option key={i.id} value={i.id}>{i.start_time ? `${clock(i.start_time)} ` : ''}{i.title}</option>)}</select></label>}
           </>}
 
-          <h3 className="wide">Getting there</h3>
+          <Part title="Getting there" open={Boolean(item?.travel_mode || item?.travel_minutes || item?.travel_note)}>
           <label>From the stop before<select name="mode" defaultValue={item?.travel_mode ?? ''}>
             <option value="">Not set</option>{travelModes.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
           <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="2880" step="1" defaultValue={item?.travel_minutes ?? ''} /></label>
           <label className="wide">Travel note<input name="travelNote" maxLength={200} placeholder="Leave time to explore on the way" defaultValue={item?.travel_note ?? ''} /></label>
 
-          <h3 className="wide">Booking and cost</h3>
+          </Part>
+
+          <Part title="Booking and cost" open={Boolean(item && (item.status !== 'idea' || item.reserved_time || item.cost_per_person || item.url))}>
           <label>Status<select name="status" defaultValue={item?.status ?? 'idea'}>
             <option value="idea">Planned</option><option value="to_book">Needs booking</option>
             <option value="booked">Booked</option><option value="done">Done</option></select></label>
@@ -138,17 +142,21 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             {canEdit && links.at(-1) && links.length < MAX_LINKS && <button type="button" className="more" onClick={() => setLinks([...links, ''])}>Add another link</button>}
           </div>
 
-          <h3 className="wide">Details</h3>
+          </Part>
+
+          <Part title="Notes and plan B" open={Boolean(item && (item.notes || item.optional || item.plan === 'B'))}>
           <label className="wide">Notes<textarea name="notes" rows={4} maxLength={5000} placeholder="Each line becomes its own point" defaultValue={item?.notes ?? ''} /></label>
           <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>
             <option value="A">Plan A: what we intend to do</option><option value="B">Plan B: if we're tired or it rains</option></select></label>
           <label className="wide check"><input type="checkbox" name="optional" defaultChecked={item?.optional} />Optional, only if there's time</label>
+          </Part>
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}
         {canEdit && <div className="actions">
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           {item && <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>{confirming ? 'Tap again to delete' : 'Delete'}</button>}
         </div>}
+        {!item && <p className="hint">Tickets and files can be added once it's saved.</p>}
       </form>
       {item && canEdit && <ItemCity item={item} tripId={trip.id} onChanged={view.reload} />}
       {item && <Bookings item={item} view={view} />}

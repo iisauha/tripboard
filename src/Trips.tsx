@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Cover, Flags } from './Cover'
+import { Icon } from './Icon'
+import { Sheet } from './Sheet'
 import { countdown, dayCount, shortDay } from './time'
 import { supabase, type Trip } from './supabase'
 
@@ -10,6 +12,8 @@ export function Trips() {
   const [covers, setCovers] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [start, setStart] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -26,12 +30,12 @@ export function Trips() {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     setSaving(true)
-    setError('')
+    setProblem('')
     const { data, error } = await supabase.rpc('create_trip', {
       p_title: form.get('title'), p_start: form.get('start'), p_end: form.get('end'),
     })
     setSaving(false)
-    if (error) return setError("Couldn't create the trip. Check the name and dates, then try again.")
+    if (error) return setProblem("Couldn't create the trip. Check the name and dates, then try again.")
     void navigate(`/trip/${data as string}`)
   }
 
@@ -42,7 +46,12 @@ export function Trips() {
         <button className="plain" onClick={() => void supabase.auth.signOut()}>Sign out</button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {trips?.length === 0 && <p>No trips yet. Name your first one below.</p>}
+      {!trips && !error && <ul className="trips" aria-hidden="true"><li className="blank" /><li className="blank" /></ul>}
+      {trips?.length === 0 && <section className="welcome">
+        <Cover />
+        <h2>Where to first?</h2>
+        <p>Name a trip and pick its dates. You can invite people once it exists.</p>
+      </section>}
       <ul className="trips">
         {trips?.map((t) => (
           <li key={t.id}><Link to={`/trip/${t.id}`}>
@@ -56,15 +65,18 @@ export function Trips() {
           </Link></li>
         ))}
       </ul>
-      <form className="card" onSubmit={(e) => void create(e)}>
-        <h2>New trip</h2>
-        <fieldset disabled={saving}>
-          <label className="wide">Name<input name="title" required maxLength={120} placeholder="Summer road trip" /></label>
-          <label>First day<input name="start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
-          <label>Last day<input name="end" type="date" required min={start} /></label>
-        </fieldset>
-        <div className="actions"><button className="primary">{saving ? 'Creating…' : 'Create trip'}</button></div>
-      </form>
+      {trips && <button className="primary light" onClick={() => setAdding(true)}><Icon name="plus" />New trip</button>}
+      {adding && <Sheet title="New trip" onClose={() => setAdding(false)}>
+        <form onSubmit={(e) => void create(e)}>
+          <fieldset disabled={saving}>
+            <label className="wide">Name<input name="title" required maxLength={120} placeholder="Summer road trip" /></label>
+            <label>First day<input name="start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
+            <label>Last day<input name="end" type="date" required min={start} /></label>
+          </fieldset>
+          {problem && <p role="alert" className="error">{problem}</p>}
+          <div className="actions"><button className="primary" disabled={saving}>{saving ? 'Creating…' : 'Create trip'}</button></div>
+        </form>
+      </Sheet>}
     </main>
   )
 }

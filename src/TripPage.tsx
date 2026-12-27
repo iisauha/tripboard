@@ -1,11 +1,14 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { Loading } from './Loading'
 import { Boundary } from './trip/Boundary'
-import { cards, offlineCards } from './trip/cards'
+import { offlineTabs, tabs } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
 import { Sheets } from './trip/Sheets'
 import { useDocuments } from './tools/DocumentsCard'
+import { TabBar } from './trip/TabBar'
+import { TopBar } from './trip/TopBar'
 import { useDays, useTripData, type Open, type TripView } from './trip/view'
 
 export function TripPage({ userId }: { userId: string }) {
@@ -14,10 +17,12 @@ export function TripPage({ userId }: { userId: string }) {
   const days = useDays(data?.trip)
   const documents = useDocuments(id!)
   const [open, setOpen] = useState<Open | null>(null)
+  const [params, setParams] = useSearchParams()
+  const content = useRef<HTMLDivElement>(null)
 
-  if (failed && !data) return <main className="plainpage"><p>Couldn't load this trip.</p><button onClick={() => void load()}>Try again</button></main>
-  if (data === undefined) return <main className="plainpage"><p>Loading…</p></main>
-  if (data === null) return <main className="plainpage"><p>You don't have access to this trip, or it was deleted.</p><Link to="/">See your trips</Link></main>
+  if (failed && !data) return <main className="plainpage"><h1>Couldn't load this trip</h1><p>Check your connection, then try again.</p><button onClick={() => void load()}>Try again</button></main>
+  if (data === undefined) return <Loading />
+  if (data === null) return <main className="plainpage"><h1>This trip isn't open to you</h1><p>It may have been deleted, or its owner may need to invite you.</p><Link className="button" to="/">See your trips</Link></main>
 
   const role = data.members.find((m) => m.user_id === userId)?.role
   const view: TripView = {
@@ -26,15 +31,27 @@ export function TripPage({ userId }: { userId: string }) {
     open: setOpen,
     reload: () => void load(),
   }
+  const shown = savedAt ? offlineTabs : tabs
+  const tab = shown.find((t) => t.id === params.get('tab')) ?? shown[0]!
+
+  function pick(next: string) {
+    setParams(next === shown[0]!.id ? {} : { tab: next }, { replace: true, preventScrollReset: true })
+    const box = content.current
+    if (box) requestAnimationFrame(() => { box.scrollTop = 0; box.scrollIntoView({ block: 'start' }) })
+  }
 
   return (
     <main className="trip">
+      {view.cover && <div className="backdrop" aria-hidden="true"><img src={view.cover} alt="" /></div>}
+      <TopBar view={view} />
       <Hero view={view} />
       <QuickActions view={view} />
-      <div className="cards">
+      <TabBar tabs={shown} current={tab.id} onPick={pick} />
+      <div className="cards" ref={content}>
         {savedAt && <p className="offline" role="status">You're looking at the copy saved on this device {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
-        {(savedAt ? offlineCards : cards).map((Card, i) =>
-          <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}
+        {/* Every tab stays loaded, so switching is instant and nothing typed is lost. */}
+        {shown.map((t) => <div key={t.id} className="tabpanel" hidden={t !== tab}>{t.cards.map((Card, i) =>
+          <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}</div>)}
       </div>
       <Sheets open={open} view={view} onClose={() => setOpen(null)} />
     </main>

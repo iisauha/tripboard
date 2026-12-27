@@ -1,9 +1,10 @@
 import { Badge, Icon } from '../Icon'
-import { clock } from '../time'
+import { clock, clockIn } from '../time'
 import type { Item, TravelMode } from '../supabase'
 import { legEstimate, legUrl, routeStops } from '../maps/routes'
 import { linkName, linksOf, mapsSearch } from './links'
 import { shortBy } from './order'
+import { Attachments, hasAttachments } from '../tools/Attachments'
 import type { TripView } from './view'
 import './timeline.css'
 
@@ -35,7 +36,7 @@ function Leg({ item, prev, from }: { item: Item; prev?: Item; from?: Item }) {
         {note && <small>{note}</small>}
         {short > 0 && <small className="tight">{short} min short of what this needs</small>}
       </span>
-      {routed && <a className="directions" href={routed} target="_blank" rel="noopener noreferrer">Directions</a>}
+      {routed && <a className="directions" href={routed} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${item.title}`} title="Directions"><Icon name="directions" /></a>}
     </li>
   )
 }
@@ -57,16 +58,18 @@ function Notes({ text }: { text: string }) {
 function Stop({ item: i, view }: { item: Item; view: TripView }) {
   const links = linksOf(i)
   const cost = price(i)
-  const facts = i.reserved_time || cost || i.optional || i.status !== 'idea'
+  const flight = view.flights.find((f) => f.item_id === i.id)
+  const facts = flight || i.reserved_time || cost || i.optional || i.status !== 'idea'
   return (
     <li className={`stop ${i.status}`}>
       <button className="stophead" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>
         <Badge name={i.kind} />
-        <span className="name">{i.title}</span>
+        <span className="name">{flight ? `${flight.from_airport} → ${flight.to_airport}` : i.title}</span>
         <span className="when">{clock(i.start_time)}{i.end_time && <small>to {clock(i.end_time)}</small>}</span>
       </button>
-      {(facts || i.address || i.notes || links.length > 0) && <div className="stopbody">
+      {(facts || i.address || i.notes || links.length > 0 || hasAttachments(view, i.id)) && <div className="stopbody">
         {facts && <p className="facts">
+          {flight && <span>{flight.flight_number}, lands {clockIn(flight.arrives_at, flight.to_time_zone)}</span>}
           {i.reserved_time && <span className="reserved">Reserved for {clock(i.reserved_time)}</span>}
           {i.status === 'to_book' && <span className="tobook">Needs booking</span>}
           {i.status === 'booked' && !i.reserved_time && <span className="reserved">Booked</span>}
@@ -78,6 +81,7 @@ function Stop({ item: i, view }: { item: Item; view: TripView }) {
         {i.notes && <Notes text={i.notes} />}
         {links.length > 0 && <p className="links">{links.map((u) => (
           <a key={u} href={u} target="_blank" rel="noopener noreferrer"><Icon name="link" />{linkName(u)}</a>))}</p>}
+        <Attachments itemId={i.id} view={view} />
       </div>}
     </li>
   )

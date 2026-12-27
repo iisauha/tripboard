@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Icon } from '../Icon'
 import type { TripView } from '../trip/view'
 import { iconOf, NewDocument, OpenDocument } from './DocumentsCard'
-import './tools.css'
+import './attachments.css'
+
+export const hasAttachments = (view: TripView, itemId: string) => Boolean(view.documents.rows?.some((d) => d.item_id === itemId))
 
 // One event's tickets, files, links and notes, to open right there. Shows nothing
 // until there is something, unless `add` puts a button for adding beside them.
@@ -17,7 +19,7 @@ export function Attachments({ itemId, view, add = false }: { itemId: string; vie
   if (!rows || (!mine.length && !add)) return null
   return (
     <>
-      <div className="links attached">
+      <div className="attached">
         {mine.map((d) => <button type="button" key={d.id} onClick={() => setOpen(d.id)}><Icon name={iconOf(d)} />
           <span>{d.title}</span>{d.visibility === 'private' && <span className="onlyyou" role="img" aria-label="Only you can see this"><Icon name="lock" /></span>}</button>)}
         {add && <button type="button" className="attach" onClick={() => setOpen('new')}><Icon name="plus" />Add ticket or file</button>}
@@ -31,5 +33,5 @@ export function Attachments({ itemId, view, add = false }: { itemId: string; vie
 // The same, as a titled part of an event's own sheet.
 export function AttachmentsSection({ itemId, view }: { itemId: string; view: TripView }) {
   if (!view.documents.rows) return null
-  return <section className="bookings"><h3>Tickets and files</h3><Attachments itemId={itemId} view={view} add /></section>
+  return <section className="attachments"><h3>Tickets and files</h3><Attachments itemId={itemId} view={view} add /></section>
 }

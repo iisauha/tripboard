@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from './supabase'
+import { Loading } from './Loading'
 import { Join, rememberInvite } from './Join'
 import { SignIn } from './SignIn'
 import { TripPage } from './TripPage'
@@ -40,7 +41,7 @@ export function App() {
   }, [])
 
   if (!configured) return <SignIn problem="This copy of Tripboard isn't connected to a database yet." />
-  if (session === undefined && (online || !copies.length)) return <main className="plainpage"><p>Loading…</p></main>
+  if (session === undefined && (online || !copies.length)) return <Loading />
   // Without a connection an old session can't be renewed, but signing out erases
   // the saved trips. So if there are any, this person never signed out.
   const offline = !session || !online
@@ -52,7 +53,7 @@ export function App() {
       <Route path="/" element={offline ? <SavedTrips onSignIn={session ? undefined : () => setSigningIn(true)} /> : <Trips />} />
       <Route path="/join" element={<main className="plainpage"><Join /></main>} />
       <Route path="/trip/:id" element={<TripPage userId={userId} />} />
-      <Route path="*" element={<main className="plainpage"><p>That page doesn't exist.</p><Link to="/">See your trips</Link></main>} />
+      <Route path="*" element={<main className="plainpage"><h1>Page not found</h1><p>The link may be old or mistyped.</p><Link className="button" to="/">See your trips</Link></main>} />
     </Routes>
   )
 }

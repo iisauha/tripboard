@@ -5,10 +5,19 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 
 export const configured = Boolean(url && key)
 
+// Counts changes on their way to the server, so nothing reloads the app mid-save.
+let saving = 0
+export const savesInProgress = () => saving
+const countedFetch: typeof fetch = async (input, init) => {
+  if ((init?.method ?? 'GET') === 'GET') return fetch(input, init)
+  saving++
+  try { return await fetch(input, init) } finally { saving-- }
+}
+
 export const supabase = createClient(
   url ?? 'http://localhost:54321',
   key ?? 'not-configured',
-  { auth: { flowType: 'pkce' } },
+  { auth: { flowType: 'pkce' }, global: { fetch: countedFetch } },
 )
 
 // Whether Google is switched on in Supabase. Asked before leaving the page, because
