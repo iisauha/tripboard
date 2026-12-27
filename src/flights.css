@@ -21,3 +21,7 @@
 .looknote { font-size: .9375rem; }
 .looknote:empty { display: none; }
 .shop { margin-top: 1rem; font-size: .9375rem; color: var(--quiet); }
+.found { display: grid; gap: .5rem; padding: .75rem .875rem; border-radius: .75rem; background: var(--field); }
+.found li { display: flex; align-items: baseline; gap: .75rem; }
+.found b { min-width: 2.75rem; }
+.found span { color: var(--quiet); font-size: .9375rem; }

@@ -38,7 +38,7 @@
 .rows > li > button:only-child { justify-content: flex-start; gap: .875rem; width: 100%; padding: .5rem 0; background: none; text-align: left; font-weight: 500; }
 .rows > li > button:only-child:disabled { opacity: 1; }
 .rows b { font-variant-numeric: tabular-nums; }
-.inline { display: flex; align-items: center; gap: .875rem; flex: 1; min-height: var(--row); padding: .5rem 0; font-size: 1.0625rem; font-weight: 500; cursor: pointer; }
+.inline { display: flex; align-items: center; gap: .875rem; flex: 1; min-height: var(--row); padding: .5rem 0; color: var(--ink); font-size: 1.0625rem; font-weight: 500; cursor: pointer; }
 .inline input[type=number] { flex: none; width: 8rem; }
 .inline [role=switch] { order: 1; }
 .rows > li > .name { padding: .5rem 0; font-weight: 500; }
