@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from 'react'
+import { LngLatBounds, Map as MapView, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+
+// Free vector maps with no key: https://openfreemap.org
+const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
+setWorkerUrl(workerUrl)
+
+export type Pin = { label: string; title: string; lat: number; lng: number }
+
+export default function MapCanvas({ pins }: { pins: Pin[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState(false)
+  // Live updates hand over new arrays with the same places. Only redraw on a real change.
+  const key = JSON.stringify(pins)
+
+  useEffect(() => {
+    const pins = JSON.parse(key) as Pin[]
+    const bounds = new LngLatBounds()
+    for (const p of pins) bounds.extend([p.lng, p.lat])
+    let map: MapView
+    try {
+      map = new MapView({
+        container: box.current!, style: STYLE, bounds, cooperativeGestures: true,
+        fitBoundsOptions: { padding: { top: 48, bottom: 64, left: 48, right: 60 }, maxZoom: 15 }, attributionControl: { compact: true },
+      })
+    } catch { return setFailed(true) }   // no WebGL
+    let ready = false
+    setFailed(false)
+    map.on('error', () => { if (!ready) setFailed(true) })
+    map.addControl(new NavigationControl({ showCompass: false }))
+    map.on('load', () => {
+      ready = true
+      map.addSource('order', { type: 'geojson', data: { type: 'Feature', properties: {},
+        geometry: { type: 'LineString', coordinates: pins.map((p) => [p.lng, p.lat]) } } })
+      map.addLayer({ id: 'order', type: 'line', source: 'order', layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#c2410c', 'line-width': 3, 'line-dasharray': [0.1, 2] } })
+    })
+
+    // Coming back to the hotel is the same spot twice: one pin that shows both numbers.
+    const spots = new Map<string, Pin[]>()
+    for (const p of pins) {
+      const at = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`
+      spots.set(at, [...spots.get(at) ?? [], p])
+    }
+    for (const here of spots.values()) {
+      const pin = document.createElement('button')
+      pin.type = 'button'
+      pin.className = 'mappin'
+      pin.textContent = here.map((p) => p.label).join(' · ')
+      const names = here.map((p) => `${p.label}. ${p.title}`).join('\n')
+      pin.setAttribute('aria-label', names)
+      new Marker({ element: pin }).setLngLat([here[0]!.lng, here[0]!.lat])
+        .setPopup(new Popup({ offset: 20, className: 'mapname' }).setText(names)).addTo(map)
+    }
+    return () => map.remove()
+  }, [key])
+
+  return <div className="daymap">
+    <div ref={box} />
+    {failed && <p role="status">The map couldn't load. The route links below still work.</p>}
+  </div>
+}
