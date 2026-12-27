@@ -39,13 +39,19 @@ export function Fold({ title, summary, empty = 'None', show = false, badge, chil
     if (box) box.scrollTop += moved
     if (!box?.matches('dialog')) window.scrollBy({ top: top() - before, behavior: 'instant' })
   }
+  // It opens itself if a field inside needs fixing. With several, the first one wins,
+  // because that is where the browser puts the cursor.
+  function reveal(self: HTMLDetailsElement) {
+    if (self.open || self.parentElement!.querySelector(':scope > .fold[open] :invalid')) return
+    self.open = true
+    setOpen(id)
+  }
   return (
-    // It opens itself if a field inside needs fixing.
-    <details className="fold" open={open} onInvalidCapture={(e) => { if (!e.currentTarget.open) { e.currentTarget.open = true; group.setOpen(id) } }}>
+    <details className="fold" open={open} onInvalidCapture={(e) => reveal(e.currentTarget)}>
       <summary ref={row} onClick={(e) => { e.preventDefault(); toggle() }}>
         {badge && <Badge name={badge} />}<span className="foldtitle">{title}</span>
         {!open && <span className={summary ? 'foldsum' : 'foldsum none'}>{summary || empty}</span>}<Icon name="down" /></summary>
-      <div className="foldbody">{children}</div>
+      <div className="foldbody"><One value={null}>{children}</One></div>
     </details>
   )
 }
