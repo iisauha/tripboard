@@ -1,4 +1,4 @@
-/* The whole trip as one list. Its rows are in timeline.css. */
+/* One day of the itinerary. Its rows are in timeline.css. */
 .headlinks { display: flex; gap: 1rem; margin-left: auto; }
 .headlinks button { white-space: nowrap; }
 .dayhead { display: flex; align-items: center; gap: .5rem; min-height: var(--row); }
@@ -8,7 +8,6 @@
 .mapbutton::after { content: ""; position: absolute; inset: -.25rem 0; }
 .mapbutton svg { width: 1.125rem; height: 1.125rem; }
 .mapbutton[aria-expanded=true], .mapbutton[aria-expanded=true]:hover:not(:disabled) { background: var(--ink); color: #fff; }
-.fullday, .timeline > li { scroll-margin-top: calc(var(--top) + 8.25rem); }
 .pillbutton { flex: none; padding: .375rem .75rem; border-radius: 1.125rem; background: var(--field); color: var(--accent); font-size: .875rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
 
 /* Quiet on purpose, so it never reads as another event. */
@@ -44,5 +43,4 @@ ul.notes li + li { margin-top: .25rem; }
 .rides .ridenote { grid-column: 2 / -1; font-size: .9375rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .buffer { margin: .5rem 0 1rem; }
 
-@media (min-width: 1000px) { .fullday, .timeline > li { scroll-margin-top: 5rem; } }
 @media (max-width: 350px) { .mapbutton span { display: none; } .mapbutton { width: 2.5rem; padding: 0; } }
