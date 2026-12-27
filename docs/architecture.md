@@ -22,7 +22,9 @@
 | Read the trip and shared bookings | yes | yes | yes | no |
 | Change the itinerary | yes | yes | no | no |
 | Invite, remove, change roles, delete trip | yes | no | no | no |
-| See another person's private booking | no | no | no | no |
+| Vote on options, keep private lists and documents | yes | yes | yes | no |
+| Pick the winner, change costs, shared lists and documents | yes | yes | no | no |
+| See another person's private booking, list or document | no | no | no | no |
 
 "Private" means hidden from other users, including the trip's owner.
 
@@ -78,3 +80,21 @@ untrusted there.
 - **Travel** is stored on the stop you arrive at: how you got there from the stop before.
 - **Cover photos** are shrunk and redrawn on the device, which drops hidden location data, then kept
   in `trip_covers` under the same access rules as the trip. No outside image host is used.
+- **Voting:** options wait in the ideas list with no day. `choose_option` moves the winner onto
+  the group's day and moves the previous winner back.
+- **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
+  Each expense keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
+  it has expenses. Someone who leaves stays on the expenses they were part of.
+- **Files:** a stored file can be reached only through its `documents` row, so both follow the
+  same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
+  not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a trip
+  is deleted or a member leaves, the rows go but the stored bytes stay in the private bucket,
+  where no user can reach them, until someone clears them in the dashboard.
+
+## Offline
+`public/sw.js` stores the app's own files and nothing from other hosts. Trip data is stored on a
+device (IndexedDB) only after someone turns it on for that trip. The copy holds the itinerary,
+notes, flights and cover photo, and leaves out booking codes, documents, costs and lists. It is
+read-only and not encrypted, and any site on the same `github.io` name could read it, which is why
+it is off by default. Signing out, or signing in as someone else, erases it. So does opening a trip
+you no longer belong to, but only once the device is online again.

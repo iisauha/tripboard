@@ -11,7 +11,7 @@ function contentSecurityPolicy(supabaseUrl: string): Plugin {
     'default-src': ["'none'"],
     'script-src': ["'self'"],
     'style-src': ["'self'"],
-    'img-src': ["'self'", 'data:'],
+    'img-src': ["'self'", 'data:', 'blob:'],
     'font-src': ["'self'"],
     // Map tiles and place search. Neither needs a key.
     'connect-src': ["'self'", supabaseUrl, live, 'https://tiles.openfreemap.org', 'https://photon.komoot.io', 'https://nominatim.openstreetmap.org'],

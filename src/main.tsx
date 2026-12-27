@@ -15,3 +15,6 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 )
+
+// Lets the app open without a connection. It stores the app's own files, never trip data.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${BASE}/sw.js`).catch(() => {})

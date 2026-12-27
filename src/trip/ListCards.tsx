@@ -13,14 +13,3 @@ export function ToBookCard({ view }: { view: TripView }) {
     </section>
   )
 }
-
-export function IdeasCard({ view }: { view: TripView }) {
-  const ideas = view.items.filter((i) => !i.day && i.status !== 'to_book')
-  if (!ideas.length) return null
-  return (
-    <section className="card">
-      <header><Badge name="bulb" /><h2>Ideas</h2></header>
-      <ul>{ideas.map((i) => <ItemRow key={i.id} item={i} when="" view={view} />)}</ul>
-    </section>
-  )
-}
