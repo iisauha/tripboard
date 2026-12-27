@@ -15,10 +15,12 @@ const byMode: Record<TravelMode, string> = {
 }
 const length = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
 
-function Leg({ item, prev }: { item: Item; prev?: Item }) {
+// `prev` is the row above. `from` is the last stop with a place, so a note or a
+// rest in between doesn't break the directions.
+function Leg({ item, prev, from }: { item: Item; prev?: Item; from?: Item }) {
   const { travel_mode: mode, travel_minutes: mins, travel_note: note } = item
-  const routed = prev && routeStops([prev, item]).length === 2 ? legUrl(prev, item, mode ?? 'walk') : null
-  const guess = prev && !mins ? legEstimate(prev, item) : null
+  const routed = from && routeStops([from, item]).length === 2 ? legUrl(from, item, mode ?? 'walk') : null
+  const guess = from && !mins ? legEstimate(from, item) : null
   if (!mode && !mins && !note && !guess) return null
   const label = mode ? travelModes.find(([m]) => m === mode)![1] : 'Travel'
   const short = shortBy(prev, item)
@@ -83,6 +85,7 @@ function Stop({ item: i, view }: { item: Item; view: TripView }) {
 
 export const Timeline = ({ items, view }: { items: Item[]; view: TripView }) => (
   <ol className="timeline">
-    {items.flatMap((i, n) => [<Leg key={`${i.id}-leg`} item={i} prev={items[n - 1]} />, <Stop key={i.id} item={i} view={view} />])}
+    {items.flatMap((i, n) => [<Leg key={`${i.id}-leg`} item={i} prev={items[n - 1]}
+      from={items.slice(0, n).filter((x) => routeStops([x]).length > 0).at(-1)} />, <Stop key={i.id} item={i} view={view} />])}
   </ol>
 )
