@@ -22,8 +22,8 @@ type Drag = { x: number; y: number; grabbed: number; from: number; px: number; s
 // browser's scroll snapping, which could stop between two days on an iPhone. The page is always
 // on one day, under a finger, or sliding to one day, and a swipe turns one page at most.
 // Up and down the whole screen scrolls, since a scroller inside a scroller feels stuck on a
-// phone. So that each day still keeps its own place, a neighboring page is held at the height
-// it was left at, and the screen moves there once the page has turned.
+// phone. Turning a page never moves the screen up or down. Only when the next day is too short
+// to reach that far does it open higher up, already in place while it slides in.
 export function DayPages({ days, day, onDay, ref, children }: {
   days: string[]; day: string; onDay: (day: string) => void; ref: Ref<Pager>; children: (day: string) => ReactNode
 }) {
@@ -31,10 +31,12 @@ export function DayPages({ days, day, onDay, ref, children }: {
   const strip = useRef<HTMLDivElement>(null)
   const pages = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
-  const places = useRef(new Map<string, number>())
-  const settled = useRef(day)
+  const lit = useRef<HTMLDivElement>(null)
   const goal = useRef(day)
   const shifts = useRef(new Map<string, number>())
+  const swap = useRef<[number, number] | null>(null)
+  const wide = useRef(0)
+  const gliding = useRef(0)
   const tall = useRef<number[]>([])
   const drag = useRef<Drag | null>(null)
   const touching = useRef(false)
@@ -42,6 +44,8 @@ export function DayPages({ days, day, onDay, ref, children }: {
   const wanted = useRef<string | undefined>(undefined)
   const [nudge, setNudge] = useState(() => days.length > 1 && !seen())
   const at = days.indexOf(day)
+  // Days still sliding out of sight stay drawn, however far off they are.
+  const [leaving, setLeaving] = useState<string[]>([])
 
   const scroller = () => {
     const box = pages.current!.closest('.cards')
@@ -54,11 +58,16 @@ export function DayPages({ days, day, onDay, ref, children }: {
     const box = scroller()
     return (box instanceof Element ? box.getBoundingClientRect().top : 0) + parseFloat(getComputedStyle(bar.current!).top)
   }
-  // How far the strip still is from there.
-  const lift = () => bar.current!.getBoundingClientRect().top - rest()
   // How far the current day has scrolled under the strip. 0 while its top still shows.
   const depth = () => Math.max(0, rest() + bar.current!.offsetHeight - pages.current!.getBoundingClientRect().top)
-  const stuck = () => lift() < 1
+  const stuck = () => bar.current!.getBoundingClientRect().top - rest() < 1
+  // Where a day can end at the lowest: above the tab bar and the room kept for it.
+  const floor = () => {
+    const box = scroller()
+    return (box instanceof Element ? box.getBoundingClientRect().bottom : window.innerHeight) - parseFloat(getComputedStyle(pages.current!.closest('.cards')!).paddingBottom)
+  }
+  // How far the pages are from resting on their day right now, also halfway through a slide.
+  const offset = () => new DOMMatrix(getComputedStyle(track.current!).transform).m41 + days.indexOf(goal.current) * pages.current!.clientWidth
 
   // Puts the pages at a day, moved px to the side. The card fits the day, and grows or
   // shrinks along with the finger between two.
@@ -77,31 +86,68 @@ export function DayPages({ days, day, onDay, ref, children }: {
   function measure() {
     const box = pages.current
     if (!box?.clientWidth) return
-    const held = stuck()
-    tall.current = [...track.current!.children as HTMLCollectionOf<HTMLElement>].map((page) => {
+    tall.current = []
+    ;[...track.current!.children as HTMLCollectionOf<HTMLElement>].forEach((page, n) => {
       const shift = shifts.current.get(page.dataset.day!) ?? 0
-      page.style.translate = shift ? `0 ${shift}px` : ''
-      return Math.max(0, shift + page.offsetHeight)
+      const [a, b] = swap.current ?? []
+      const slot = n === a ? b! : n === b ? a! : n
+      page.style.translate = shift || slot !== n ? `${(slot - n) * 100}% ${shift}px` : ''
+      tall.current[slot] = Math.max(0, shift + page.offsetHeight)
     })
-    // Room below the cards, not in them, so a short day can't pull the strip down.
+    // Room below the cards, not in them, so a short day can't pull the screen up.
     const panel = box.closest<HTMLElement>('.tabpanel')
-    if (panel) panel.style.minHeight = held ? `${window.innerHeight - panel.getBoundingClientRect().top}px` : ''
+    if (panel) panel.style.minHeight = `${floor() - panel.getBoundingClientRect().top}px`
+  }
+
+  // Moves the highlight to the day, and the strip with it, in step with the page. Every number
+  // is drawn twice, dark and light, and the highlight is a window onto the light ones. So no
+  // number changes color or place by itself.
+  function mark(ms = 0) {
+    const [row, light] = [strip.current!, lit.current!]
+    const dates = row.querySelectorAll('button')
+    const n = days.indexOf(goal.current)
+    const date = dates[n]
+    if (!date?.offsetWidth) return
+    light.style.transition = ms ? `clip-path ${ms}ms var(--ease)` : 'none'
+    light.style.clipPath = `inset(0 calc(100% - ${date.offsetLeft + date.offsetWidth}px) 0 ${date.offsetLeft}px round .875rem)`
+    const columns = Math.round(row.clientWidth / date.offsetWidth)
+    const first = Math.min(Math.max(0, n - Math.floor(columns / 2)), Math.max(0, dates.length - columns))
+    const [from, to] = [row.scrollLeft, Math.min(dates[first]!.offsetLeft, row.scrollWidth - row.clientWidth)]
+    unglide()
+    if (!ms) { row.scrollLeft = to; return }
+    row.style.scrollSnapType = 'none' // it would pull the strip to a date on the way
+    const glide = () => {
+      const done = light.getAnimations()[0]?.effect?.getComputedTiming().progress ?? 1
+      row.scrollLeft = from + (to - from) * done
+      if (done < 1) gliding.current = window.requestAnimationFrame(glide)
+      else unglide()
+    }
+    gliding.current = window.requestAnimationFrame(glide)
+  }
+  function unglide() {
+    window.cancelAnimationFrame(gliding.current)
+    gliding.current = 0
+    if (strip.current) strip.current.style.scrollSnapType = ''
   }
 
   // Content changed size: a map opened, or something was added.
   function resized() {
     measure()
+    const now = pages.current?.clientWidth ?? 0
+    if (now && now !== wide.current) mark()
+    wide.current = now
     if (drag.current?.sideways) place(drag.current.px)
     else if (timer.current) pages.current!.style.height = `${tall.current[days.indexOf(goal.current)] ?? 0}px`
     else place(0)
   }
 
-  // Lines the other days up at the height they were left at.
+  // Lines the other days up with the screen as it is scrolled now.
   function prepare() {
-    const deep = depth()
-    const held = stuck()
-    if (held) places.current.set(settled.current, deep)
-    shifts.current = new Map(held ? days.filter((d) => d !== settled.current).map((d) => [d, deep - (places.current.get(d) ?? 0)]) : [])
+    const deep = stuck() ? depth() : 0
+    const room = floor() - rest() - bar.current!.offsetHeight
+    shifts.current = new Map([...track.current!.children as HTMLCollectionOf<HTMLElement>]
+      .filter((page) => page.dataset.day !== goal.current)
+      .map((page) => [page.dataset.day!, Math.max(0, deep - Math.max(0, page.offsetHeight - room))]))
     measure()
   }
 
@@ -114,7 +160,7 @@ export function DayPages({ days, day, onDay, ref, children }: {
     const shift = shifts.current.get(goal.current) ?? 0
     const top = box.getBoundingClientRect().top + shift
     shifts.current = new Map()
-    settled.current = goal.current
+    swap.current = null
     measure()
     place(0)
     if (shift) scrollBy(box.getBoundingClientRect().top - top)
@@ -127,57 +173,61 @@ export function DayPages({ days, day, onDay, ref, children }: {
     else finish()
   }
 
-  // Slides to a day from px beside where the current one rests.
-  function slide(to: string, px: number) {
-    const from = days.indexOf(goal.current)
-    const n = days.indexOf(to)
-    goal.current = to
-    place(px + (n - from) * pages.current!.clientWidth)
+  // Slides from where the pages are to resting on their day.
+  function slide(px: number) {
+    place(px)
     track.current!.getBoundingClientRect() // the slide starts from here
     const ms = calm() ? 0 : SLIDE
     place(0, ms)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => latest.current.arrive(), ms + 20)
-    if (to === day) return
+    return ms
+  }
+
+  // A new day was chosen and is drawn. A far one slides in from the side it is on, past none
+  // of the days between.
+  function turned() {
+    const px = pages.current!.clientWidth ? offset() : 0
+    const from = days.indexOf(goal.current)
+    const way = Math.sign(at - from)
+    finish()
+    prepare()
+    goal.current = day
+    if (from < 0 || wanted.current || !pages.current!.clientWidth) {
+      finish()
+      return mark()
+    }
+    if (from !== at - way) swap.current = [from, at - way]
+    measure()
+    mark(slide(px + way * pages.current!.clientWidth))
     try { localStorage.setItem(SEEN, '1') } catch { /* private browsing: the hint shows again */ }
+  }
+
+  function turn(to: string) {
+    if (nudge) setNudge(false)
+    setLeaving(timer.current ? [...leaving, day] : [day])
     onDay(to)
   }
 
   const reveal = (row: string) => pages.current!.querySelector(`[data-moment=${row}]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
-  // Jumps wait for the day to be on the page, then open it without sliding past the ones between.
   useLayoutEffect(() => {
-    if (day !== goal.current) {
-      finish()
-      prepare()
-      goal.current = day
-      finish()
-    } else resized()
+    if (day !== goal.current) turned()
+    else { resized(); mark() }
     if (wanted.current) reveal(wanted.current)
     wanted.current = undefined
   }, [day, days.join()])
 
   function go(to: string, row?: string) {
-    const n = days.indexOf(to)
-    if (n < 0) return
-    if (nudge) setNudge(false)
-    if (to === day) return row ? reveal(row) : scrollBy(-depth())
-    if (!row && Math.abs(n - at) === 1) {
-      const px = grab()
-      return slide(to, px)
-    }
+    if (!days.includes(to)) return
+    if (to === day) return row && reveal(row)
     wanted.current = row
-    onDay(to)
-  }
-  // Under the cover photo the strip can sit low on the screen, with its day out of sight.
-  function pick(to: string) {
-    if (bar.current!.getBoundingClientRect().top > window.innerHeight / 2) scrollBy(lift())
-    if (to !== day || depth()) go(to)
+    turn(to)
   }
   useImperativeHandle(ref, () => ({ go, toTop: () => scrollBy(-depth()) }))
 
-  // Takes hold of the pages where they are, also halfway through a slide.
+  // Takes hold of the pages where they are.
   function grab() {
-    const px = new DOMMatrix(getComputedStyle(track.current!).transform).m41 + days.indexOf(goal.current) * pages.current!.clientWidth
+    const px = offset()
     finish()
     prepare()
     place(px)
@@ -189,7 +239,7 @@ export function DayPages({ days, day, onDay, ref, children }: {
     if (nudge) setNudge(false)
     const was = drag.current
     drag.current = null
-    if (was?.sideways) slide(goal.current, was.px) // a second finger lets go of the page
+    if (was?.sideways) slide(was.px) // a second finger lets go of the page
     const at = e.target as Element
     // Days turn on their card and on the empty space under it, but not on a map or a sheet.
     if (e.touches.length !== 1 || !pages.current?.offsetParent || at.closest('dialog, .daymap, input, select, textarea') || (at.closest('.card') && !pages.current.contains(at))) return
@@ -233,12 +283,13 @@ export function DayPages({ days, day, onDay, ref, children }: {
     const flicked = Math.abs(by) >= FLICK && speed * way >= SPEED
     const dragged = Math.abs(by) >= FAR * pages.current!.clientWidth && speed * way > -SPEED
     const next = e.type === 'touchend' && (flicked || dragged) ? days[days.indexOf(goal.current) - way] : undefined
-    slide(next ?? goal.current, d.px)
+    if (next) turn(next)
+    else slide(d.px)
   }
 
   const latest = useRef({ arrive, resized, down, move, up })
   useLayoutEffect(() => { latest.current = { arrive, resized, down, move, up } })
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.cancelAnimationFrame(gliding.current) }, [])
 
   useEffect(() => {
     const area = pages.current!.closest<HTMLElement>('.cards') ?? pages.current!
@@ -283,12 +334,6 @@ export function DayPages({ days, day, onDay, ref, children }: {
     return () => watch.disconnect()
   }, [days.join()])
 
-  // Keep the chosen day in sight without moving the page itself.
-  useEffect(() => {
-    const chosen = strip.current?.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (chosen && strip.current) strip.current.scrollLeft = chosen.offsetLeft - (strip.current.clientWidth - chosen.offsetWidth) / 2
-  }, [day])
-
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -306,19 +351,21 @@ export function DayPages({ days, day, onDay, ref, children }: {
   const most = 9
   const first = Math.max(0, Math.min(at - (most - 1) / 2, days.length - most))
   const dots = days.slice(first, first + most).map((d, n, all) => {
+    // Numbered by place, so on a long trip the lit one in the middle doesn't blink.
     const more = (n === 0 && first > 0) || (n === all.length - 1 && first + most < days.length)
-    return <i key={d} className={d === day ? 'on' : more ? 'more' : undefined} />
+    return <i key={n} className={d === day ? 'on' : more ? 'more' : undefined} />
   })
-  const turn = (to: string | undefined, side: 'before' | 'after') => to
+  const other = (to: string | undefined, side: 'before' | 'after') => to
     ? <button className={side} aria-label={`${side === 'before' ? 'Previous' : 'Next'} day, ${longDay(to)}`} onClick={() => go(to)}><Icon name="right" /><span>{weekdayOf(to)}, {shortDay(to)}</span></button> : <span />
   const arrow = (to: string | undefined, side: 'before' | 'after') =>
     <button className={`round small arrow ${side}`} aria-label={side === 'before' ? 'Previous day' : 'Next day'} disabled={!to} onClick={() => go(to!)}><Icon name="right" /></button>
   return <>
     <div className="daybar" ref={bar}>
       {arrow(days[at - 1], 'before')}
-      <div className="days" role="group" aria-label="Day" ref={strip}>
-        {days.map((d) => <button key={d} aria-pressed={d === day} aria-label={longDay(d)} onClick={() => pick(d)}>
+      <div className="days" role="group" aria-label="Day" ref={strip} onTouchMove={unglide}>
+        {days.map((d) => <button key={d} aria-pressed={d === day} aria-label={longDay(d)} onClick={() => go(d)}>
           {weekdayOf(d)}<b>{Number(d.slice(8))}</b></button>)}
+        <div className="lit" aria-hidden="true" ref={lit}>{days.map((d) => <span key={d}>{weekdayOf(d)}<b>{Number(d.slice(8))}</b></span>)}</div>
       </div>
       {arrow(days[at + 1], 'after')}
       {days.length > 1 && <div className="dots" aria-hidden="true">{dots}</div>}
@@ -326,8 +373,8 @@ export function DayPages({ days, day, onDay, ref, children }: {
     <div className={nudge ? 'pages nudge' : 'pages'} ref={pages}>
       <div className="track" ref={track}>
       {days.map((d, n) => <section key={d} className="page" data-day={d} inert={d !== day}>
-        {/* Only the days beside this one, so a long trip stays light. */}
-        {Math.abs(n - at) <= 1 && <>{children(d)}<nav className="turn" aria-label="Other days">{turn(days[n - 1], 'before')}{turn(days[n + 1], 'after')}</nav></>}
+        {/* Only this day, the ones beside it and any still leaving, so a long trip stays light. */}
+        {(Math.abs(n - at) <= 1 || leaving.includes(d)) && <>{children(d)}<nav className="turn" aria-label="Other days">{other(days[n - 1], 'before')}{other(days[n + 1], 'after')}</nav></>}
       </section>)}
       </div>
     </div>

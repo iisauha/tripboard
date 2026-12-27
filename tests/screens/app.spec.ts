@@ -346,7 +346,7 @@ const inPlace = (page: Page, day: string) => expect.poll(() => page.evaluate((d)
   return Math.abs(box!.left - el!.left)
 }, day)).toBeLessThan(2)
 
-test('each day is a page: jump, turn, and come back to where you were', async ({ page, isMobile }) => {
+test('each day is a page: jump, turn, and the screen stays where it is', async ({ page, isMobile }) => {
   const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 16 }, (_, n) =>
     item({ title: `Stop ${n + 1}`, day, start_time: `${String(6 + n).padStart(2, '0')}:00:00`, address: `Street ${n}` })))
   await fake(page, { items: stops })
@@ -359,16 +359,23 @@ test('each day is a page: jump, turn, and come back to where you were', async ({
   await inPlace(page, '2030-06-04')
   await expect(chosen).toHaveAccessibleName('Tuesday, Jun 4')
 
-  // Read to the end of Tuesday, swipe to Monday, which opens at its top, and back.
+  // Deep into Tuesday, no way of changing days moves the screen up or down.
   const stop = (n: number) => shownDay(page).getByRole('button', { name: `Stop ${n} `, exact: false })
-  await stop(15).evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  const swipe = (by: number) => drag(page, { x: -by * 200 })
-  await swipe(-1)
+  await stop(9).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const height = () => shownDay(page).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  const before = await height()
+  await drag(page, { x: 200 })
   await inPlace(page, '2030-06-03')
-  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: .99 })
-  await swipe(1)
+  expect(await height()).toBe(before)
+  await page.getByRole('button', { name: 'Wednesday, Jun 5', exact: true }).click()
+  await inPlace(page, '2030-06-05')
+  expect(await height()).toBe(before)
+  await stop(9).click()
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(await height()).toBe(before)
+  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
   await inPlace(page, '2030-06-04')
-  await expect(stop(15)).toBeInViewport()
   await fits(page)
 
   await shownDay(page).getByRole('button', { name: 'Next day, Wednesday, Jun 5' }).click()
@@ -408,6 +415,42 @@ test('one swipe turns one day and always ends on a whole day', async ({ page }) 
   await drag(page, { x: 200, ms: 60 }) // two in a row, the second before the first has landed
   await drag(page, { x: 200, ms: 60 })
   await ends('2030-06-03')
+})
+
+test('tapping dates never moves the screen, and the strip slides without a number blinking', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const days = Array.from({ length: 20 }, (_, n) => `2030-06-${String(n + 1).padStart(2, '0')}`)
+  await fake(page, {
+    trips: [trip({ start_date: '2030-06-01', end_date: '2030-06-20' })],
+    items: days.flatMap((day, n) => Array.from({ length: n % 3 ? 2 : 14 }, (_, i) => item({ title: `Stop ${i + 1}`, day, start_time: `${String(6 + i).padStart(2, '0')}:00:00` }))),
+  })
+  await open(page)
+  await expect(shownDay(page)).toHaveAttribute('data-day', '2030-06-01')
+  // Every frame while the days turn: where the strip is, and how its numbers look.
+  const turn = (to: number[]) => page.evaluate(async (to) => {
+    const strip = document.querySelector<HTMLElement>('.days')!
+    const dates = [...strip.querySelectorAll('button')]
+    const looks = new Set<string>()
+    const [slid, tops]: number[][] = [[], []]
+    for (const n of to) {
+      dates[n - 1]!.click()
+      for (const t = performance.now(); performance.now() - t < 450;) {
+        await new Promise(requestAnimationFrame)
+        slid.push(strip.scrollLeft)
+        tops.push(Math.round(strip.getBoundingClientRect().top))
+        looks.add(dates.map((e) => `${e.textContent} ${e.offsetLeft} ${getComputedStyle(e.querySelector('b')!).color}`).join())
+      }
+    }
+    return { looks: looks.size, places: new Set(slid.map(Math.round)).size, tops: Math.max(...tops) - Math.min(...tops) }
+  }, to)
+  for (const scroll of [0, 300, 900]) {
+    await page.evaluate((y) => window.scrollTo(0, y), scroll)
+    const seen = await turn([10, 11, 12, 2, 19, 10])
+    expect(seen.looks, `${scroll}`).toBe(1)
+    expect(seen.tops, `${scroll}`).toBeLessThanOrEqual(1)
+    expect(seen.places, 'it slides, not jumps').toBeGreaterThan(20)
+  }
 })
 
 test('a missing or closed trip explains itself', async ({ page }) => {
