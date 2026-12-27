@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '../Icon'
+import { DayMap } from '../maps/DayMap'
+import { DayRoute } from '../maps/DayRoute'
 import { longDay, weekdayOf } from '../time'
+import { Boundary } from './Boundary'
 import { sortDay } from './order'
 import { Timeline } from './Timeline'
 import type { TripView } from './view'
 
-function Day({ day, view }: { day: string; view: TripView }) {
+// The map only shows for one day at a time, since each map is heavy on a phone.
+function Day({ day, view, map }: { day: string; view: TripView; map?: boolean }) {
   const items = sortDay(view.items.filter((i) => i.day === day))
   const planA = items.filter((i) => i.plan === 'A')
   const planB = items.filter((i) => i.plan === 'B')
+  const places = planA.filter((i) => i.kind !== 'flight' && i.kind !== 'note')
   return (
     <>
       {planA.length > 0 && <Timeline items={planA} view={view} />}
       {items.length === 0 && <p className="empty">Nothing planned yet.</p>}
       {planB.length > 0 && <><h3>Plan B, if you're tired or it rains</h3><Timeline items={planB} view={view} /></>}
+      {map && <div className="daymapbox">
+        <Boundary key={day} message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>
+        <DayRoute items={places} />
+      </div>}
     </>
   )
 }
@@ -41,7 +50,7 @@ export function DayCard({ view }: { view: TripView }) {
         ? days.map((d) => <section key={d} className="fullday">
           <h3><span>{longDay(d)}</span>{canEdit && <button className="more" aria-label={`Add to ${longDay(d)}`} onClick={() => add(d)}>Add</button>}</h3>
           <Day day={d} view={view} /></section>)
-        : <Day day={day} view={view} />}
+        : <Day day={day} view={view} map />}
       <footer>
         {canEdit && !all && <button className="more" onClick={() => add(day)}>Add to this day</button>}
         {days.length > 1 && <button className="more" onClick={() => setAll(!all)}>{all ? 'See one day' : 'See all days'}</button>}

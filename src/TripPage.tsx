@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Boundary } from './trip/Boundary'
 import { cards } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
@@ -28,7 +29,7 @@ export function TripPage({ userId }: { userId: string }) {
     <main className="trip">
       <Hero view={view} />
       <QuickActions view={view} />
-      <div className="cards">{cards.map((Card, i) => <Card key={i} view={view} />)}</div>
+      <div className="cards">{cards.map((Card, i) => <Boundary key={i} message="This part couldn't load. Reload the page to try again."><Card view={view} /></Boundary>)}</div>
       <Sheets open={open} view={view} onClose={() => setOpen(null)} />
     </main>
   )
