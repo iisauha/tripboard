@@ -51,6 +51,23 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     create_trip: (a) => { const id = randomUUID(); tables.trips!.push(trip({ id, title: a.p_title, start_date: a.p_start, end_date: a.p_end })); tables.trip_members!.push({ ...tables.trip_members![0], trip_id: id }); return id },
     create_invite: () => 'f'.repeat(64),
     trip_reservations: () => tables.reservations ?? [],
+    // The same moves as the real functions in the backups migration, without its checks.
+    backup_group: (a) => {
+      const event = tables.items!.find((i) => i.id === a.p_item)!
+      if (event.option_group_id) return event.option_group_id
+      const id = randomUUID()
+      ;(tables.option_groups ??= []).push({ id, trip_id: TRIP, title: event.title, day: event.day, start_time: event.start_time, chosen_item_id: event.id })
+      return event.option_group_id = id
+    },
+    swap_backup: (a) => {
+      const now = tables.items!.find((i) => i.id === a.p_item)!
+      const group = tables.option_groups!.find((g) => g.id === now.option_group_id)!
+      const before = tables.items!.find((i) => i.id === group.chosen_item_id)
+      Object.assign(now, { day: before?.day ?? group.day, start_time: now.start_time ?? (before ?? group).start_time, end_time: now.start_time ? now.end_time : before?.end_time ?? null, plan: 'A' })
+      if (before && before !== now) before.day = null
+      group.chosen_item_id = now.id
+      return null
+    },
     save_expense: (a) => {
       (tables.expenses ??= []).push({ id: randomUUID(), trip_id: a.p_trip, item_id: null, title: a.p_title, category: a.p_category, amount: a.p_amount, currency: a.p_currency,
         home_rate: a.p_home_rate, spent_on: a.p_spent_on, paid_by: a.p_paid_by, expense_shares: Object.entries(a.p_shares as Row).map(([user_id, amount]) => ({ user_id, amount })) })

@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from '../Icon'
 import { Sheet } from '../Sheet'
+import type { Item } from '../supabase'
 import { clock, longDay } from '../time'
 import { AttachmentsSection } from '../tools/Attachments'
 import { Bookings } from '../tools/Bookings'
+import { BackupFor, Backups } from './BackupList'
 import { FlightCard } from './FlightCard'
 import { linkName, linksOf, mapsSearch } from './links'
 import { curb, type Event } from './schedule'
@@ -23,8 +25,8 @@ function Notes({ text }: { text: string }) {
 }
 
 // Everything about one event. The itinerary shows only a row for it.
-export function EventSheet({ event: { item: i, flight, ride, way, layover }, view, onRide, onClose }: {
-  event: Event; view: TripView; onRide: OpenRide; onClose: () => void
+export function EventSheet({ event: { item: i, flight, ride, way, layover }, view, onRide, onSwapped, onClose }: {
+  event: Event; view: TripView; onRide: OpenRide; onSwapped: (now: Item) => void; onClose: () => void
 }) {
   const stay = i.kind === 'lodging'
   const travel = ride || flight || stay && !i.travel_mode ? null : travelTo(i, way)
@@ -52,9 +54,11 @@ export function EventSheet({ event: { item: i, flight, ride, way, layover }, vie
         {cost && <Fact icon="wallet">{cost}</Fact>}
         {linksOf(i).map((u) => <Fact key={u} icon="link" href={u}>{linkName(u)}</Fact>)}
       </ul>
+      <Backups key={`backups-${i.id}`} event={i} view={view} onSwapped={onSwapped} />
+      <BackupFor item={i} view={view} onDone={onClose} />
       {i.notes && <Notes text={i.notes} />}
       {ride && view.canEdit && <button className="wide" onClick={() => onRide(ride)}>Compare rides</button>}
-      {i.kind !== 'note' && <Bookings item={i} view={view} />}
+      {i.kind !== 'note' && <Bookings key={i.id} item={i} view={view} />}
       <AttachmentsSection itemId={i.id} view={view} />
       {view.canEdit && <div className="editbar"><button className="primary" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button></div>}
     </Sheet>

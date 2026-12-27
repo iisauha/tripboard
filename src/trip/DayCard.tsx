@@ -8,6 +8,7 @@ import { Sheet } from '../Sheet'
 import { longDay, shortDay, weekdayOf } from '../time'
 import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
+import { isBackup } from './backups'
 import { Boundary } from './Boundary'
 import { EventSheet } from './EventSheet'
 import { findGaps } from './gaps'
@@ -98,7 +99,7 @@ export function DayCard({ view }: { view: TripView }) {
   const loose = items.find((i) => i.id === eventId)
   const event = eventId ? findEvent(schedule, eventId) ?? (loose && { item: loose, way: {} }) : undefined
   const dayHints = hints.filter((h) => h.day === hintDay)
-  const toBook = [...days, null].flatMap((d) => items.filter((i) => i.day === d && i.status === 'to_book'))
+  const toBook = [...days, null].flatMap((d) => items.filter((i) => i.day === d && i.status === 'to_book' && !isBackup(i)))
   return (
     <section className="card itinerary">
       <header><Badge name="calendar" /><h2>Itinerary</h2>
@@ -124,7 +125,7 @@ export function DayCard({ view }: { view: TripView }) {
               <DayRoute items={places} />
               <Reorder day={d.day} items={planA} view={view} />
             </div>}
-            <ScheduleDay day={d} moment={moment} onRide={setRide} onEvent={setEventId} />
+            <ScheduleDay day={d} items={items} moment={moment} onRide={setRide} onEvent={setEventId} />
             {checks > 0 && <button className="checks" aria-label={`Easy to forget on ${longDay(d.day)}, ${checks}`} onClick={() => setHintDay(d.day)}>
               <Icon name="bulb" />{checks} easy to forget</button>}
           </section>
@@ -133,7 +134,7 @@ export function DayCard({ view }: { view: TripView }) {
       {booking && toBook.length > 0 && <Sheet title="Still to book" onClose={() => setBooking(false)}>
         <ul className="rows">{toBook.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i, {}), status: null, when: i.day ? shortDay(i.day) : 'No day yet' }} onOpen={() => setEventId(i.id)} /></li>)}</ul></Sheet>}
       {hintDay && dayHints.length > 0 && <HintSheet day={hintDay} hints={dayHints} view={view} onRide={setRide} onDone={() => void hidden.reload()} onClose={() => setHintDay(null)} />}
-      {event && <EventSheet key={eventId} event={event} view={view} onRide={setRide} onClose={() => setEventId(null)} />}
+      {event && <EventSheet event={event} view={view} onRide={setRide} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
       {ride && <RideSheet view={view} {...ride} group={groups.rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
         onChanged={() => void groups.reload()} onClose={() => setRide(null)} />}
     </section>
