@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 
-// Lets the phone's back button or swipe close an open sheet instead of leaving the trip.
-// While any sheet is open there is one extra step in the history, on the same address.
+// Lets the phone's back button or swipe close the top sheet instead of leaving the trip.
+// Every open sheet has its own step in the history, on the same address, numbered by how
+// many sheets are open there. The step is added by the tap that opens the sheet, because
+// browsers may skip steps a page adds on its own.
 const sheets: (() => void)[] = []
-const onSheetStep = () => Boolean((window.history.state as { sheet?: boolean } | null)?.sheet)
+const step = () => (window.history.state as { sheet?: number } | null)?.sheet ?? 0
 
-const addStep = () => { if (!onSheetStep()) window.history.pushState({ ...window.history.state, sheet: true }, '') }
-
-window.addEventListener('popstate', () => { if (!onSheetStep()) sheets.at(-1)?.() })
+window.addEventListener('popstate', () => { for (const close of sheets.slice(step()).reverse()) close() })
 
 export function useBackToClose(close: () => void) {
   const latest = useRef(close)
@@ -15,15 +15,11 @@ export function useBackToClose(close: () => void) {
   useEffect(() => {
     const own = () => latest.current()
     sheets.push(own)
-    addStep()
+    if (step() < sheets.length) window.history.pushState({ ...window.history.state, sheet: sheets.length }, '')
     return () => {
       sheets.splice(sheets.indexOf(own), 1)
       // One sheet can hand over to the next, so wait and see whether another opened.
-      window.setTimeout(() => {
-        if (!sheets.length && onSheetStep()) window.history.back()
-        // Going back closed a sheet on top of this one, which still needs its own step.
-        if (sheets.length) addStep()
-      })
+      window.setTimeout(() => { if (step() > sheets.length) window.history.go(sheets.length - step()) })
     }
   }, [])
 }
