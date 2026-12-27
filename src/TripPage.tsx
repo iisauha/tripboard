@@ -5,12 +5,14 @@ import { cards, offlineCards } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
 import { Sheets } from './trip/Sheets'
+import { useDocuments } from './tools/DocumentsCard'
 import { useDays, useTripData, type Open, type TripView } from './trip/view'
 
 export function TripPage({ userId }: { userId: string }) {
   const { id } = useParams()
   const { data, failed, savedAt, load } = useTripData(id)
   const days = useDays(data?.trip)
+  const documents = useDocuments(id!)
   const [open, setOpen] = useState<Open | null>(null)
 
   if (failed && !data) return <main className="plainpage"><p>Couldn't load this trip.</p><button onClick={() => void load()}>Try again</button></main>
@@ -19,7 +21,7 @@ export function TripPage({ userId }: { userId: string }) {
 
   const role = data.members.find((m) => m.user_id === userId)?.role
   const view: TripView = {
-    ...data, ...days, userId, role,
+    ...data, ...days, userId, role, documents,
     canEdit: !savedAt && (role === 'owner' || role === 'editor'),
     open: setOpen,
     reload: () => void load(),

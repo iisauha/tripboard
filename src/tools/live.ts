@@ -28,7 +28,8 @@ export function useRows<T>(tripId: string, table: string, columns: string, order
     channel.on('postgres_changes', { ...base, event: 'UPDATE', filter }, refresh)
     channel.on('postgres_changes', { ...base, event: 'DELETE' }, refresh)
     channel.subscribe()
-    return () => { latest.current++; window.clearTimeout(timer); void supabase.removeChannel(channel) }
+    window.addEventListener('online', refresh)
+    return () => { window.removeEventListener('online', refresh); latest.current++; window.clearTimeout(timer); void supabase.removeChannel(channel) }
   }, [tripId, table, reload])
 
   return { rows, failed, reload }

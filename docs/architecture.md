@@ -85,11 +85,13 @@ untrusted there.
 - **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
   Each expense keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has expenses. Someone who leaves stays on the expenses they were part of.
-- **Files:** a stored file can be reached only through its `documents` row, so both follow the
-  same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
-  not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a trip
-  is deleted or a member leaves, the rows go but the stored bytes stay in the private bucket,
-  where no user can reach them, until someone clears them in the dashboard.
+- **Files:** tickets, files, links and notes can belong to one event (`documents.item_id`) or
+  the whole trip. Deleting an event keeps its files and moves them to the whole trip. A stored
+  file can be reached only through its `documents` row, so both follow the same rule. PDF and
+  photos only, 10 MB each, 60 per trip. The app checks a file's contents, not only its name.
+  Files are not encrypted by us beyond Supabase's encrypted disks. When a trip is deleted or a
+  member leaves, the rows go but the stored bytes stay in the private bucket, where no user can
+  reach them, until someone clears them in the dashboard.
 
 - **Reordering a day:** stops trade time slots to shorten the straight-line distance. Flights,
   reservations and stops with no position never move. `reorder_day` saves all of it or nothing, and

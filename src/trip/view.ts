@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { daysBetween, today } from '../time'
+import type { Documents } from '../tools/DocumentsCard'
 import { forgetTrip, savedTrip, updateSaved } from '../tools/offline'
 import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
 
@@ -17,6 +18,7 @@ export type TripView = TripData & {
   userId: string
   role: Role | undefined
   canEdit: boolean
+  documents: Documents
   days: string[]
   day: string
   pickDay: (day: string) => void
