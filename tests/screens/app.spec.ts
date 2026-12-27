@@ -40,6 +40,8 @@ test('very long text never makes a screen too wide, or covers its buttons', asyn
     await page.waitForLoadState('networkidle')
     await fits(page)
   }
+  // On a phone the photo and its buttons are on the first tab only.
+  await open(page)
   await page.getByRole('button', { name: 'Edit trip' }).click()
   await expect(sheet(page)).toBeVisible()
   await fits(page)
