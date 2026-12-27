@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { calendarFile } from '../src/tools/calendar.ts'
-import { balances, settle, splitEvenly, type Expense } from '../src/tools/money.ts'
+import { balances, divide, settle, spentEach, splitBy, splitEvenly, type Expense } from '../src/tools/money.ts'
 import type { Item } from '../src/supabase.ts'
 import { changesFor, dayLength, shorterOrder, undoFor, usuallyFixed } from '../src/tools/reorder.ts'
 import { sortDay } from '../src/trip/order.ts'
 
-const expense = (paid_by: string, amount: number, shares: Record<string, number>, home_rate = 1): Expense => ({
-  id: paid_by + amount, item_id: null, title: 'x', category: 'food', amount, currency: 'EUR', home_rate, spent_on: '2030-06-01',
-  paid_by, expense_shares: Object.entries(shares).map(([user_id, amount]) => ({ user_id, amount })),
-})
+const expense = (paid: string | Record<string, number>, amount: number, shares: Record<string, number>, home_rate = 1, over: Partial<Expense> = {}): Expense => {
+  const paidBy: Record<string, number> = typeof paid === 'string' ? { [paid]: amount } : paid
+  return {
+    id: 'x', item_id: null, title: 'x', category: 'food', amount, currency: 'EUR', home_rate, spent_on: '2030-06-01', charged: true, settled: false, split_by: 'amount',
+    created_at: '', updated_at: '', expense_shares: Object.keys({ ...shares, ...paidBy }).map((user_id) => ({ user_id, amount: shares[user_id] ?? 0, paid: paidBy[user_id] ?? 0, weight: null })), ...over,
+  }
+}
 const sum = (o: Iterable<number>) => [...o].reduce((a, b) => a + b, 0)
 
 test('an even split keeps every cent', () => {
@@ -26,6 +29,25 @@ test('settling up clears every balance', () => {
   assert.deepEqual(paid, [{ from: 'c', to: 'a', amount: 60 }])
   const after = [...all, ...paid.map((p) => expense(p.from, p.amount, { [p.to]: p.amount }))]
   assert.deepEqual(settle(after), [])
+})
+test('any split adds up to the cent', () => {
+  assert.deepEqual(splitBy(100, { a: 70, b: 30 }), { a: 70, b: 30 })
+  assert.deepEqual(splitBy(100, { a: 2, b: 1 }), { a: 66.67, b: 33.33 })
+  assert.deepEqual(splitBy(0.05, { a: 33.33, b: 33.33, c: 33.34 }), { a: 0.02, b: 0.01, c: 0.02 })
+  for (const total of [1, 99, 128455, 99_999_999_999]) assert.equal(sum(divide(total, [12.5, 0.01, 87.49, 3])), total)
+  assert.deepEqual(divide(100, [0, 0]), [0, 0])
+})
+test('only charged, unsettled costs are owed, and shared payments cancel out', () => {
+  const half = { a: 50, b: 50 }
+  assert.deepEqual(settle([expense('a', 100, half, 1, { charged: false }), expense('a', 100, half, 1, { settled: true })]), [])
+  assert.deepEqual(settle([expense({ a: 50, b: 50 }, 100, half)]), [])
+  assert.deepEqual(settle([expense({ a: 80, b: 20 }, 100, half)]), [{ from: 'b', to: 'a', amount: 30 }])
+  assert.deepEqual(settle([expense('a', 100, { b: 70, c: 30 })]), [{ from: 'b', to: 'a', amount: 70 }, { from: 'c', to: 'a', amount: 30 }])
+})
+test('what each person spent counts a cost once, also when both paid', () => {
+  const all = [expense({ a: 5, b: 5 }, 10, { a: 5, b: 5 }), expense('a', 90, { a: 45, b: 45 }, 1, { settled: true }), expense('b', 40, { a: 20, b: 20 }, 1, { charged: false }),
+    expense('b', 45, { a: 45 }, 1, { category: 'payment' })]
+  assert.deepEqual([...spentEach(all)], [['a', 50], ['b', 50]])
 })
 test('the calendar file is well formed', () => {
   const trip = { id: 't', title: 'Trip, one', start_date: '2030-06-01', end_date: '2030-06-02', home_currency: 'USD' }

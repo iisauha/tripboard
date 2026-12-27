@@ -26,6 +26,13 @@ export const flight = (itemId: unknown, over: Row = {}): Row => ({
   from_terminal: null, to_terminal: null, live_status: null, status_checked_at: null, expected_departs_at: null, expected_arrives_at: null, ...over,
 })
 
+// Someone's share of a cost, and what they paid toward it.
+export const share = (user_id: string, amount: number, paid = 0, weight: number | null = null): Row => ({ user_id, amount, paid, weight })
+export const cost = (title: string, amount: number, shares: Row[], over: Row = {}): Row => ({
+  id: randomUUID(), trip_id: TRIP, item_id: null, title, category: 'lodging', amount, currency: 'USD', home_rate: 1, spent_on: '2030-06-03',
+  charged: true, settled: false, split_by: 'equal', created_at: '2030-01-01T00:00:00Z', updated_at: randomUUID(), expense_shares: shares, ...over,
+})
+
 export async function fake(page: Page, start: Tables = {}, options: { role?: string } = {}) {
   const tables: Tables = {
     trips: [trip()], items: [],
@@ -52,9 +59,20 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     create_invite: () => 'f'.repeat(64),
     trip_reservations: () => tables.reservations ?? [],
     save_expense: (a) => {
-      (tables.expenses ??= []).push({ id: randomUUID(), trip_id: a.p_trip, item_id: null, title: a.p_title, category: a.p_category, amount: a.p_amount, currency: a.p_currency,
-        home_rate: a.p_home_rate, spent_on: a.p_spent_on, paid_by: a.p_paid_by, expense_shares: Object.entries(a.p_shares as Row).map(([user_id, amount]) => ({ user_id, amount })) })
-      return null
+      const shares = a.p_shares as Row, paid = (a.p_paid ?? { [a.p_paid_by as string]: a.p_amount }) as Row, weights = (a.p_weights ?? {}) as Row
+      const saved = { title: a.p_title, category: a.p_category, amount: a.p_amount, currency: a.p_currency, home_rate: a.p_home_rate, spent_on: a.p_spent_on, item_id: a.p_item,
+        split_by: a.p_split_by ?? 'amount', charged: a.p_charged ?? true, updated_at: randomUUID(),
+        expense_shares: Object.keys({ ...shares, ...paid }).map((user_id) => ({ user_id, amount: shares[user_id] ?? 0, paid: paid[user_id] ?? 0, weight: weights[user_id] ?? null })) }
+      const old = tables.expenses?.find((e) => e.id === a.p_id)
+      if (old) return Object.assign(old, saved).id
+      const id = randomUUID();
+      (tables.expenses ??= []).push({ id, trip_id: a.p_trip, settled: false, created_at: new Date().toISOString(), ...saved })
+      return id
+    },
+    record_payment: (a) => {
+      const id = calls.save_expense!({ p_trip: a.p_trip, p_title: 'Paid back', p_category: 'payment', p_amount: a.p_amount, p_currency: 'USD', p_home_rate: 1, p_spent_on: a.p_on, p_paid_by: a.p_from, p_shares: { [a.p_to as string]: a.p_amount } })
+      if (a.p_close) tables.expenses!.filter((e) => e.charged).forEach((e) => { e.settled = true })
+      return id
     },
   }
 
