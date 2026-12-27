@@ -46,9 +46,9 @@ export function ExpensesCard({ view }: { view: TripView }) {
           const sum = spending.filter((e) => e.category === c).reduce((s, e) => s + inHome(e), 0)
           return sum > 0 && <li key={c}><Badge name={icon} /><span className="name">{label}</span><span className="when">{show(sum)}</span></li>
         })}
-        {spending.length > 0 && <li><b className="name">Total</b><b>{show(total)}</b></li>}
-        {[...planned].map(([c, n]) => <li key={c}><Badge name="calendar" /><span className="name">Planned, per person</span>
-          <span className="when">{hidden ? '••••' : money(n, c)}</span></li>)}
+        {spending.length > 0 && <li className="total"><b className="name">Total</b><b>{show(total)}</b></li>}
+        {planned.size > 0 && <li><Badge name="calendar" /><span className="name">Planned<small>Per person, from the itinerary</small></span>
+          <span className="when">{hidden ? '••••' : [...planned].map(([c, n]) => money(n, c)).join(' + ')}</span></li>}
       </ul>
       {budget > 0 && <div className="budget">
         <meter min={0} max={budget} high={budget * 0.9} optimum={0} value={Math.min(total, budget)} aria-label="Budget used" />
@@ -56,7 +56,7 @@ export function ExpensesCard({ view }: { view: TripView }) {
       </div>}
       <div className="cardlinks">
         {canEdit && <button className="more" onClick={() => setPanel({})}>Add expense</button>}
-        {rows.length > 0 && <button className="more" onClick={() => setPanel('all')}>See all and settle up</button>}
+        {rows.length > 0 && <button className="more" onClick={() => setPanel('all')}>Settle up</button>}
         {canEdit && <button className="more" onClick={() => setPanel('budget')}>{budget ? 'Change budget' : 'Set budget'}</button>}
       </div>
       {panel === 'all' && <AllExpenses view={view} rows={rows} onEdit={(edit) => setPanel({ edit })} onChanged={reload} onClose={() => setPanel(null)} />}

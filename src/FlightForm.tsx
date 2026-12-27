@@ -8,7 +8,7 @@ import './flights.css'
 
 type End = { code: string; zone: string; at: string; terminal: string }
 
-function AirportFields({ label, when, end, onChange }: { label: string; when: string; end: End; onChange: (end: End) => void }) {
+function AirportFields({ label, example, when, end, onChange }: { label: string; example: string; when: string; end: End; onChange: (end: End) => void }) {
   const known = airport(end.code)
   const setCode = (raw: string) => {
     const code = raw.toUpperCase()
@@ -17,7 +17,7 @@ function AirportFields({ label, when, end, onChange }: { label: string; when: st
   return (
     <>
       <label>{label}<input required pattern="[A-Za-z]{3}" maxLength={3} title="Three-letter airport code, such as JFK"
-        autoCapitalize="characters" placeholder="JFK" value={end.code} onChange={(e) => setCode(e.target.value)} />
+        autoCapitalize="characters" placeholder={example} value={end.code} onChange={(e) => setCode(e.target.value)} />
         {known && <small>{known.city}</small>}</label>
       <label>Terminal<input maxLength={20} placeholder="Optional" value={end.terminal} onChange={(e) => onChange({ ...end, terminal: e.target.value })} /></label>
       {!known && end.code.length === 3 && <label className="wide">{end.code} time zone<select required value={end.zone} onChange={(e) => onChange({ ...end, zone: e.target.value })}>
@@ -116,8 +116,8 @@ export function FlightForm({ trip, day, onClose, onSaved }: { trip: Trip; day: s
             <button type="button" key={i} aria-pressed={l === picked} onClick={() => use(l)}>
               <span>{l.from ?? '?'} to {l.to ?? '?'}</span><small>{legTime(l)}</small></button>))}</div>}
           <p className="wide looknote" role="status">{note}{legs.length > 0 && <small> Flight data by AeroDataBox.</small>}</p>
-          <AirportFields label="From" when="Departs (local time)" end={from} onChange={setFrom} />
-          <AirportFields label="To" when="Lands (local time there)" end={to} onChange={setTo} />
+          <AirportFields label="From" example="JFK" when="Departs (local time)" end={from} onChange={setFrom} />
+          <AirportFields label="To" example="LIS" when="Lands (local time there)" end={to} onChange={setTo} />
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="actions"><button className="primary" disabled={busy !== ''}>{busy === 'save' ? 'Saving…' : 'Save flight'}</button></div>

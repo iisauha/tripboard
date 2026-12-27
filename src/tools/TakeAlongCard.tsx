@@ -38,7 +38,7 @@ export function TakeAlongCard({ view }: { view: TripView }) {
     <section className="card">
       <header><Badge name="phone" /><h2>Take it with you</h2></header>
       <ul className="rows">
-        <li><label className="inline"><input type="checkbox" checked={saved} onChange={(e) => void toggle(e.target.checked)} />
+        <li><label className="inline"><input type="checkbox" role="switch" checked={saved} onChange={(e) => void toggle(e.target.checked)} />
           <span className="name">Keep on this device for offline<small>Saves the itinerary, notes and flights, without booking codes, documents, costs or lists. Only turn this on for your own device. Signing out erases it.</small></span></label></li>
         <li><span className="name">Add to your calendar<small>A copy that won't update when the trip changes.</small></span><button onClick={exportCalendar}>Export</button></li>
         <li><span className="name">Print or save as PDF<small>The whole trip, day by day.</small></span><button onClick={() => setPrinting(true)}>Print</button></li>

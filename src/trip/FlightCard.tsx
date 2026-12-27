@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { airport } from '../airports'
 import { lookUpFlight } from '../flightLookup'
 import { Icon } from '../Icon'
-import { clockIn, duration, isoToZoned } from '../time'
+import { clockIn, dayCount, duration, isoToZoned, longDay } from '../time'
 import { supabase, type Flight } from '../supabase'
 import type { TripView } from './view'
 import '../flights.css'
@@ -50,6 +50,9 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
   const terminals = [f.from_terminal && `${f.from_airport} terminal ${f.from_terminal}`, f.to_terminal && `${f.to_airport} terminal ${f.to_terminal}`].filter(Boolean)
   const status = f.live_status && labels[f.live_status]
   const canCheck = view.canEdit && Date.parse(f.arrives_at) > Date.now() - DAY
+  const firstDay = isoToZoned(f.departs_at, f.from_time_zone).slice(0, 10)
+  const lastDay = isoToZoned(f.arrives_at, f.to_time_zone).slice(0, 10)
+  const later = dayCount(firstDay, lastDay) - 1
   const check = async () => {
     setBusy(true)
     const problem = await refresh(f)
@@ -59,29 +62,34 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
   }
   return (
     <article className="card flightcard">
-      <div><span>{airport(f.from_airport)?.city ?? ' '}</span><strong>{f.from_airport}</strong><span>{clockIn(f.departs_at, f.from_time_zone)}</span></div>
+      <div className="end"><span>{airport(f.from_airport)?.city ?? ' '}</span><strong>{f.from_airport}</strong><span>{clockIn(f.departs_at, f.from_time_zone)}</span></div>
       <div className="path"><span>{f.flight_number}</span><i><Icon name="flight" /></i><span>{duration(f.departs_at, f.arrives_at)}</span></div>
-      <div><span>{airport(f.to_airport)?.city ?? ' '}</span><strong>{f.to_airport}</strong><span>{clockIn(f.arrives_at, f.to_time_zone)}</span></div>
-      {(terminals.length > 0 || f.status_checked_at || canCheck) && <footer>
+      <div className="end arrive"><span>{airport(f.to_airport)?.city ?? ' '}</span><strong>{f.to_airport}</strong><span>{clockIn(f.arrives_at, f.to_time_zone)}{later > 0 && <sup title={longDay(lastDay)}>+{later}</sup>}</span></div>
+      <footer>
+        <p><span>{longDay(firstDay)}</span>
         {status && <b className={trouble.includes(f.live_status!) ? 'late' : undefined}>{status}</b>}
         {leaves && <b className="late">Now leaves {leaves}</b>}
         {lands && <b className="late">Now lands {lands}</b>}
-        {terminals.map((t) => <span key={String(t)}>{t}</span>)}
+        {terminals.map((t) => <span key={String(t)}>{t}</span>)}</p>
         {canCheck && <button disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check status'}</button>}
         {note && <small role="status">{note}</small>}
         {f.status_checked_at && <small>Checked {new Date(f.status_checked_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Flight data by AeroDataBox.</small>}
-      </footer>}
+      </footer>
     </article>
   )
 }
 
+const nextOf = (flights: Flight[]) => flights.find((f) => Date.parse(f.expected_arrives_at ?? f.arrives_at) > Date.now())
+
 export function NextFlight({ view }: { view: TripView }) {
-  const now = Date.now()
-  const next = view.flights.find((f) => Date.parse(f.expected_arrives_at ?? f.arrives_at) > now)
+  const next = nextOf(view.flights)
   return next ? <FlightCard f={next} view={view} /> : null
 }
 
-export function AllFlights({ view }: { view: TripView }) {
-  if (view.flights.length < 2) return null
-  return <section><h2 className="over">All flights</h2>{view.flights.map((f) => <FlightCard key={f.item_id} f={f} view={view} />)}</section>
+// The next flight already sits at the top.
+export function OtherFlights({ view }: { view: TripView }) {
+  const next = nextOf(view.flights)
+  const others = view.flights.filter((f) => f !== next)
+  if (!others.length) return null
+  return <section className="flights"><h2 className="over">{next ? 'Other flights' : 'Flights'}</h2>{others.map((f) => <FlightCard key={f.item_id} f={f} view={view} />)}</section>
 }
