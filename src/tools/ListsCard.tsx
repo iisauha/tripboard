@@ -29,15 +29,15 @@ export function ListsCard({ view }: { view: TripView }) {
   const current = lists.rows.find((l) => l.id === open)
   return (
     <section className="card">
-      <header><Badge name="checklist" /><h2>Lists</h2></header>
+      <header><Badge name="checklist" /><h2>Lists</h2>
+        <button className="cardicon add" aria-label="New list" onClick={() => setOpen('new')}><Icon name="plus" /></button></header>
       <ul>{lists.rows.map((l) => {
         const own = entries.rows!.filter((e) => e.list_id === l.id)
         return <li key={l.id}><button onClick={() => setOpen(l.id)}><Badge name={l.visibility === 'private' ? 'lock' : 'people'} />
-          <span className="name">{l.title}{l.visibility === 'private' && <small>Only you</small>}</span>
+          <span className="name">{l.title}<small>{l.visibility === 'private' ? 'Only you' : 'Everyone'}</small></span>
           <span className="when">{own.filter((e) => e.done).length} of {own.length}</span></button></li>
       })}</ul>
       {lists.rows.length === 0 && <p className="empty">Packing, shopping, things to do before you go.</p>}
-      <button className="more" onClick={() => setOpen('new')}>New list</button>
       {open === 'new' && <NewList tripId={trip.id} canShare={canEdit} onClose={() => setOpen(null)}
         onSaved={(id) => { setOpen(id); void lists.reload(); void entries.reload() }} />}
       {current && <OpenList key={current.id} list={current} tripId={trip.id} entries={entries.rows.filter((e) => e.list_id === current.id)}

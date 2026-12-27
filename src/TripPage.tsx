@@ -54,7 +54,7 @@ export function TripPage({ userId }: { userId: string }) {
       <TopBar view={view} always={tab !== shown[0]} />
       <Hero view={view} />
       <QuickActions view={view} />
-      <TabBar tabs={shown} current={tab.id} onPick={pick} />
+      {shown.length > 1 && <TabBar tabs={shown} current={tab.id} onPick={pick} />}
       <div className="cards" ref={content}>
         {savedAt && <p className="offline" role="status">You're looking at the copy saved on this device {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
         {/* Every tab stays loaded, so switching is instant and nothing typed is lost. */}

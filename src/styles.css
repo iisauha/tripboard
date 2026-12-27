@@ -21,7 +21,8 @@
   --blue: #0a72c4;
   --focus: #0a84ff;
   --pad: 1rem;
-  --row: 3.5rem;
+  /* Every row in every list is this tall. Apple's sizes: 17px names, 13px under them, 15px values. */
+  --row: 3.75rem;
   --top: env(safe-area-inset-top, 0px);
   --bar: #122f38;
   --bottom: env(safe-area-inset-bottom, 0px);
@@ -51,8 +52,8 @@ body { margin: 0; min-height: 100dvh; color: #fff; background: linear-gradient(v
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1 { font: 400 2.5rem/1.08 var(--display); letter-spacing: -.005em; text-wrap: balance; overflow-wrap: anywhere; }
-h2 { font-size: 1.0625rem; line-height: 1.3; letter-spacing: -.01em; }
-h3 { font-size: 1rem; line-height: 1.3; }
+h2 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.015em; }
+h3 { font-size: 1.0625rem; line-height: 1.3; }
 a { color: inherit; }
 small { display: inline-block; color: var(--quiet); font-size: .8125rem; line-height: 1.35; font-weight: 400; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -67,7 +68,7 @@ button.primary, .button { background: var(--ink); color: #fff; }
 button.light, .plainpage button, .plainpage .button { background: #fff; color: var(--ink); }
 button.plain { background: none; color: inherit; padding-inline: .5rem; margin-inline-end: -.5rem; }
 button.danger { color: var(--danger); }
-button.more { background: none; color: var(--accent); padding-inline: 0; font-size: .9375rem; }
+button.more { background: none; color: var(--accent); padding-inline: 0; font-size: 1.0625rem; font-weight: 500; }
 @media (hover: hover) {
   button:hover:not(:disabled) { background-color: var(--press); }
   button.primary:hover:not(:disabled), .button:hover { background-color: #2b3335; }
@@ -104,9 +105,12 @@ button.more { background: none; color: var(--accent); padding-inline: 0; font-si
 .card > ul > li > button { display: flex; justify-content: flex-start; align-items: center; gap: .875rem; width: 100%; min-height: var(--row); padding: .5rem 0; background: none; border-radius: .5rem; text-align: left; font-weight: 500; }
 .card > ul > li > button:active:not(:disabled), .rows > li > button:only-child:active:not(:disabled), .stophead:active:not(:disabled) { transform: none; opacity: .6; }
 @media (hover: hover) { .card > ul > li > button:hover .name, .stophead:hover .name { text-decoration: underline; text-decoration-color: #b9c2c4; text-underline-offset: 3px; } .card > ul > li > button:hover:not(:disabled), .stophead:hover:not(:disabled) { background: none; } }
-.name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.name { flex: 1; min-width: 0; font-size: 1.0625rem; line-height: 1.3; }
+/* One line each, cut short with dots. The rest is a tap away. */
+.card > ul .name, li > button .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card > ul .name small, li > button .name small { overflow: hidden; text-overflow: ellipsis; }
 .name small { display: block; margin-top: .125rem; }
-.when { flex: none; max-width: 50%; color: var(--quiet); font-size: .9375rem; font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.when { flex: none; max-width: 45%; color: var(--quiet); font-size: .9375rem; font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
 .card h3 { padding: 1rem 0 .5rem; }
 .empty { color: var(--quiet); font-size: .9375rem; padding: .25rem 0 1rem; text-wrap: pretty; }
 .card > .more:last-child { display: flex; justify-content: flex-start; width: 100%; min-height: 3rem; border-top: 1px solid var(--line); border-radius: 0; }
@@ -180,8 +184,8 @@ dialog.leaving::backdrop { opacity: 0; transition: opacity .18s; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset, .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem .75rem; }
 .wide { grid-column: 1 / -1; }
-label { display: grid; gap: .375rem; align-content: start; min-width: 0; font-size: .875rem; line-height: 1.3; font-weight: 600; }
-input, select, textarea { width: 100%; margin: 0; min-width: 0; min-height: 3rem; padding: .625rem .875rem; border: 1px solid transparent; border-radius: .75rem; background-color: var(--field); font-size: 1rem; font-weight: 400; line-height: 1.4; transition: border-color .15s, background-color .15s; }
+label { display: grid; gap: .375rem; align-content: start; min-width: 0; font-size: .9375rem; line-height: 1.3; font-weight: 600; }
+input, select, textarea { width: 100%; margin: 0; min-width: 0; min-height: 3rem; padding: .625rem .875rem; border: 1px solid transparent; border-radius: .75rem; background-color: var(--field); font-size: 1.0625rem; font-weight: 400; line-height: 1.4; transition: border-color .15s, background-color .15s; }
 textarea { display: block; resize: vertical; }
 input[type=date], input[type=time], input[type=datetime-local] { appearance: none; -webkit-appearance: none; text-align: left; }
 ::-webkit-date-and-time-value { text-align: left; }
