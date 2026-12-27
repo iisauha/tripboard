@@ -2,7 +2,7 @@ import { Icon, type IconName } from '../Icon'
 import type { Open, TripView } from './view'
 
 const actions: { label: string; icon: IconName; to: Open; anyone?: boolean }[] = [
-  { label: 'Activity', icon: 'plus', to: { sheet: 'item', kind: 'activity' } },
+  { label: 'New activity', icon: 'plus', to: { sheet: 'item', kind: 'activity' } },
   { label: 'Flight', icon: 'flight', to: { sheet: 'flight' } },
   { label: 'Stay', icon: 'lodging', to: { sheet: 'item', kind: 'lodging' } },
   { label: 'People', icon: 'people', to: { sheet: 'people' }, anyone: true },
