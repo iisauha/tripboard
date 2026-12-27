@@ -25,6 +25,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
   const [confirming, setConfirming] = useState(false)
   const [day, setDay] = useState(item ? item.day ?? '' : openDay)
   const [time, setTime] = useState(hm(item?.start_time))
+  const [end, setEnd] = useState(hm(item?.end_time))
   const [plan, setPlan] = useState(item?.plan ?? 'A')
   const [title, setTitle] = useState(item?.title ?? '')
   const [address, setAddress] = useState(item?.address ?? '')
@@ -62,11 +63,11 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     const cost = text('cost')
     const minutes = text('minutes')
     const [url, ...more] = links.map((l) => l.trim()).filter(Boolean).map(withScheme)
-    if (time && text('end') && text('end')! <= time) return setError('It ends before it starts. Check the times.')
+    if (time && end === time) return setError('It ends when it starts. Check the times.')
     const row = {
       // A flight's day and time come from the flight itself.
       ...(isFlight ? {} : {
-        kind: text('kind'), day: day || null, start_time: time || null, end_time: time ? text('end') : null,
+        kind: text('kind'), day: day || null, start_time: time || null, end_time: time ? end || null : null,
         position: placeable ? positionAfter(others, text('after') ?? '') : item?.position ?? 0,
       }),
       title: title.trim(), status: text('status'), plan, optional: f.has('optional'),
@@ -112,7 +113,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             <label className="wide">Day<select value={day} onChange={(e) => setDay(e.target.value)}>
               <option value="">Not sure yet</option>{days.map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
             <label className={time ? undefined : 'wide'}>Starts<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-            {time && <label>Ends<input name="end" type="time" defaultValue={hm(item?.end_time)} /></label>}
+            {time && <label>{end && end < time ? 'Ends the next day' : 'Ends'}<input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>}
             {placeable && <label className="wide" key={`${day}${plan}`}>Comes after<select name="after" defaultValue={currentAfter()}>
               <option value="">First thing</option>
               {others.map((i) => <option key={i.id} value={i.id}>{i.start_time ? `${clock(i.start_time)} ` : ''}{i.title}</option>)}</select></label>}
