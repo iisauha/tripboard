@@ -99,7 +99,8 @@ untrusted there.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
-  and the cover shows the chosen day's place. The time zone is filled in only when it is certain.
+  and the cover fades slowly between their photos in order (`src/places/rotation.tsx`). It holds still in
+  the background, with Reduce Motion on, and when someone uploaded a cover. The time zone is filled in only when it is certain.
 - **Destination photos** come from Wikimedia Commons (`src/places/photos.ts`). Adding or renaming a place
   sends its name to Commons, and anyone who opens the trip loads the photo from Wikimedia, which sees
   their IP address. The database stores the address and credit, never the file, and accepts only
