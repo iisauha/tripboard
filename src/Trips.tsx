@@ -2,14 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Cover, Flags } from './Cover'
 import { Icon } from './Icon'
+import { coverCity, inOrder, splitNames, type City } from './places/cities'
+import { addFirstPhoto } from './places/Destinations'
+import { Credit } from './places/PlacePhoto'
+import { guessZone } from './places/zones'
 import { Sheet } from './Sheet'
-import { countdown, dayCount, shortDay } from './time'
+import { countdown, dayCount, shortDay, today } from './time'
 import { supabase, type Trip } from './supabase'
 
 export function Trips() {
   const navigate = useNavigate()
   const [trips, setTrips] = useState<Trip[]>()
   const [covers, setCovers] = useState<Record<string, string>>({})
+  const [cities, setCities] = useState<City[]>([])
   const [error, setError] = useState('')
   const [start, setStart] = useState('')
   const [adding, setAdding] = useState(false)
@@ -24,6 +29,7 @@ export function Trips() {
       })
     void supabase.from('trip_covers').select('trip_id, image').overrideTypes<{ trip_id: string; image: string }[], { merge: false }>()
       .then(({ data }) => setCovers(Object.fromEntries((data ?? []).map((c) => [c.trip_id, c.image]))))
+    void supabase.from('trip_cities').select('*').overrideTypes<City[], { merge: false }>().then(({ data }) => setCities(data ?? []))
   }, [])
 
   async function create(e: FormEvent<HTMLFormElement>) {
@@ -34,8 +40,16 @@ export function Trips() {
     const { data, error } = await supabase.rpc('create_trip', {
       p_title: form.get('title'), p_start: form.get('start'), p_end: form.get('end'),
     })
-    setSaving(false)
-    if (error) return setProblem("Couldn't create the trip. Check the name and dates, then try again.")
+    if (error) { setSaving(false); return setProblem("Couldn't create the trip. Check the name and dates, then try again.") }
+    // With one place, it lasts the whole trip. With several, only they know the dates.
+    const names = splitNames(String(form.get('places') ?? ''))
+    const dates = names.length === 1 ? { arrive_on: form.get('start'), leave_on: form.get('end') } : {}
+    const rows = names.map((name, position) => ({ id: crypto.randomUUID(), trip_id: data as string, name, position, time_zone: guessZone(name), ...dates }))
+    if (rows.length) {
+      // The trip exists either way, and destinations can be added on its page.
+      const added = await supabase.from('trip_cities').insert(rows)
+      if (!added.error) void (async () => { for (const r of rows) await addFirstPhoto(r.id, r.name) })()
+    }
     void navigate(`/trip/${data as string}`)
   }
 
@@ -53,23 +67,27 @@ export function Trips() {
         <p>Name a trip and pick its dates. You can invite people once it exists.</p>
       </section>}
       <ul className="trips">
-        {trips?.map((t) => (
-          <li key={t.id}><Link to={`/trip/${t.id}`}>
-            <Cover image={covers[t.id]} />
+        {trips?.map((t) => {
+          const places = inOrder(cities.filter((c) => c.trip_id === t.id))
+          const city = coverCity(places, today())
+          return <li key={t.id}><Link to={`/trip/${t.id}`}>
+            <Cover image={covers[t.id]} city={city} name={t.title} />
             <span>
               <Flags countries={t.countries ?? []} />
               <strong>{t.title}</strong>
+              {places.length > 0 && <span className="route">{places.map((c) => c.name).join(', ')}</span>}
               <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
               {shortDay(t.start_date)} → {shortDay(t.end_date)}
             </span>
-          </Link></li>
-        ))}
+          </Link>{!covers[t.id] && <Credit city={city} />}</li>
+        })}
       </ul>
       {trips && <button className="primary light" onClick={() => setAdding(true)}><Icon name="plus" />New trip</button>}
       {adding && <Sheet title="New trip" onClose={() => setAdding(false)}>
         <form onSubmit={(e) => void create(e)}>
           <fieldset disabled={saving}>
             <label className="wide">Name<input name="title" required maxLength={120} placeholder="Summer road trip" /></label>
+            <label className="wide">Where to?<input name="places" maxLength={500} placeholder="Barcelona, Madrid, Lisbon" /></label>
             <label>First day<input name="start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label>Last day<input name="end" type="date" required min={start} /></label>
           </fieldset>

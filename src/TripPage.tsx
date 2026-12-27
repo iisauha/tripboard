@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Loading } from './Loading'
 import { Boundary } from './trip/Boundary'
+import { coverCity } from './places/cities'
 import { offlineTabs, tabs } from './trip/cards'
 import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
@@ -31,6 +32,7 @@ export function TripPage({ userId }: { userId: string }) {
     open: setOpen,
     reload: () => void load(),
   }
+  const backdrop = view.cover ?? coverCity(view.cities, view.day)?.photo_url
   const shown = savedAt ? offlineTabs : tabs
   const tab = shown.find((t) => t.id === params.get('tab')) ?? shown[0]!
 
@@ -42,7 +44,7 @@ export function TripPage({ userId }: { userId: string }) {
 
   return (
     <main className="trip">
-      {view.cover && <div className="backdrop" aria-hidden="true"><img src={view.cover} alt="" /></div>}
+      {backdrop && <div className="backdrop" aria-hidden="true"><img src={backdrop} alt="" /></div>}
       <TopBar view={view} />
       <Hero view={view} />
       <QuickActions view={view} />
