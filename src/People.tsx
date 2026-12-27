@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BASE } from './base'
 import { Sheet } from './Sheet'
 import { supabase, type Member, type Role } from './supabase'
 
@@ -10,7 +11,7 @@ export function People({ tripId, members, owner, onClose }: { tripId: string; me
     setMessage('')
     const { data, error } = await supabase.rpc('create_invite', { p_trip: tripId, p_role: role })
     if (error) return setMessage("Couldn't create a link. Try again.")
-    setLink(`${window.location.origin}/join#${data as string}`)
+    setLink(`${window.location.origin}${BASE}/join#${data as string}`)
   }
   async function copy() {
     try {
