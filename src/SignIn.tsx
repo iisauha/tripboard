@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Cover } from './Cover'
-import { supabase } from './supabase'
+import { googleIsOn, supabase } from './supabase'
 
 // Supabase sends people back here with the reason in the address when it refuses them.
 function refusal() {
@@ -15,6 +15,12 @@ export function SignIn({ problem }: { problem?: string }) {
   const [error, setError] = useState(problem ?? refusal)
 
   async function signIn() {
+    setError(undefined)
+    try {
+      if (!await googleIsOn()) return setError("Google sign-in isn't switched on for Tripboard yet. The trip's owner needs to finish setting it up.")
+    } catch {
+      return setError("Couldn't reach Tripboard. Check your connection and try again.")
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin + window.location.pathname },
