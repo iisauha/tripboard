@@ -4,6 +4,7 @@ import { coverCity } from '../places/cities'
 import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
+import { today } from '../time'
 import { DeleteTrip } from './DeleteTrip'
 import { shrinkPhoto } from './photo'
 import type { TripView } from './view'
@@ -52,7 +53,7 @@ export function EditTrip({ view, onClose, onSaved }: { view: TripView; onClose: 
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={busy}>
           <div className="wide coverpick">
-            <Cover image={cover} city={coverCity(view.cities, view.day)} name={trip.title} />
+            <Cover image={cover} city={coverCity(view.cities, today())} name={trip.title} />
             <label className="filebutton"><Icon name="photo" />{cover ? 'Change photo' : 'Add a cover photo'}
               <input type="file" accept="image/*" onChange={(e) => void choosePhoto(e.target.files?.[0])} /></label>
             {cover && <button type="button" onClick={() => setCover(null)}>Remove</button>}

@@ -2,12 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Cover, Flags } from './Cover'
 import { Icon } from './Icon'
-import { coverCity, inOrder, splitNames, type City } from './places/cities'
+import { route, splitNames, type City } from './places/cities'
 import { addFirstPhoto } from './places/Destinations'
 import { Credit } from './places/PlacePhoto'
+import { SlideCover, useSlides } from './places/rotation'
 import { guessZone } from './places/zones'
 import { Sheet } from './Sheet'
-import { countdown, dayCount, shortDay, today } from './time'
+import { countdown, dayCount, shortDay } from './time'
 import { supabase, type Trip } from './supabase'
 
 export function Trips() {
@@ -67,20 +68,7 @@ export function Trips() {
         <p>Name a trip and pick its dates. You can invite people once it exists.</p>
       </section>}
       <ul className="trips">
-        {trips?.map((t) => {
-          const places = inOrder(cities.filter((c) => c.trip_id === t.id))
-          const city = coverCity(places, today())
-          return <li key={t.id}><Link to={`/trip/${t.id}`}>
-            <Cover image={covers[t.id]} city={city} name={t.title} />
-            <span>
-              <Flags countries={t.countries ?? []} />
-              <strong>{t.title}</strong>
-              {places.length > 0 && <span className="route">{places.map((c) => c.name).join(', ')}</span>}
-              <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
-              {shortDay(t.start_date)} → {shortDay(t.end_date)}
-            </span>
-          </Link>{!covers[t.id] && <Credit city={city} />}</li>
-        })}
+        {trips?.map((t, i) => <TripCard key={t.id} trip={t} cover={covers[t.id]} cities={cities.filter((c) => c.trip_id === t.id)} wait={(i % 4) * 1500} />)}
       </ul>
       {trips && <button className="primary light" onClick={() => setAdding(true)}><Icon name="plus" />New trip</button>}
       {adding && <Sheet title="New trip" onClose={() => setAdding(false)}>
@@ -96,5 +84,21 @@ export function Trips() {
         </form>
       </Sheet>}
     </main>
+  )
+}
+
+function TripCard({ trip: t, cover, cities, wait }: { trip: Trip; cover?: string; cities: City[]; wait: number }) {
+  const slides = useSlides(cities, !cover, wait)
+  return (
+    <li><Link to={`/trip/${t.id}`}>
+      {cover ? <Cover image={cover} /> : <SlideCover slides={slides} name={t.title} />}
+      <span>
+        <Flags countries={t.countries ?? []} />
+        <strong>{t.title}</strong>
+        {cities.length > 0 && <span className="route">{route(cities).join(', ')}</span>}
+        <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
+        {shortDay(t.start_date)} → {shortDay(t.end_date)}
+      </span>
+    </Link>{!cover && <Credit city={slides.now} named={cities.length > 1} />}</li>
   )
 }

@@ -17,8 +17,9 @@ export function PlacePhoto({ city, name, size }: { city?: City; name: string; si
 }
 
 // The licences ask for the author's name and a link wherever a photo shows.
-export function Credit({ city }: { city?: City }) {
+// `named` adds the place, for a cover that changes between places.
+export function Credit({ city, named }: { city?: City; named?: boolean }) {
   const photo = photoOf(city)
   return photo && <a className="credit" href={photo.page} target="_blank" rel="noopener noreferrer"
-    title={`${photo.credit}. Cropped to fit. Opens the photo's page on Wikimedia Commons.`}>Photo: {photo.credit}</a>
+    title={`${photo.credit}. Cropped to fit. Opens the photo's page on Wikimedia Commons.`}>{named && <b>{city!.name}</b>}Photo: {photo.credit}</a>
 }

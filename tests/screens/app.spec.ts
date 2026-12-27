@@ -81,7 +81,7 @@ test('a very full trip opens and every day can be reached', async ({ page }) => 
     items: Array.from({ length: 450 }, (_, n) => item({ title: `Stop ${n}`, day: new Date(Date.UTC(2030, 5, 3 + (n % 90))).toISOString().slice(0, 10), start_time: '09:00:00' })),
   })
   await open(page)
-  await expect(page.getByRole('button', { name: /^Stop / })).toHaveCount(450)
+  await expect(page.locator('.page:not([inert])').getByRole('button', { name: /^Stop / })).toHaveCount(5)
   await page.getByRole('button', { name: 'Saturday, Aug 31', exact: true }).click()
   await expect(page.getByRole('button', { name: /Stop 89/ })).toBeInViewport()
   await fits(page)
@@ -202,6 +202,7 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
   await page.goBack()
   await expect(plan).toBeHidden()
   await expect(sheet(page)).toHaveCount(1) // the event's own sheet
+  await page.waitForFunction(() => (history.state as { sheet?: boolean } | null)?.sheet)
   await page.goBack()
   await expect(sheet(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/trip\//)
@@ -324,23 +325,49 @@ test('a file that is not really a PDF is refused', async ({ page }) => {
   expect(db.writes).toHaveLength(0)
 })
 
-test('the day strip jumps to a day, follows the scroll, and each day opens its own map', async ({ page }) => {
-  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 8 }, (_, n) =>
-    item({ title: `Stop ${n + 1}`, day, start_time: `${10 + n}:00:00`, address: `Street ${n}` })))
+const shownDay = (page: Page) => page.locator('.page:not([inert])')
+// Where a day really sits, not just which one is marked.
+const inPlace = (page: Page, day: string) => expect.poll(() => page.evaluate((d) => {
+  const [box, el] = [document.querySelector('.pages')!, document.querySelector(`[data-day="${d}"]`)!].map((e) => e.getBoundingClientRect())
+  return Math.abs(box!.left - el!.left)
+}, day)).toBeLessThan(2)
+
+test('each day is a page: jump, turn, and come back to where you were', async ({ page, isMobile }) => {
+  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 16 }, (_, n) =>
+    item({ title: `Stop ${n + 1}`, day, start_time: `${String(6 + n).padStart(2, '0')}:00:00`, address: `Street ${n}` })))
   await fake(page, { items: stops })
   await open(page)
   const chosen = page.locator('.days [aria-pressed=true]')
-  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
-  await expect(page.locator('[data-day="2030-06-04"] h3').first()).toBeInViewport()
-  await page.locator('[data-day="2030-06-05"]').evaluate((el) => el.scrollIntoView())
-  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+  await expect(chosen).toHaveAccessibleName('Monday, Jun 3') // the first day, outside the trip's dates
+  await page.getByRole('button', { name: 'Wednesday, Jun 5', exact: true }).click()
+  await inPlace(page, '2030-06-05')
+  await page.keyboard.press('ArrowLeft')
+  await inPlace(page, '2030-06-04')
+  await expect(chosen).toHaveAccessibleName('Tuesday, Jun 4')
 
-  await page.getByRole('button', { name: 'Map of Tuesday, Jun 4' }).click()
-  await expect(page.locator('[data-day="2030-06-04"] .routelinks')).toBeInViewport()
-  await page.getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
-  await expect(page.locator('.routelinks')).toHaveCount(1) // the other one closed
-  await expect(page.locator('[data-day="2030-06-05"] h3').first()).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Map of Thursday, Jun 6' })).toHaveCount(0) // nothing to show there
+  // Read to the end of Tuesday, swipe to Monday, which opens at its top, and back.
+  const stop = (n: number) => shownDay(page).getByRole('button', { name: `Stop ${n} `, exact: false })
+  await stop(15).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const swipe = (by: number) => page.locator('.pages').evaluate((el, d) => el.scrollBy({ left: d * el.clientWidth }), by)
+  await swipe(-1)
+  await inPlace(page, '2030-06-03')
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+  await swipe(1)
+  await inPlace(page, '2030-06-04')
+  await expect(stop(15)).toBeInViewport()
+  await fits(page)
+
+  await shownDay(page).getByRole('button', { name: 'Next day, Wednesday, Jun 5' }).click()
+  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+  await expect(page.getByRole('button', { name: 'Next day', exact: true })).toHaveCount(isMobile ? 0 : 1)
+  await shownDay(page).getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
+  await expect(page.locator('.routelinks')).toHaveCount(1)
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+
+  // Other tabs don't lose the page.
+  await page.getByRole('navigation').getByText('Costs', { exact: true }).click()
+  await page.getByRole('navigation').getByText('Plan', { exact: true }).click()
+  await inPlace(page, '2030-06-05')
 })
 
 test('a missing or closed trip explains itself', async ({ page }) => {
@@ -358,8 +385,10 @@ test.describe('far from the trip', () => {
     await fake(page, { items: [f, item({ title: 'Castle', start_time: '09:00:00' })], flights: [flight(f.id)] })
     await open(page)
     await expect(page.locator('.days button').first()).toHaveAccessibleName('Sunday, Jun 2') // the flight leaves the evening before
-    await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
     await expect(page.getByRole('button', { name: /Fly to Lisbon/ })).toContainText('10:00 PM')
+    // Each end of the flight names the other, on its own day.
+    await expect(page.getByRole('button', { name: /Fly to Lisbon/ })).toContainText('lands Mon 10:00 AM')
+    await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
     await page.getByRole('button', { name: /Fly to Lisbon/ }).click()
     await expect(page.locator('.flightcard')).toContainText('10:00 PM')
     await expect(page.locator('.flightcard')).toContainText('Sunday, Jun 2')

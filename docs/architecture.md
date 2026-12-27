@@ -91,6 +91,8 @@ untrusted there.
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`) with at most one status, and everything else is in `EventSheet.tsx`.
+- **One day per page** (`src/trip/DayPages.tsx`): only the pages scroll sideways. Up and down the whole screen
+  scrolls, and each day keeps its own place. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
@@ -99,7 +101,8 @@ untrusted there.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
-  and the cover shows the chosen day's place. The time zone is filled in only when it is certain.
+  and the cover fades slowly between their photos in order (`src/places/rotation.tsx`). It holds still in
+  the background, with Reduce Motion on, and when someone uploaded a cover. The time zone is filled in only when it is certain.
 - **Destination photos** come from Wikimedia Commons (`src/places/photos.ts`). Adding or renaming a place
   sends its name to Commons, and anyone who opens the trip loads the photo from Wikimedia, which sees
   their IP address. The database stores the address and credit, never the file, and accepts only
