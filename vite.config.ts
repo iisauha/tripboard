@@ -1,4 +1,52 @@
-import { defineConfig } from 'vite'
+import { copyFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({ plugins: [react()] })
+// GitHub Pages can't send security headers, so the policy ships inside index.html.
+// Allow a new outside service here, and only the directive it needs.
+function contentSecurityPolicy(supabaseUrl: string): Plugin {
+  const live = supabaseUrl.replace(/^http/, 'ws')
+  const policy = {
+    'default-src': ["'none'"],
+    'script-src': ["'self'"],
+    'style-src': ["'self'"],
+    'img-src': ["'self'", 'data:'],
+    'font-src': ["'self'"],
+    'connect-src': ["'self'", supabaseUrl, live],
+    'manifest-src': ["'self'"],
+    'worker-src': ["'self'"],
+    'base-uri': ["'none'"],
+    'form-action': ["'self'"],
+  }
+  const content = Object.entries(policy).map(([k, v]) => [k, ...v].join(' ').trim()).join('; ')
+  return {
+    name: 'content-security-policy',
+    apply: 'build', // the dev server needs inline scripts
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' },
+    ],
+  }
+}
+
+// GitHub Pages has no rewrites. 404.html makes deep links load the app, and
+// join.html lets invite links open without a 404 status.
+function pagesFallback(): Plugin {
+  let dist = ''
+  return {
+    name: 'pages-fallback',
+    apply: 'build',
+    configResolved: (config) => { dist = resolve(config.root, config.build.outDir) },
+    closeBundle: () => {
+      for (const page of ['404.html', 'join.html']) copyFileSync(resolve(dist, 'index.html'), resolve(dist, page))
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  return {
+    base: '/tripboard/',
+    plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? ''), pagesFallback()],
+  }
+})
