@@ -11,6 +11,15 @@ export const supabase = createClient(
   { auth: { flowType: 'pkce' } },
 )
 
+// Whether Google is switched on in Supabase. Asked before leaving the page, because
+// Supabase answers with a page of raw JSON when it is off.
+export async function googleIsOn(): Promise<boolean> {
+  const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key ?? '' } })
+  if (!response.ok) throw new Error(`Sign-in settings answered ${response.status}`)
+  const settings = await response.json() as { external?: { google?: boolean } }
+  return settings.external?.google === true
+}
+
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Kind = 'activity' | 'food' | 'flight' | 'lodging' | 'transport' | 'note'
 export type Status = 'idea' | 'to_book' | 'booked' | 'done'
