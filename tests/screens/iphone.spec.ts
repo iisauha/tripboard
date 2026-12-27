@@ -91,3 +91,24 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
     }
   })
 }
+
+test('every event is one row of the same height, shown once, and opens on tap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await realTrip(page)
+  await page.goto(`trip/${TRIP}`)
+  await expect(page.getByText('Now leaves').first()).toBeVisible()
+  const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
+  expect(heights.length).toBeGreaterThan(8)
+  expect(new Set(heights)).toEqual(new Set([60]))
+  await expect(page.locator('.tabpanel').getByText(/Fly to Lisbon/)).toHaveCount(1)
+  // Nothing of a flight sits outside its row until it's tapped.
+  await expect(page.locator('.flightcard')).toHaveCount(0)
+
+  await page.getByRole('button', { name: /Sagrada/ }).click()
+  const sheet = page.getByRole('dialog')
+  for (const text of ['Needs booking', '1 h 35 min by transit', 'About €129.50 each', /^Meet the guide/, 'tickets.example.org']) await expect(sheet.getByText(text)).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: '1 to book' }).click()
+  await page.getByRole('dialog', { name: 'Still to book' }).getByRole('button', { name: /Sagrada/ }).click()
+  await expect(page.getByRole('dialog', { name: /Sagrada/ })).toBeVisible()
+})

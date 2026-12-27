@@ -1,5 +1,6 @@
 import type { Flight, Item, OptionGroup } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
+import { routeStops } from '../maps/routes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
@@ -7,7 +8,7 @@ import { sortKey } from './order.ts'
 export type End = 'to_airport' | 'from_airport'
 type City = { time_zone: string | null; arrive_on: string | null }
 type What =
-  | { type: 'item'; item: Item; flight?: Flight; ride?: { group: OptionGroup; flight: Flight; end: End } }
+  | { type: 'item'; item: Item; flight?: Flight; overnight?: boolean; ride?: { group: OptionGroup; flight: Flight; end: End } }
   | { type: 'land'; flight: Flight }
   | { type: 'layover'; from: Flight; to: Flight; minutes: number }
   | { type: 'checkout'; item: Item }
@@ -93,7 +94,7 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     if (flight) {
       const out = departs(flight)
       const back = lands(flight)
-      entries.push({ type: 'item', item, flight, key: item.id, day: out.day, at: out.at,
+      entries.push({ type: 'item', item, flight, overnight: back.day > out.day, key: item.id, day: out.day, at: out.at,
         starts: Date.parse(flight.expected_departs_at ?? flight.departs_at), ends: Date.parse(flight.expected_arrives_at ?? flight.arrives_at) })
       if (back.day > out.day) entries.push({ type: 'land', flight, key: `${item.id}-land`, day: back.day, at: back.at,
         starts: Date.parse(flight.expected_arrives_at ?? flight.arrives_at) })
@@ -136,6 +137,36 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
 
 // A picked or suggested ride keeps its length in travel_minutes, since it is the travel.
 export const isRide = (i: Item) => i.kind === 'transport' && Boolean(i.option_group_id && i.travel_mode)
+
+// What one stop is reached from: the row above it, and the last stop with a place. The day
+// starts where you slept, unless you land somewhere first.
+export function wayTo(d: Day, key: string): { prev?: Item; from?: Item } {
+  const placed = (i: Item) => routeStops([i]).length > 0
+  const b = d.planB.findIndex((i) => i.id === key)
+  if (b >= 0) return { prev: d.planB[b - 1], from: d.planB.slice(0, b).filter(placed).at(-1) }
+  let prev: Item | undefined
+  let from = d.woke && placed(d.woke) ? d.woke : undefined
+  for (const e of d.entries) {
+    if (e.key === key) break
+    if (e.type === 'item' && !e.flight) { prev = e.item; if (placed(e.item)) from = e.item }
+    else if (e.type === 'item' || e.type === 'land') { prev = undefined; from = undefined }
+  }
+  return { prev, from }
+}
+
+// One event with everything its sheet needs.
+export type Event = { item: Item; flight?: Flight; ride?: { group: OptionGroup; flight: Flight; end: End }; layover?: { from: Flight; minutes: number }; way: { prev?: Item; from?: Item } }
+export function findEvent(days: Day[], id: string): Event | undefined {
+  for (const d of days) {
+    const way = () => wayTo(d, id)
+    const spare = d.planB.find((i) => i.id === id)
+    if (spare) return { item: spare, way: way() }
+    const e = d.entries.find((x) => x.key === id)
+    if (e?.type !== 'item') continue
+    const layover = days.flatMap((x) => x.entries).find((x) => x.type === 'layover' && x.to.item_id === id)
+    return { item: e.item, flight: e.flight, ride: e.ride, layover: layover?.type === 'layover' ? layover : undefined, way: way() }
+  }
+}
 
 const HOUR = 60 * MIN
 // What is happening and what comes after it. Nothing until a day before the trip.

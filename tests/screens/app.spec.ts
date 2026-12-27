@@ -132,11 +132,13 @@ test('a flight before the first day can be opened, and does not block editing th
   const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
   const db = await fake(page, { items: [f], flights: [flight(f.id)] })
   await open(page)
-  const details = page.getByRole('button', { name: 'Details of flight XX123' }).first()
-  await details.evaluate((e) => e.scrollIntoView({ block: 'center' })) // clear of the tab bar
-  await details.click()
+  await page.getByRole('button', { name: /Fly to Lisbon/ }).click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(sheet(page).getByRole('button', { name: 'Delete' })).toBeVisible()
+  await page.goBack()
+  await expect(sheet(page)).toHaveCount(1)
   await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await expect(sheet(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit trip' }).click()
   await page.getByLabel('Name', { exact: true }).fill('New name')
   await save(page).click()
@@ -177,7 +179,8 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
   const state = await fake(page, { items: [item({ title: 'Museum' })] })
   await open(page)
   await page.getByRole('button', { name: /Museum/ }).first().click()
-  const plan = page.getByRole('dialog', { name: 'Museum', exact: true })
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+  const plan = page.getByRole('dialog', { name: 'Museum', exact: true }).filter({ has: page.getByLabel('Address') })
   await plan.getByLabel('Address').fill('1 Sample Street')
   const add = page.getByRole('dialog', { name: 'Add to Museum' })
   await plan.getByRole('button', { name: 'Add ticket or file' }).click()
@@ -198,6 +201,9 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
 
   await page.goBack()
   await expect(plan).toBeHidden()
+  await expect(sheet(page)).toHaveCount(1) // the event's own sheet
+  await page.goBack()
+  await expect(sheet(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/trip\//)
 })
 
@@ -205,10 +211,10 @@ test('a viewer sees the trip and no way to change it', async ({ page }) => {
   await fake(page, { items: [item({ title: 'Castle', start_time: '09:00:00' })] }, { role: 'viewer' })
   await open(page)
   await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
-  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to this day']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to Monday, Jun 3']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /Castle/ }).click()
-  await expect(save(page)).toHaveCount(0)
-  await expect(page.getByLabel('Name', { exact: true })).toBeDisabled()
+  await expect(sheet(page).getByText('9:00 AM')).toBeVisible()
+  for (const name of ['Edit', 'Save']) await expect(sheet(page).getByRole('button', { name, exact: true })).toHaveCount(0)
 })
 
 test('only the owner can delete a trip, after typing its name', async ({ page }) => {
@@ -302,6 +308,25 @@ test('a file that is not really a PDF is refused', async ({ page }) => {
   expect(db.writes).toHaveLength(0)
 })
 
+test('the day strip jumps to a day, follows the scroll, and each day opens its own map', async ({ page }) => {
+  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 8 }, (_, n) =>
+    item({ title: `Stop ${n + 1}`, day, start_time: `${10 + n}:00:00`, address: `Street ${n}` })))
+  await fake(page, { items: stops })
+  await open(page)
+  const chosen = page.locator('.days [aria-pressed=true]')
+  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
+  await expect(page.locator('[data-day="2030-06-04"] h3').first()).toBeInViewport()
+  await page.locator('[data-day="2030-06-05"]').evaluate((el) => el.scrollIntoView())
+  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+
+  await page.getByRole('button', { name: 'Map of Tuesday, Jun 4' }).click()
+  await expect(page.locator('[data-day="2030-06-04"] .routelinks')).toBeInViewport()
+  await page.getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
+  await expect(page.locator('.routelinks')).toHaveCount(1) // the other one closed
+  await expect(page.locator('[data-day="2030-06-05"] h3').first()).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Map of Thursday, Jun 6' })).toHaveCount(0) // nothing to show there
+})
+
 test('a missing or closed trip explains itself', async ({ page }) => {
   await fake(page, { trips: [] })
   await open(page)
@@ -317,8 +342,10 @@ test.describe('far from the trip', () => {
     await fake(page, { items: [f, item({ title: 'Castle', start_time: '09:00:00' })], flights: [flight(f.id)] })
     await open(page)
     await expect(page.locator('.days button').first()).toHaveAccessibleName('Sunday, Jun 2') // the flight leaves the evening before
-    await expect(page.locator('.flightcard').first()).toContainText('10:00 PM')
-    await expect(page.locator('.flightcard').first()).toContainText('Sunday, Jun 2')
     await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
+    await expect(page.getByRole('button', { name: /Fly to Lisbon/ })).toContainText('10:00 PM')
+    await page.getByRole('button', { name: /Fly to Lisbon/ }).click()
+    await expect(page.locator('.flightcard')).toContainText('10:00 PM')
+    await expect(page.locator('.flightcard')).toContainText('Sunday, Jun 2')
   })
 })
