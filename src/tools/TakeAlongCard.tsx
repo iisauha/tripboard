@@ -39,10 +39,11 @@ export function TakeAlongCard({ view }: { view: TripView }) {
       <header><Badge name="phone" /><h2>Take it with you</h2></header>
       <ul className="rows">
         <li><label className="inline"><input type="checkbox" role="switch" checked={saved} onChange={(e) => void toggle(e.target.checked)} />
-          <span className="name">Keep on this device for offline<small>Saves the itinerary, notes and flights, without booking codes, documents, costs or lists. Only turn this on for your own device. Signing out erases it.</small></span></label></li>
-        <li><span className="name">Add to your calendar<small>A copy that won't update when the trip changes.</small></span><button onClick={exportCalendar}>Export</button></li>
-        <li><span className="name">Print or save as PDF<small>The whole trip, day by day.</small></span><button onClick={() => setPrinting(true)}>Print</button></li>
+          <span className="name">Keep offline<small>Only on your own device</small></span></label></li>
+        <li><span className="name">Add to your calendar<small>A copy that won't update</small></span><button onClick={exportCalendar}>Export</button></li>
+        <li><span className="name">Print or save as PDF<small>The whole trip, day by day</small></span><button onClick={() => setPrinting(true)}>Print</button></li>
       </ul>
+      <p className="hint">Offline keeps the itinerary, notes and flights, but not booking codes, documents, costs or lists. Signing out erases it.</p>
       {!installed && <p className="hint">{apple ? 'To install the app, tap Share in Safari, then Add to Home Screen.' : "To install the app, open your browser's menu and choose Install or Add to Home screen."}</p>}
       {printing && <PrintTrip view={view} onClose={() => setPrinting(false)} />}
       {message && <p role="alert" className="error">{message}</p>}

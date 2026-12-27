@@ -8,7 +8,7 @@ import { Credit } from './places/PlacePhoto'
 import { SlideCover, useSlides } from './places/rotation'
 import { guessZone } from './places/zones'
 import { Sheet } from './Sheet'
-import { countdown, dayCount, shortDay } from './time'
+import { countdown, dayCount, dayRange } from './time'
 import { supabase, type Trip } from './supabase'
 
 export function Trips() {
@@ -97,7 +97,7 @@ function TripCard({ trip: t, cover, cities, wait }: { trip: Trip; cover?: string
         <strong>{t.title}</strong>
         {cities.length > 0 && <span className="route">{route(cities).join(', ')}</span>}
         <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
-        {shortDay(t.start_date)} → {shortDay(t.end_date)}
+        {dayRange(t.start_date, t.end_date)}
       </span>
     </Link>{!cover && <Credit city={slides.now} named={cities.length > 1} />}</li>
   )

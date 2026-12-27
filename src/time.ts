@@ -6,6 +6,7 @@ const long = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' })
 
 export const shortDay = (d: string) => short.format(asUtc(d))
+export const dayRange = (start: string, end: string) => (start === end ? shortDay(start) : `${shortDay(start)} to ${shortDay(end)}`)
 export const longDay = (d: string) => long.format(asUtc(d))
 export const weekdayOf = (d: string) => weekday.format(asUtc(d))
 export const dayCount = (a: string, b: string) => Math.round((+asUtc(b) - +asUtc(a)) / DAY) + 1

@@ -34,7 +34,7 @@ test('very long text never makes a screen too wide, or covers its buttons', asyn
   await page.goto('')
   await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
   await fits(page)
-  for (const tab of ['plan', 'ideas', 'costs', 'documents', 'journal']) {
+  for (const tab of ['plan', 'costs', 'documents']) {
     await open(page, tab)
     await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -67,7 +67,7 @@ test('an empty trip shows every tab without problems', async ({ page }) => {
   page.on('pageerror', (e) => problems.push(e.message))
   await fake(page)
   await open(page)
-  for (const tab of ['Ideas', 'Costs', 'Documents', 'Journal', 'Plan']) {
+  for (const tab of ['Costs', 'Documents', 'Itinerary']) {
     await page.getByRole('navigation').getByText(tab, { exact: true }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
     await fits(page)
@@ -366,7 +366,7 @@ test('each day is a page: jump, turn, and come back to where you were', async ({
 
   // Other tabs don't lose the page.
   await page.getByRole('navigation').getByText('Costs', { exact: true }).click()
-  await page.getByRole('navigation').getByText('Plan', { exact: true }).click()
+  await page.getByRole('navigation').getByText('Itinerary', { exact: true }).click()
   await inPlace(page, '2030-06-05')
 })
 
