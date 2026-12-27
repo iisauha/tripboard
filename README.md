@@ -1,0 +1,2 @@
+# tripboard
+Collaborative trip planner
