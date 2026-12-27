@@ -28,6 +28,8 @@ export type Item = {
   lat?: number | null; lng?: number | null
 }
 export type Flight = {
-  item_id: string; flight_number: string; from_airport: string; to_airport: string
+  item_id: string; trip_id: string; flight_number: string; from_airport: string; to_airport: string
   departs_at: string; arrives_at: string; from_time_zone: string; to_time_zone: string
+  from_terminal: string | null; to_terminal: string | null; live_status: string | null; status_checked_at: string | null
+  expected_departs_at: string | null; expected_arrives_at: string | null
 }

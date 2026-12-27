@@ -52,3 +52,9 @@ export function zonedToIso(local: string, timeZone: string) {
   const guess = wall - offsetAt(wall, timeZone)
   return new Date(wall - offsetAt(guess, timeZone)).toISOString()
 }
+
+// The reverse: an instant as "2030-06-05T10:00" on a clock in that time zone.
+export const isoToZoned = (iso: string, timeZone: string) => {
+  const ms = Date.parse(iso)
+  return new Date(ms + offsetAt(ms, timeZone)).toISOString().slice(0, 16)
+}

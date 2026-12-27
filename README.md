@@ -13,4 +13,5 @@ A private, shared trip planner: one itinerary that everyone on the trip can edit
     npm ci
     npm run dev
 
+`npm run test:fn` tests the flight lookup function without calling any outside service.
 `npm run test:db` runs the security tests in a throwaway local Postgres database.
