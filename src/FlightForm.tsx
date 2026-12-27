@@ -46,6 +46,16 @@ export function FlightForm({ trip, day, onClose, onSaved }: { trip: Trip; day: s
   const [busy, setBusy] = useState<'' | 'look' | 'save'>('')
   const cleanNumber = number.toUpperCase().replace(/[\s-]+/g, '')
 
+  // Keeps the times below on the day chosen at the top.
+  const changeDate = (next: string) => {
+    setDate(next)
+    const move = Date.parse(`${next}T00:00Z`) - Date.parse(`${from.at.slice(0, 10)}T00:00Z`)
+    if (!move) return
+    const shift = (old: End) => (old.at ? { ...old, at: new Date(Date.parse(`${old.at}Z`) + move).toISOString().slice(0, 16) } : old)
+    setFrom(shift)
+    setTo(shift)
+  }
+
   const use = (leg: Leg) => {
     setPicked(leg)
     setFrom((old) => fill(old, leg.from, leg.fromZone, leg.departsAt, leg.fromTerminal))
@@ -100,7 +110,7 @@ export function FlightForm({ trip, day, onClose, onSaved }: { trip: Trip; day: s
         <fieldset disabled={busy !== ''}>
           <label>Flight number<input required placeholder="XX 1234" maxLength={9} value={number} onChange={(e) => setNumber(e.target.value)}
             pattern="[A-Za-z0-9]{2,3}[ \-]?[0-9]{1,4}[A-Za-z]?" title="Airline code and number, such as XX 1234" /></label>
-          <label>Leaves on<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label>Leaves on<input type="date" value={date} onChange={(e) => changeDate(e.target.value)} /></label>
           <button type="button" className="wide" onClick={() => void look()}>{busy === 'look' ? 'Looking…' : 'Look up flight'}</button>
           {legs.length > 1 && <div className="wide legs" role="group" aria-label="Flights found">{legs.map((l, i) => (
             <button type="button" key={i} aria-pressed={l === picked} onClick={() => use(l)}>

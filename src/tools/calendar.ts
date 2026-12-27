@@ -4,6 +4,7 @@ import type { Flight, Item, Trip } from '../supabase'
 const escape = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n')
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '')
 const compact = (s: string) => s.replace(/[-:]/g, '')
+const time = (t: string) => compact(t).padEnd(6, '0')
 const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
 // Calendar lines may be at most 75 bytes. Continuation lines start with a space.
@@ -31,7 +32,9 @@ export function calendarFile(trip: Trip, items: Item[], flights: Flight[], now =
         `SUMMARY:${escape(`${flight.flight_number} ${flight.from_airport} to ${flight.to_airport}`)}`)
     } else {
       // No time zone on purpose: 9:00 means 9:00 wherever you are.
-      if (i.start_time) lines.push(`DTSTART:${compact(i.day!)}T${compact(i.start_time).padEnd(6, '0')}`, 'DURATION:PT1H')
+      if (i.start_time) lines.push(`DTSTART:${compact(i.day!)}T${time(i.start_time)}`,
+        // An end earlier than the start is after midnight.
+        i.end_time ? `DTEND:${compact(i.end_time > i.start_time ? i.day! : nextDay(i.day!))}T${time(i.end_time)}` : 'DURATION:PT1H')
       else lines.push(`DTSTART;VALUE=DATE:${compact(i.day!)}`, `DTEND;VALUE=DATE:${compact(nextDay(i.day!))}`)
       lines.push(`SUMMARY:${escape(i.title)}`)
       if (i.address) lines.push(`LOCATION:${escape(i.address)}`)
