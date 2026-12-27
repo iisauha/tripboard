@@ -111,9 +111,16 @@ untrusted there.
   drawing made from the place's name (`PlaceArt.tsx`). Commons serves fixed widths only, such as 500 and 1280.
 - **Voting:** options wait in the ideas list with no day. `choose_option` moves the winner onto
   the group's day and moves the previous winner back.
-- **Costs:** `save_expense` is the only way to write an expense, so its shares always add up.
-  Each expense keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
-  it has expenses. Someone who leaves stays on the expenses they were part of.
+- **Costs** work like a shared spreadsheet (`src/tools/money.ts`). `save_expense` is the only way to write one, so
+  what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
+  they put in, `amount` is their share, `weight` is the percentage or shares typed in. Only the charged and settled
+  ticks can be changed directly.
+  A cost that is not charged yet counts in the total but nobody owes for it. A settled one is left out of who owes whom.
+  Spending per person is their share of everything charged, whoever paid.
+  `record_payment` saves a payback only if no open cost changed since the person saw it. The payment that leaves
+  everyone even also settles every open cost, and deleting it opens them again (`settled_with`).
+  Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
+  it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
   whole trip. Deleting an event keeps them and moves them to the whole trip.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the
