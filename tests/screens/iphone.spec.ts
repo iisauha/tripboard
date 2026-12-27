@@ -93,6 +93,7 @@ test('every event is one row of the same height, shown once, and opens on tap', 
   await realTrip(page)
   await page.goto(`trip/${TRIP}`)
   await expect(page.getByText('Now leaves').first()).toBeVisible()
+  await expect(page.getByText('Getting to JFK')).toBeVisible() // rides load after the plan does
   const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(8)
   expect(new Set(heights)).toEqual(new Set([60]))
