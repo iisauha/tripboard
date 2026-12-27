@@ -6,6 +6,8 @@ import { Part, Sheet } from './Sheet'
 import { clock, longDay } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { withScheme } from './trip/links'
+import { ReasonField } from './trip/BackupList'
+import { isBackup } from './trip/backups'
 import { positionAfter, sortDay } from './trip/order'
 import { travelModes } from './trip/Timeline'
 import type { TripView } from './trip/view'
@@ -30,6 +32,8 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
   const [endDay, setEndDay] = useState(item?.end_day ?? '')
   const [end, setEnd] = useState(hm(item?.end_time))
   const [plan, setPlan] = useState(item?.plan ?? 'A')
+  const backup = Boolean(item && isBackup(item))
+  const [reason, setReason] = useState(item?.backup_reason ?? '')
   const [title, setTitle] = useState(item?.title ?? '')
   const [address, setAddress] = useState(item?.address ?? '')
   const [spot, setSpot] = useState({ lat: item?.lat ?? null, lng: item?.lng ?? null })
@@ -78,6 +82,9 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
         end_day: stay && day ? endDay || null : null,
         position: placeable ? positionAfter(others, text('after') ?? '') : item?.position ?? 0,
       }),
+      ...(backup ? { backup_reason: reason.trim() || null } : {}),
+      // With a day of its own it's no longer a backup.
+      ...(backup && day ? { option_group_id: null } : {}),
       title: title.trim(), status: text('status'), plan, optional: f.has('optional'),
       reserved_time: text('reserved'), address: address.trim() || null, notes: text('notes'),
       travel_mode: text('mode'), travel_minutes: minutes ? Number(minutes) : null, travel_note: text('travelNote'),
@@ -156,10 +163,11 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
 
           </Part>
 
-          <Part title="Notes and plan B" open={Boolean(item && (item.notes || item.optional || item.plan === 'B'))}>
+          {backup && <ReasonField value={reason} onChange={setReason} />}
+          <Part title="Notes" open={Boolean(item && (item.notes || item.optional || item.plan === 'B'))}>
           <label className="wide">Notes<textarea name="notes" rows={4} maxLength={5000} placeholder="Each line becomes its own point" defaultValue={item?.notes ?? ''} /></label>
-          <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>
-            <option value="A">Plan A: what we intend to do</option><option value="B">Plan B: if we're tired or it rains</option></select></label>
+          {item?.plan === 'B' && <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>
+            <option value="A">Plan A: what we intend to do</option><option value="B">Plan B: if we're tired or it rains</option></select></label>}
           <label className="wide check"><input type="checkbox" name="optional" defaultChecked={item?.optional} />Optional, only if there's time</label>
           </Part>
         </fieldset>

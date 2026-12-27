@@ -90,7 +90,7 @@ export function VoteCard({ view }: { view: TripView }) {
       : table.insert({ trip_id: trip.id, item_id: item.id })))) void votes.reload()
   }
   async function choose(group: Group, item: Item | null) {
-    if (await save(() => supabase.rpc('choose_option', { p_group: group.id, p_item: item?.id ?? null }))) { setReopened(null); refresh() }
+    if (await save(() => item ? supabase.rpc('swap_backup', { p_item: item.id }) : supabase.rpc('choose_option', { p_group: group.id, p_item: null }))) { setReopened(null); refresh() }
   }
   async function remove(group: Group) {
     if (deleting !== group.id) return setDeleting(group.id)
