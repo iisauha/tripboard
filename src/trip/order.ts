@@ -5,7 +5,7 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
 // Timed stops sort by the clock. A stop without a time keeps `position`, which
 // uses the same scale (minutes into the day), so it stays between its neighbors.
 // Position 0 means nobody placed it yet, so it goes last.
-const sortKey = (i: Item) => (i.start_time ? minutes(i.start_time) : Number(i.position) || Infinity)
+export const sortKey = (i: Pick<Item, 'start_time' | 'position'>) => (i.start_time ? minutes(i.start_time) : Number(i.position) || Infinity)
 
 export const sortDay = (items: Item[]) => [...items].sort((a, b) => {
   const [x, y] = [sortKey(a), sortKey(b)]
@@ -26,7 +26,8 @@ export function positionAfter(day: Item[], afterId: string) {
 
 // Minutes short when the trip from the last stop can't fit in the gap, else 0.
 export function shortBy(prev: Item | undefined, item: Item) {
-  if (!prev?.end_time || !item.start_time || !item.travel_minutes) return 0
+  // A stay's end is its check-out, days later.
+  if (!prev?.end_time || prev.end_day || !item.start_time || !item.travel_minutes) return 0
   const gap = minutes(item.start_time) - minutes(prev.end_time)
   return gap >= 0 ? Math.max(0, item.travel_minutes - gap) : 0
 }

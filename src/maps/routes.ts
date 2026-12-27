@@ -9,7 +9,7 @@ export type Stop = {
 export type Leg<S extends Stop = Stop> = { url: string; mode: string; from: number; to: number; stops: S[] }
 
 const GOOGLE_MODE: Record<string, string> = {
-  walk: 'walking', bike: 'bicycling', taxi: 'driving', drive: 'driving', transit: 'transit', train: 'transit', ferry: 'transit',
+  walk: 'walking', bike: 'bicycling', taxi: 'driving', drive: 'driving', shuttle: 'driving', transit: 'transit', train: 'transit', ferry: 'transit',
 }
 
 const MAX_URL = 2048

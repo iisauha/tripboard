@@ -34,7 +34,8 @@ export function ExpensesCard({ view }: { view: TripView }) {
   const total = spending.reduce((sum, e) => sum + inHome(e), 0)
   const budget = Number(budgets.rows?.[0]?.amount ?? 0)
   const planned = new Map<string, number>()
-  for (const i of items) if (i.cost_per_person && i.currency && i.plan === 'A') planned.set(i.currency, (planned.get(i.currency) ?? 0) + Number(i.cost_per_person))
+  // Options nobody picked don't count.
+  for (const i of items) if (i.cost_per_person && i.currency && i.plan === 'A' && (i.day || !i.option_group_id)) planned.set(i.currency, (planned.get(i.currency) ?? 0) + Number(i.cost_per_person))
   if (!canEdit && !rows.length && !planned.size) return null
 
   return (

@@ -86,6 +86,14 @@ untrusted there.
 - **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
   minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
 - **Travel** is stored on the stop you arrive at: how you got there from the stop before.
+- **Whole-trip schedule** (`src/trip/schedule.ts`) is worked out on the device from flights, stays and
+  stops. Landings, layovers and check-outs are never stored. "Now" uses the time zone of the last
+  place flown to, or of the city due by that day.
+- **Stays** end on `end_day`, and `end_time` is then the check-out time.
+- **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
+  `choose_option`. Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
+- **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
+  dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
