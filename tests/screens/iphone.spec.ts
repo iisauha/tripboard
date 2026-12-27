@@ -101,6 +101,7 @@ test('every event is one row of the same height, shown once, and opens on tap', 
   await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
   await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
   await atRest(page)
+  await expect(page.locator('.page:not([inert])').getByText(/^Getting from/).first()).toBeVisible() // rides load after the plan does
   const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(8)
   expect(new Set(heights)).toEqual(new Set([60]))

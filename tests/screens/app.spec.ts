@@ -208,6 +208,22 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
   await expect(page).toHaveURL(/\/trip\//)
 })
 
+test('going back quickly through stacked forms closes them and stays in the app', async ({ page }) => {
+  await fake(page, { items: [item({ title: 'Museum' })] })
+  await open(page)
+  await page.getByRole('button', { name: /Museum/ }).first().click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(sheet(page)).toHaveCount(2)
+  await page.evaluate(() => { history.back(); history.back() })
+  await expect(sheet(page)).toHaveCount(0)
+  // Closing with the button leaves no step behind, so the next back leaves the trip.
+  await page.getByRole('button', { name: /Museum/ }).first().click()
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => (history.state as { sheet?: number } | null)?.sheet)).toBeFalsy()
+  await expect(page).toHaveURL(/\/trip\//)
+})
+
 test('a viewer sees the trip and no way to change it', async ({ page }) => {
   await fake(page, { items: [item({ title: 'Castle', start_time: '09:00:00' })] }, { role: 'viewer' })
   await open(page)
