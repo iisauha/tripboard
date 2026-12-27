@@ -36,13 +36,14 @@ select t.denied(format('insert into public.option_groups (trip_id,title,flight_i
 -- reminders
 select t.login('editor');
 insert into public.hidden_hints (trip_id, hint) values (t.id('trip'), 'checkin:1');
+select t.touches(format('insert into public.hidden_hints (trip_id,hint) values (%L,''checkin:1'') on conflict (trip_id,hint) do nothing', t.id('trip')), 0, 'dismissing twice is harmless');
 select t.login('viewer');
 select t.touches('select * from public.hidden_hints', 1, 'viewer sees what was dismissed');
-select t.denied(format('insert into public.hidden_hints values (%L,''x'')', t.id('trip')), 'viewer cannot dismiss');
+select t.denied(format('insert into public.hidden_hints (trip_id,hint) values (%L,''x'')', t.id('trip')), 'viewer cannot dismiss');
 select t.touches('delete from public.hidden_hints', 0, 'viewer cannot bring a reminder back');
 select t.login('outsider');
 select t.touches('select * from public.hidden_hints', 0, 'outsider sees no dismissed reminders');
-select t.denied(format('insert into public.hidden_hints values (%L,''x'')', t.id('trip')), 'outsider cannot dismiss');
+select t.denied(format('insert into public.hidden_hints (trip_id,hint) values (%L,''x'')', t.id('trip')), 'outsider cannot dismiss');
 select t.touches('delete from public.hidden_hints', 0, 'outsider cannot bring a reminder back');
 set role anon;
 select set_config('request.jwt.claims', '', false);
@@ -63,4 +64,12 @@ reset role;
 select t.ok(not exists (select 1 from public.items where trip_id = t.id('trip')), 'and nothing of it is left');
 select t.ok(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 'every table still has row-level security');
+-- Live sync sends a deleted row's key to everyone, so keys may hold random ids only.
+select t.ok(not exists (select 1 from pg_publication_tables p
+  join pg_index i on i.indrelid = format('%I.%I', p.schemaname, p.tablename)::regclass and i.indisprimary
+  join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
+  where p.pubname = 'supabase_realtime' and a.atttypid <> 'uuid'::regtype), 'keys of live tables hold nothing but ids');
+select t.ok(not exists (select 1 from pg_publication_tables p
+  where p.pubname = 'supabase_realtime'
+    and (select relreplident from pg_class where oid = format('%I.%I', p.schemaname, p.tablename)::regclass) <> 'd'), 'and deletions send the key only');
 select 'PASSED ' || last_value || ' checks' as result from t.passed;

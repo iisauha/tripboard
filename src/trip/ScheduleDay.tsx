@@ -115,7 +115,7 @@ const icons = { bag: 'bag', phone: 'phone', walk: 'walk' } as const
 function Hints({ hints, view, onRide, onDone }: { hints: Hint[]; view: TripView; onRide: OpenRide; onDone: () => void }) {
   const { busy, error, save } = useSave()
   const [working, setWorking] = useState('')
-  const hide = (h: Hint) => supabase.from('hidden_hints').upsert({ trip_id: view.trip.id, hint: h.id }, { ignoreDuplicates: true })
+  const hide = (h: Hint) => supabase.from('hidden_hints').upsert({ trip_id: view.trip.id, hint: h.id }, { onConflict: 'trip_id,hint', ignoreDuplicates: true })
 
   async function run(h: Hint, work: () => PromiseLike<{ error: unknown }>) {
     setWorking(h.id)
