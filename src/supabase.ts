@@ -24,6 +24,8 @@ export type Item = {
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
   // How you get here from the stop before.
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
+  // From a chosen place or a pasted link. Clear both when the address is retyped.
+  lat?: number | null; lng?: number | null
 }
 export type Flight = {
   item_id: string; trip_id: string; flight_number: string; from_airport: string; to_airport: string
