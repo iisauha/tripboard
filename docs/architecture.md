@@ -64,6 +64,7 @@ untrusted there.
 
 ## Decisions
 - **Invites:** random link, works once, expires in 3 days. Only its hash is stored.
+  Every unused link for a trip ends when anyone leaves, is removed or changes role.
 - **Conflicts:** last save wins per row.
 - **Time:** itinerary times are local to the city. Flights store real instants plus both time zones.
 - **Flight lookup:** the `flight-lookup` function checks the sign-in, then the database checks that
@@ -95,7 +96,8 @@ untrusted there.
   same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
   not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a
   member leaves, their private rows go but the stored bytes stay in the private bucket, where no
-  user can reach them, until the trip is deleted.
+  user can reach them, until the trip is deleted. A file's id is never accepted twice
+  (`private.retired_files`), so a new row cannot point at old bytes.
 - **Deleting a trip** goes through the `delete-trip` function, because an owner can't see, or remove,
   other people's private files. It confirms the owner with the caller's own rights, clears the
   trip's folder in both buckets, then deletes the trip as the caller.
