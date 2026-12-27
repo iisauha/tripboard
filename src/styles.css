@@ -21,7 +21,7 @@
   --blue: #0a72c4;
   --focus: #0a84ff;
   --pad: 1rem;
-  --row: 3.5rem;
+  --row: 3.75rem;
   --top: env(safe-area-inset-top, 0px);
   --bar: #122f38;
   --bottom: env(safe-area-inset-bottom, 0px);
@@ -78,7 +78,7 @@ button.more { background: none; color: var(--accent); padding-inline: 0; font-si
 .round { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; min-height: 0; border-radius: 50%; padding: 0; background: rgb(255 255 255 / .24); color: #fff; }
 .round.small { flex: none; width: 2.5rem; height: 2.5rem; background: var(--field); color: var(--ink); }
 /* Small round buttons still get a full-size touch area. */
-.round.small, .cardicon, .leg .directions { position: relative; }
+.round.small, .cardicon { position: relative; }
 .round.small::after { content: ""; position: absolute; inset: -.25rem; }
 
 /* Cards */
