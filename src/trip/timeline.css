@@ -22,7 +22,8 @@
 .facts { display: flex; flex-wrap: wrap; gap: .125rem .875rem; color: var(--quiet); }
 .facts .reserved { color: var(--good); font-weight: 600; }
 .facts .tobook { color: var(--accent); font-weight: 600; }
-.address { justify-self: start; color: var(--quiet); text-decoration: underline; text-decoration-color: #cdd4d5; text-underline-offset: 3px; }
+.address { justify-self: start; position: relative; color: var(--quiet); text-decoration: underline; text-decoration-color: #cdd4d5; text-underline-offset: 3px; }
+.address::after { content: ""; position: absolute; inset: -.5rem 0; }
 .facts + .address { margin-top: -.25rem; }
 .notes { overflow-wrap: anywhere; }
 ul.notes { list-style: disc; padding-left: 1.125rem; }
