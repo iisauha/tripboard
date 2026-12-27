@@ -4,11 +4,11 @@ import { Icon } from '../Icon'
 import { citiesOn } from '../places/cities'
 import { Sheet } from '../Sheet'
 import { supabase, type Flight, type Item } from '../supabase'
-import { clock, clockIn, longDay, shortDay } from '../time'
+import { clock, clockIn, longDay, shortDay, weekdayOf } from '../time'
 import { useSave } from '../tools/live'
 import { flightTrouble } from './FlightCard'
 import type { Hint } from './gaps'
-import { curb, wayTo, type Day, type End, type Entry } from './schedule'
+import { curb, departs, lands, wayTo, type Day, type End, type Entry } from './schedule'
 import { EventRow, length, price, travelTo, type Row, type Way } from './Timeline'
 import type { TripView } from './view'
 import './schedule.css'
@@ -45,15 +45,15 @@ function rowOf(e: Entry, way: Way): Row {
         const trouble = flightTrouble(f)
         const [out, back] = [clockIn(f.departs_at, f.from_time_zone), clockIn(f.arrives_at, f.to_time_zone)]
         return { icon: 'flight', title: `Fly to ${cityOf(f.to_airport)}`, when: out, status: trouble ? { text: trouble, tone: 'bad' } : null,
-          // A flight that lands another day has its own row for that.
-          detail: join([f.flight_number, e.overnight ? `${f.from_airport} to ${f.to_airport}` : `lands ${back}`, terminal(f.from_terminal)]) }
+          // One that lands another day has a row there too, and each names the other.
+          detail: join([f.flight_number, `lands ${e.overnight ? `${weekdayOf(lands(f).day)} ` : ''}${back}`, terminal(f.from_terminal)]) }
       }
       if (!ride) return stopRow(item, way)
       return { icon: 'transport', mode: item.travel_mode, title: item.title, when: clock(item.start_time), status: statusOf(item), done: item.status === 'done',
         detail: join([item.travel_minutes !== null && length(item.travel_minutes), ride.end === 'to_airport' && `be there by ${clock(curb(ride.flight, ride.end, ride.group).time)}`]) }
     }
     case 'land': return { icon: 'flight', title: `Land in ${cityOf(e.flight.to_airport)}`, when: clockIn(e.flight.arrives_at, e.flight.to_time_zone),
-      detail: join([e.flight.flight_number, e.flight.to_airport, terminal(e.flight.to_terminal)]) }
+      detail: join([e.flight.flight_number, `left ${e.flight.from_airport} ${weekdayOf(departs(e.flight).day)} ${clockIn(e.flight.departs_at, e.flight.from_time_zone)}`, terminal(e.flight.to_terminal)]) }
     case 'layover': return { icon: 'walk', title: `Change in ${cityOf(e.from.to_airport)}`,
       status: e.minutes < 90 ? { text: `Only ${length(e.minutes)}`, tone: 'bad' } : null,
       detail: join([e.minutes >= 90 && `${length(e.minutes)} layover`, e.from.to_terminal && e.to.from_terminal && e.from.to_terminal !== e.to.from_terminal && `Terminal ${e.from.to_terminal} to ${e.to.from_terminal}`]) }
