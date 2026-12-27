@@ -1,14 +1,21 @@
 /* The day picker stays in view while a day scrolls. */
-.daybar { position: sticky; z-index: 10; top: calc(var(--top) + 3.5rem); display: flex; align-items: center; margin: 0 calc(-1 * var(--pad)); padding: .25rem 0 .75rem; background: var(--card); }
-.days { position: relative; flex: 1; min-width: 0; display: flex; gap: .25rem; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 var(--pad); }
+.daybar { position: sticky; z-index: 10; top: calc(var(--top) + 3.5rem); display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; margin: 0 calc(-1 * var(--pad)); padding: .25rem var(--pad) .5rem; background: var(--card); }
+/* Equal columns from edge to edge. It always stops on whole dates. */
+.days { --columns: 7; position: relative; flex: 1; min-width: 0; display: flex; justify-content: space-between; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+.dots { flex: 0 0 100%; display: flex; justify-content: center; align-items: center; gap: .375rem; height: 1.25rem; }
+.dots i { width: .4375rem; height: .4375rem; border-radius: 50%; background: #cfd6d8; transition: background-color .2s, scale .2s; }
+.dots .on { background: var(--ink); }
+.dots .more { scale: .6; }
+@media (max-width: 370px) { .days { --columns: 5; } }
+@media (min-width: 1000px) { .days { --columns: 9; } }
 .daybar > .arrow { display: none; }
 .before .icon { rotate: 180deg; }
-@media (hover: hover) and (pointer: fine) { .daybar > .arrow { display: grid; } .arrow.before { margin-left: var(--pad); } .arrow.after { margin-right: var(--pad); } }
+@media (hover: hover) and (pointer: fine) { .daybar > .arrow { display: grid; } }
 
-/* A page per day, as wide as the card. */
-/* A short day still leaves room to swipe on. */
+/* A page per day, as wide as the card and as tall as the day. */
 .itinerary { overflow-anchor: none; }
-.pages { min-height: 20rem; position: relative; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--pad)); }
+.tabpanel:has(> .itinerary) { align-content: start; }
+.pages { position: relative; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--pad)); }
 .page { flex: 0 0 100%; min-width: 0; min-height: 1px; padding: 0 var(--pad); scroll-snap-align: start; scroll-snap-stop: always; }
 .turn { display: flex; justify-content: space-between; margin-top: .5rem; border-top: 1px solid var(--line); }
 .turn button { gap: .25rem; min-height: 3rem; padding: 0; background: none; color: var(--quiet); font-size: .9375rem; font-weight: 500; }
@@ -18,7 +25,7 @@
 /* The first time, the page lifts a little to show there is another one. */
 @media (prefers-reduced-motion: no-preference) { .nudge > .page { animation: nudge .9s 1.2s var(--ease); } }
 @keyframes nudge { 40% { transform: translateX(-2.5rem); } }
-.days button { flex: none; flex-direction: column; gap: 0; width: 3rem; min-height: 3.25rem; padding: .375rem 0; font-size: .75rem; line-height: 1.3; font-weight: 500; color: var(--quiet); background: none; }
+.days button { flex: 1 0 calc(100% / var(--columns)); max-width: 4.5rem; scroll-snap-align: start; flex-direction: column; gap: 0; min-height: 3.25rem; padding: .375rem 0; font-size: .75rem; line-height: 1.3; font-weight: 500; color: var(--quiet); background: none; }
 .days b { font-size: 1.125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .days [aria-pressed=true], .days [aria-pressed=true]:hover:not(:disabled) { background: var(--ink); color: #fff; }
 .days [aria-pressed=true] b { color: inherit; }
