@@ -108,7 +108,7 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
   await page.route(/supabase\.co\//, answer)
   await page.routeWebSocket(/supabase\.co\//, () => { /* stays open and quiet */ })
   // No test may depend on, or bother, an outside service.
-  await page.route(/openfreemap|komoot|openstreetmap/, (route) => route.abort())
+  await page.route(/openfreemap|komoot|openstreetmap|wikimedia|wikipedia/, (route) => route.abort())
   await page.addInitScript((user) => {
     const part = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '')
     const expires_at = Math.floor(Date.now() / 1000) + 36_000

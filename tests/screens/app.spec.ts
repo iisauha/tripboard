@@ -217,6 +217,8 @@ test('only the owner can delete a trip, after typing its name', async ({ page })
   await sheet(page).getByRole('button', { name: 'Delete trip' }).click()
   const last = sheet(page).getByRole('button', { name: 'Delete for everyone' })
   await expect(last).toBeDisabled()
+  // The warning must be on screen, not below the edge or under the buttons.
+  await expect(sheet(page).getByText(/It can't be undone/)).toBeInViewport({ ratio: 1 })
   await sheet(page).getByLabel(/to confirm/).fill('Sample')
   await expect(last).toBeDisabled()
   await sheet(page).getByLabel(/to confirm/).fill('sample trip')
@@ -224,6 +226,7 @@ test('only the owner can delete a trip, after typing its name', async ({ page })
   await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
   expect(db.writes).toEqual([{ method: 'POST', table: 'delete-trip', body: { trip: TRIP } }])
 })
+
 test('an editor has no delete button', async ({ page }) => {
   await fake(page, {}, { role: 'editor' })
   await open(page)
