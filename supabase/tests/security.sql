@@ -37,8 +37,11 @@ end $$;
 
 insert into t.v (k, id) select k, gen_random_uuid()
   from unnest(array['owner','editor','viewer','outsider']) k;
-insert into auth.users (id, raw_user_meta_data)
-  select id, json_build_object('full_name', k)::jsonb from t.v;
+update private.settings set max_accounts = 4;
+select t.denied('insert into auth.users (id, raw_app_meta_data) values (gen_random_uuid(), ''{"provider":"email"}'')', 'email sign-ups are refused');
+insert into auth.users (id, raw_user_meta_data, raw_app_meta_data)
+  select id, json_build_object('full_name', k)::jsonb, '{"provider":"google"}' from t.v;
+select t.denied('insert into auth.users (id, raw_app_meta_data) values (gen_random_uuid(), ''{"provider":"google"}'')', 'sign-ups stop at the account limit');
 
 set role authenticated;
 -- set up a trip through the same calls the app uses
@@ -74,8 +77,7 @@ select t.ok((select created_by from public.items) = (select id from t.v where k=
 insert into public.flights values ((select id from t.v where k='item'), (select id from t.v where k='trip'),
   'XX 1234','JFK','ORD','2030-06-05 10:00-04','2030-06-05 11:00-05','America/New_York','America/Chicago');
 select t.ok((select arrives_at - departs_at from public.flights) = interval '2 hours', 'New York to Chicago is 2 hours');
-insert into public.reservations (trip_id, item_id, traveler_id, visibility, confirmation_code)
-  select tr.id, it.id, me.id, x.v::public.visibility, x.c from (values ('private','PRIV'),('shared','SHARE')) x(v,c),
+select t.ok(public.save_reservation(tr.id, it.id, me.id, x.v::public.visibility, 'Air', x.c, '12A', 'aisle') is not null, 'editor saves a ' || x.v || ' booking') from (values ('private','PRIV'),('shared','SHARE')) x(v,c),
   t.v tr, t.v it, t.v me where tr.k='trip' and it.k='item' and me.k='editor';
 select t.denied(format('insert into public.reservations (trip_id,item_id,traveler_id,visibility) select %L, id, (select id from t.v where k=''outsider''), ''shared'' from t.v where k=''item''', id), 'no booking for a non-member') from t.v where k='trip';
 select t.denied(format('insert into public.items (trip_id,title,url) values (%L,''x'',''javascript:alert(1)'')', id), 'script links are refused') from t.v where k='trip';
@@ -97,12 +99,22 @@ select t.denied(format('select public.create_invite(%L)', id), 'editor cannot in
 select t.touches('update public.trip_members set role=''owner''', 0, 'editor cannot promote self');
 
 select t.login('owner');
-select t.ok((select array_agg(confirmation_code) from public.reservations) = array['SHARE'], 'even the owner cannot see a private booking');
-select t.touches('update public.reservations set visibility=''shared'' where confirmation_code=''PRIV''', 0, 'owner cannot expose a private booking');
+select t.ok((select array_agg(confirmation_code || seat || notes) from public.trip_reservations((select id from t.v where k='trip'))) = array['SHARE12Aaisle'], 'even the owner cannot see a private booking');
+select t.touches('update public.reservations set visibility=''shared'' where visibility=''private''', 0, 'owner cannot expose a private booking');
+reset role;
+insert into t.v (k, id) select 'privbooking', id from public.reservations where visibility = 'private';
+select t.ok(not exists (select 1 from public.reservations where position('SHARE'::bytea in sealed) > 0 or position('PRIV'::bytea in sealed) > 0), 'booking codes are not stored readable');
+set role authenticated;
+select t.denied(format('select public.save_reservation(%L,(select id from t.v where k=''item''),auth.uid(),''shared'',null,''x'',null,null,%L)', tr.id, b.id), 'owner cannot overwrite a private booking') from t.v tr, t.v b where tr.k='trip' and b.k='privbooking';
+select t.denied('select private.booking_key()', 'the booking key is not readable');
+select t.denied('select * from vault.decrypted_secrets', 'the vault is not readable');
+select t.denied('update private.settings set max_accounts = 99', 'members cannot raise the account limit');
 select t.denied(format('insert into public.reservations (trip_id,item_id,traveler_id,visibility) select %L, id, (select id from t.v where k=''editor''), ''private'' from t.v where k=''item''', id), 'no hidden bookings under another name') from t.v where k='trip';
 
 select t.login('viewer');
 select t.touches('select * from public.items', 1, 'viewer can read');
+select t.touches(format('select * from public.trip_reservations(%L)', id), 1, 'viewer reads only the shared booking') from t.v where k='trip';
+select t.denied(format('select public.save_reservation(%L,(select id from t.v where k=''item''),auth.uid(),''shared'',null,''x'',null,null)', id), 'viewer cannot save a booking') from t.v where k='trip';
 select t.touches('update public.items set title=''hacked''', 0, 'viewer cannot edit');
 select t.touches('delete from public.items', 0, 'viewer cannot delete');
 select t.touches('select * from public.trip_covers', 1, 'viewer sees the cover');
@@ -116,6 +128,8 @@ select t.touches('select * from public.trips', 1, 'outsider sees only their own 
 select t.touches('select * from public.items', 0, 'outsider sees no items');
 select t.touches('select * from public.flights', 0, 'outsider sees no flights');
 select t.touches('select * from public.reservations', 0, 'outsider sees no bookings');
+select t.touches(format('select * from public.trip_reservations(%L)', id), 0, 'outsider cannot read booking codes') from t.v where k='trip';
+select t.denied(format('select public.save_reservation(%L,(select id from t.v where k=''item''),auth.uid(),''shared'',null,''x'',null,null)', id), 'outsider cannot save a booking') from t.v where k='trip';
 select t.touches('select * from public.trip_members', 1, 'outsider sees only own membership');
 select t.touches('select * from public.profiles', 1, 'outsider sees only own profile');
 select t.touches('select id from public.trip_invites', 0, 'outsider sees no invites');
@@ -141,7 +155,12 @@ select t.login('editor');
 select t.touches('delete from public.trip_members where user_id = auth.uid()', 1, 'a member can leave');
 select t.touches('select * from public.trips', 0, 'access ends on leaving');
 reset role;
-select t.ok((select array_agg(confirmation_code) from public.reservations) = array['SHARE'], 'private bookings are erased on leaving');
+select t.ok((select array_agg(private.unseal(sealed) ->> 'confirmation_code') from public.reservations) = array['SHARE'], 'private bookings are erased on leaving');
+update public.reservations set sealed = 'broken';
+set role authenticated;
+select t.login('owner');
+select t.ok((select count(*) = 1 and bool_and(confirmation_code is null) from public.trip_reservations((select id from t.v where k='trip'))), 'a damaged booking does not break the list');
+reset role;
 
 -- signed out
 set role anon;
@@ -150,6 +169,7 @@ select t.denied('select * from public.' || x, 'signed out: no ' || x)
   from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations','trip_covers']) x;
 select t.denied('select public.create_trip(''x'',''2030-01-01'',''2030-01-02'')', 'signed out: cannot create trips');
 select t.denied('select public.accept_invite(''x'')', 'signed out: cannot join');
+select t.denied('select * from public.trip_reservations(gen_random_uuid())', 'signed out: cannot read booking codes');
 reset role;
 
 set role authenticated;
