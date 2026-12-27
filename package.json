@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:db": "supabase/tests/run.sh"
+    "test:db": "supabase/tests/run.sh",
+    "test:fn": "tsc -p supabase/functions && node --test supabase/functions/*/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",

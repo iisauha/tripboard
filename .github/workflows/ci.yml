@@ -24,6 +24,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm audit signatures
       - run: npm run build
+      - run: npm run test:fn
       - run: npm run test:db
       - if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

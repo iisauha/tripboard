@@ -35,7 +35,8 @@ export function useTripData(id: string | undefined) {
       supabase.from('trip_members').select('user_id, role, profiles(display_name)').eq('trip_id', id).order('joined_at').overrideTypes<Member[], { merge: false }>(),
       supabase.from('items').select('id, kind, status, title, notes, address, url, day, start_time, plan, cost_per_person, currency')
         .eq('trip_id', id).order('start_time', { nullsFirst: false }).order('position').order('created_at').overrideTypes<Item[], { merge: false }>(),
-      supabase.from('flights').select('item_id, flight_number, from_airport, to_airport, departs_at, arrives_at, from_time_zone, to_time_zone')
+      // Every column, so the page still loads if the app goes live before a new column does.
+      supabase.from('flights').select('*')
         .eq('trip_id', id).order('departs_at').overrideTypes<Flight[], { merge: false }>(),
     ])
     if (t.error || m.error || i.error || f.error) return setFailed(true)

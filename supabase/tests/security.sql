@@ -94,6 +94,41 @@ select t.touches('update public.items set title=''hacked''', 0, 'viewer cannot e
 select t.touches('delete from public.items', 0, 'viewer cannot delete');
 select t.denied(format('insert into public.items (trip_id,title) values (%L,''x'')', id), 'viewer cannot add') from t.v where k='trip';
 
+-- flight lookup: only the server role gets in, and the limits hold
+select t.login('viewer');
+select t.denied('select * from public.flight_lookups', 'saved lookups are not readable');
+select t.denied('select * from public.flight_lookup_calls', 'lookup history is not readable');
+select t.denied('insert into public.flight_lookups values (''XX1'', ''2030-06-05'', ''[]'')', 'saved lookups cannot be faked');
+select t.denied('delete from public.flight_lookup_calls', 'the usage count cannot be reset');
+select t.denied('select public.begin_flight_lookup(auth.uid(), auth.uid(), ''XX1'', ''2030-06-05'')', 'lookups only start through the function');
+select t.denied('select public.save_flight_lookup(''XX1'', ''2030-06-05'', ''[]'')', 'results only come from the function');
+reset role;
+create function t.look(who text, num text, d date default '2030-06-05') returns text language sql as $$
+  select public.begin_flight_lookup((select id from t.v where k = who), (select id from t.v where k = 'trip'), num, d) ->> 'state'
+$$;
+grant usage on schema t to service_role; grant all on t.v to service_role;
+set role service_role;
+select t.ok(t.look('outsider', 'XX1') = 'denied', 'outsider cannot look up a flight');
+select t.ok(t.look('viewer', 'XX1') = 'denied', 'viewer cannot use up lookups');
+select t.ok(public.begin_flight_lookup(null, null, 'XX1', '2030-06-05') ->> 'state' = 'denied', 'missing user is refused');
+select t.ok(not exists (select 1 from public.flight_lookup_calls), 'refusals do not use up lookups');
+select t.ok(t.look('editor', 'XX1') = 'go', 'editor can look up a flight');
+select public.save_flight_lookup('XX1', '2030-06-05', '[{"from":"JFK"}]');
+select t.ok(t.look('owner', 'XX1') = 'cached', 'a repeat uses the saved answer');
+select t.ok((select count(*) from public.flight_lookup_calls) = 1, 'a saved answer costs nothing');
+update public.flight_lookups set fetched_at = now() - interval '4 days';
+select t.ok(t.look('owner', 'XX1') = 'go', 'an old answer is looked up again');
+update public.flight_lookups set fetched_at = now() - interval '8 days';
+select t.look('owner', 'XX2');
+select t.ok(not exists (select 1 from public.flight_lookups), 'answers are erased after 7 days');
+insert into public.flight_lookup_calls (user_id) select id from t.v, generate_series(1, 14) where k = 'editor';
+select t.ok(t.look('editor', 'XX3') = 'limit', 'daily limit per person');
+select t.ok(t.look('owner', 'XX3') = 'go', 'one person at the limit does not block others');
+insert into public.flight_lookup_calls (called_at) select now() - interval '10 days' from generate_series(1, 180);
+select t.ok(t.look('owner', 'XX4') = 'limit', 'monthly limit for everyone');
+reset role;
+set role authenticated;
+
 -- outsider with a trip of their own
 select t.login('outsider');
 insert into t.v (k, id) values ('trip2', public.create_trip('Mine', '2030-03-01', '2030-03-02'));
@@ -127,7 +162,7 @@ select t.ok((select array_agg(confirmation_code) from public.reservations) = arr
 set role anon;
 select set_config('request.jwt.claims', '', false);
 select t.denied('select * from public.' || x, 'signed out: no ' || x)
-  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations']) x;
+  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations','flight_lookups','flight_lookup_calls']) x;
 select t.denied('select public.create_trip(''x'',''2030-01-01'',''2030-01-02'')', 'signed out: cannot create trips');
 select t.denied('select public.accept_invite(''x'')', 'signed out: cannot join');
 reset role;
