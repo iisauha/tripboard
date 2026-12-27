@@ -203,7 +203,7 @@ test('a viewer sees the trip and no way to change it', async ({ page }) => {
   await fake(page, { items: [item({ title: 'Castle', start_time: '09:00:00' })] }, { role: 'viewer' })
   await open(page)
   await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
-  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to this day']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to Monday, Jun 3']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /Castle/ }).click()
   await expect(save(page)).toHaveCount(0)
   await expect(page.getByLabel('Name', { exact: true })).toBeDisabled()
@@ -256,6 +256,25 @@ test('a file that is not really a PDF is refused', async ({ page }) => {
   await save(page).click()
   await expect(sheet(page).getByRole('alert')).toContainText('Use a PDF or a photo')
   expect(db.writes).toHaveLength(0)
+})
+
+test('the day strip jumps to a day, follows the scroll, and each day opens its own map', async ({ page }) => {
+  const stops = ['2030-06-03', '2030-06-04', '2030-06-05'].flatMap((day) => Array.from({ length: 8 }, (_, n) =>
+    item({ title: `Stop ${n + 1}`, day, start_time: `${10 + n}:00:00`, address: `Street ${n}` })))
+  await fake(page, { items: stops })
+  await open(page)
+  const chosen = page.locator('.days [aria-pressed=true]')
+  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
+  await expect(page.locator('[data-day="2030-06-04"] h3').first()).toBeInViewport()
+  await page.locator('[data-day="2030-06-05"]').evaluate((el) => el.scrollIntoView())
+  await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
+
+  await page.getByRole('button', { name: 'Map of Tuesday, Jun 4' }).click()
+  await expect(page.locator('[data-day="2030-06-04"] .routelinks')).toBeInViewport()
+  await page.getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
+  await expect(page.locator('.routelinks')).toHaveCount(1) // the other one closed
+  await expect(page.locator('[data-day="2030-06-05"] h3').first()).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Map of Thursday, Jun 6' })).toHaveCount(0) // nothing to show there
 })
 
 test('a missing or closed trip explains itself', async ({ page }) => {

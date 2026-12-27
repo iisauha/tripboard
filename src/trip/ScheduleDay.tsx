@@ -102,10 +102,13 @@ export function ScheduleDay({ day: d, view, moment, hints, onRide, onHint, headi
 // Somewhere for the page to scroll to.
 const MarkedRow = ({ name, children }: { name: string; children: ReactNode }) => <><li className="anchor" data-moment={name} aria-hidden="true" />{children}</>
 
-export const DayHeading = ({ day, number, view, onAdd }: { day: Day; number: number; view: TripView; onAdd: () => void }) => (
+export const DayHeading = ({ day, number, view, map, onAdd }: {
+  day: Day; number: number; view: TripView; map?: { open: boolean; toggle: () => void }; onAdd: () => void
+}) => (
   <header className="dayhead">
     <h3>{longDay(day.day)}<small>{[number > 0 && `Day ${number}`, day.stay && `Sleeping at ${day.stay.title}`].filter(Boolean).join(' · ')}</small></h3>
-    {view.canEdit && view.days.includes(day.day) && <button className="more" aria-label={`Add to ${longDay(day.day)}`} onClick={onAdd}>Add</button>}
+    {map && <button className="mapbutton" aria-expanded={map.open} aria-label={`Map of ${longDay(day.day)}`} onClick={map.toggle}><Icon name="pin" />Map</button>}
+    {view.canEdit && view.days.includes(day.day) && <button className="round small" aria-label={`Add to ${longDay(day.day)}`} onClick={onAdd}><Icon name="plus" /></button>}
   </header>
 )
 
