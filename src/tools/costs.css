@@ -1,0 +1,10 @@
+/* Costs: every row is one line of name and at most one line under it. */
+.costs .name, .costs .name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.costs > ul > li:not(:has(button)) { display: flex; align-items: center; gap: .875rem; min-height: var(--row); font-weight: 500; }
+.costs b { flex: none; max-width: 60%; font-variant-numeric: tabular-nums; }
+.costs .open, .costline .open { color: var(--accent); }
+.costs .good, .costline .good { color: var(--good); }
+.costline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.costline b { font-size: 1.75rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.costline + .rows { margin-top: .5rem; }
+.sheetbody .splitway { margin-top: 1rem; }

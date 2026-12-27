@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+import { cost, fake, flight, FRIEND, item, ME, share, trip, TRIP } from './fake.ts'
 
 const LONG = `${'Verylongname'.repeat(8)} and then more ordinary words to wrap around`
 const open = (page: Page, tab = 'plan') => page.goto(`trip/${TRIP}?tab=${tab}`)
@@ -28,7 +28,7 @@ test('very long text never makes a screen too wide, or covers its buttons', asyn
     list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: LONG, done: false }],
     documents: [{ id: 'd', trip_id: TRIP, kind: 'note', title: LONG, visibility: 'shared', body: LONG, created_at: '2030-01-01T00:00:00Z' }],
     journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: LONG, visibility: 'shared' }],
-    expenses: [{ id: 'x', trip_id: TRIP, title: LONG, category: 'food', amount: 99999999, currency: 'USD', home_rate: 1, spent_on: '2030-06-03', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 99999999 }] }],
+    expenses: [cost(LONG, 99999999, [share(FRIEND, 99999999), share(ME, 0, 99999999)])],
     option_groups: [{ id: 'g', trip_id: TRIP, title: LONG, day: '2030-06-03', start_time: '19:00:00', chosen_item_id: null }],
   })
   await page.goto('')
@@ -262,7 +262,7 @@ test('an editor has no delete button', async ({ page }) => {
 test('an expense splits to the cent', async ({ page }) => {
   const db = await fake(page)
   await open(page, 'costs')
-  await page.getByRole('button', { name: 'Add expense' }).click()
+  await page.getByRole('button', { name: 'Add a cost' }).click()
   await page.getByLabel('What for').fill('Lunch')
   await page.getByLabel('Amount', { exact: true }).fill('10.01')
   await save(page).click()
@@ -270,6 +270,48 @@ test('an expense splits to the cent', async ({ page }) => {
   const { p_shares } = db.writes[0]!.body as { p_shares: Record<string, number> }
   expect(Object.values(p_shares).sort()).toEqual([5, 5.01])
   await expect(page.getByText('$10.01').first()).toBeVisible()
+})
+
+test('two people pay, the split is 70 to 30, and one payment settles it', async ({ page }) => {
+  const db = await fake(page, { expenses: [cost('Rail pass', 40, [share(ME, 20), share(FRIEND, 20)], { charged: false })] })
+  await open(page, 'costs')
+  await page.getByRole('button', { name: 'Add a cost' }).click()
+  await page.getByLabel('What for').fill('Hotel')
+  await page.getByLabel('Amount', { exact: true }).fill('200')
+  await page.getByLabel('Paid by').selectOption('Several people')
+  await page.getByLabel('You, paid').fill('150')
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('$250.00, not $200.00')
+  await page.getByLabel('Sam Sample, paid').fill('50')
+  await page.getByLabel('Split', { exact: true }).selectOption('By percent')
+  await page.getByLabel('You, percent').fill('30')
+  await save(page).click()
+  await expect(sheet(page).getByRole('alert')).toContainText('80, not 100')
+  await page.getByLabel('Sam Sample, percent').fill('70')
+  await save(page).click()
+  await expect(sheet(page)).toBeHidden()
+  expect(db.writes.at(-1)!.body).toMatchObject({ p_shares: { [ME]: 60, [FRIEND]: 140 }, p_paid: { [ME]: 150, [FRIEND]: 50 }, p_split_by: 'percent' })
+
+  // A cost not charged yet is in the total, but nobody owes for it.
+  await expect(page.getByRole('button', { name: /^Total/ })).toContainText('$240.00')
+  await expect(page.getByText('Sam owes you $90.00')).toBeVisible()
+  await page.getByRole('button', { name: /^Hotel/ }).click()
+  await sheet(page).getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Sam Sample, percent')).toHaveValue('70')
+  await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: /^Sam owes you/ }).click()
+  await sheet(page).getByRole('button', { name: 'Mark as paid' }).click()
+  await expect(page.getByText('All settled up')).toBeVisible()
+  expect(db.writes.at(-1)!.body).toMatchObject({ p_from: FRIEND, p_to: ME, p_amount: 90, p_close: true })
+})
+
+test('a viewer can look at a cost but not change it', async ({ page }) => {
+  await fake(page, { expenses: [cost('Hotel', 100, [share(ME, 50), share(FRIEND, 50, 100)])] }, { role: 'viewer' })
+  await open(page, 'costs')
+  await expect(page.getByRole('button', { name: 'Add a cost' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Hotel/ }).click()
+  await expect(sheet(page).getByRole('switch', { name: /^Charged/ })).toBeDisabled()
+  await expect(sheet(page).getByRole('button', { name: 'Edit' })).toHaveCount(0)
 })
 
 test('a file that is not really a PDF is refused', async ({ page }) => {
