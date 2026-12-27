@@ -66,6 +66,11 @@ export function DayCard({ view }: { view: TripView }) {
   const toMoment = () => pager.current?.go(schedule.find((d) => d.entries.some((e) => e.key === at))!.day, moment.now ? 'now' : 'next')
 
   const add = (d: string) => { show(d); view.open({ sheet: 'item', kind: 'activity' }) }
+  const openEvent = (id: string) => {
+    const to = findEvent(schedule, id)?.ride
+    if (to) setRide(to)
+    else setEventId(id)
+  }
   const loose = items.find((i) => i.id === eventId)
   const event = eventId ? findEvent(schedule, eventId) ?? (loose && { item: loose, way: {} }) : undefined
   const dayHints = hints.filter((h) => h.day === hintDay)
@@ -97,9 +102,9 @@ export function DayCard({ view }: { view: TripView }) {
         </>
       }}</DayPages>
       {booking && toBook.length > 0 && <Sheet title="Still to book" onClose={() => setBooking(false)}>
-        <ul className="rows">{toBook.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i, {}), status: null, when: i.day ? shortDay(i.day) : 'No day yet' }} onOpen={() => setEventId(i.id)} /></li>)}</ul></Sheet>}
+        <ul className="rows">{toBook.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i, {}), status: null, when: i.day ? shortDay(i.day) : 'No day yet' }} onOpen={() => openEvent(i.id)} /></li>)}</ul></Sheet>}
       {hintDay && dayHints.length > 0 && <HintSheet day={hintDay} hints={dayHints} view={view} onRide={setRide} onDone={() => void hidden.reload()} onClose={() => setHintDay(null)} />}
-      {event && <EventSheet event={event} view={view} onRide={setRide} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
+      {event && <EventSheet event={event} view={view} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
       {ride && <RideSheet view={view} {...ride} group={groups.rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
         onChanged={() => void groups.reload()} onClose={() => setRide(null)} />}
     </section>

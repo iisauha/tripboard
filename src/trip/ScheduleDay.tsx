@@ -76,7 +76,7 @@ export function ScheduleDay({ day: d, items, moment, onRide, onEvent }: {
 }) {
   if (!d.entries.length && !d.planB.length) return <p className="empty">Nothing planned yet.</p>
   // Every row opens the event it belongs to, so a landing opens its flight.
-  const open = (e: Entry) => e.type === 'ride' ? onRide(e) : onEvent(e.type === 'land' ? e.flight.item_id : e.type === 'layover' ? e.to.item_id : e.item.id)
+  const open = (e: Entry) => e.type === 'ride' ? onRide(e) : e.type === 'item' && e.ride ? onRide(e.ride) : onEvent(e.type === 'land' ? e.flight.item_id : e.type === 'layover' ? e.to.item_id : e.item.id)
   return (
     <>
       {d.entries.length > 0 && <ol className="timeline">{d.entries.map((e) => {

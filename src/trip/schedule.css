@@ -29,22 +29,25 @@
 ul.notes { list-style: disc; }
 .sheetbody ul.notes { padding-left: 2rem; }
 ul.notes li + li { margin-top: .25rem; }
-.sheetbody > button.wide { width: 100%; margin-bottom: 1.25rem; }
 .sheetbody > .attachments { margin: 1.25rem 0 0; }
 .editbar { position: sticky; bottom: 0; z-index: 2; margin: 1.25rem calc(-1 * var(--gutter)) calc(-1 * (var(--bottom) + 1.25rem)); padding: .75rem var(--gutter) calc(var(--bottom) + 1rem); background: var(--card); box-shadow: 0 -1px 0 var(--line); }
 .editbar button { width: 100%; min-height: 3rem; }
 
-/* Rides to and from the airport */
-.rides li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 .875rem; padding: .625rem 0; }
-.rides .name { font-weight: 600; }
-.rides .name small { font-weight: 400; }
-.rides .ridelinks { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.rides .ridelinks > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; background: none; color: var(--accent); font-size: .9375rem; font-weight: 600; text-decoration: none; }
-.rides .ridenote { grid-column: 2 / -1; font-size: .9375rem; overflow-wrap: anywhere; white-space: pre-wrap; }
-.rides .rideform { grid-column: 1 / -1; padding: .5rem 0 1rem; }
-.rideplace { display: flex; align-items: center; gap: .875rem; min-height: var(--row); }
-.rideplaces { display: grid; gap: .5rem; margin-bottom: .5rem; }
-.rideplaces > button { overflow-wrap: anywhere; }
-.buffer { margin: .5rem 0 1rem; }
+/* Getting somewhere: how, and where */
+.going { padding-left: .875rem; border-radius: .875rem; background: var(--field); }
+.toward { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 0; min-height: 2.75rem; font-size: .9375rem; }
+.toward + .toward { border-top: 1px solid var(--line); }
+.toward > span { color: var(--quiet); font-weight: 500; }
+.toward > select { min-height: 2.75rem; padding: .5rem 2.25rem .5rem 0; border: 0; background-color: transparent; font-weight: 600; }
+.toward > b { padding-right: .875rem; font-size: 1.0625rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.going:has(:focus-visible) { box-shadow: 0 0 0 3px rgb(10 132 255 / .2); }
+.toward > select:focus-visible { background-color: transparent; box-shadow: none; }
+.waylinks { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding: .125rem 0 .125rem 3.875rem; font-size: .9375rem; }
+.waylinks > * { padding: .375rem 0; overflow-wrap: anywhere; min-width: 0; }
+.waylinks > span { color: var(--quiet); }
+.waylinks > :is(a, button) { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: none; }
+.going ~ .placepicker { margin-top: .75rem; }
+.travel .part:last-child { border-bottom: 0; }
+.buffer { margin: .25rem 0 1rem; }
 
 @media (max-width: 350px) { .mapbutton span { display: none; } .mapbutton { width: 2.5rem; padding: 0; } }

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { cost, fake, flight, FRIEND, item, ME, share, trip, TRIP } from './fake.ts'
 
 const LONG = `${'Verylongname'.repeat(8)} and then more ordinary words to wrap around`
@@ -478,7 +478,7 @@ test.describe('far from the trip', () => {
   })
 })
 
-test('one tap picks a ride from the airport, and Google Maps gets the real place', async ({ page }) => {
+test('a ride from the airport is two short lists, and Google Maps gets the real place', async ({ page }) => {
   const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
   const stay = item({ kind: 'lodging', title: 'Sample flat', day: '2030-06-03', end_day: '2030-06-06', start_time: '15:00:00' })
   const museum = item({ kind: 'lodging', title: 'Other flat', day: '2030-06-06', address: 'Rua 9', lat: 38.7, lng: -9.1 })
@@ -489,32 +489,47 @@ test('one tap picks a ride from the airport, and Google Maps gets the real place
   await day.getByRole('button', { name: /Getting from LIS/ }).click()
   const rides = page.getByRole('dialog', { name: 'Getting from LIS' })
 
+  const [by, to] = ['By', 'To'].map((name) => rides.getByRole('combobox', { name, exact: true })) as [Locator, Locator]
   // The stay has no address yet, so nothing vague goes to Google.
-  await expect(rides.getByText('Sample flat')).toBeVisible()
+  await expect(to.locator('option:checked')).toHaveText('Sample flat')
   await expect(rides.getByRole('link', { name: /Google Maps/ })).toHaveCount(0)
   await expect(rides.getByRole('button', { name: 'Add address' })).toBeVisible()
-  await rides.getByRole('button', { name: 'Other flat' }).click()
-  const link = rides.getByRole('link', { name: 'Transit in Google Maps' })
-  await expect(link).toHaveAttribute('href', /origin=LIS\+airport&destination=38.7%2C-9.1&travelmode=transit/)
-
-  await rides.getByRole('button', { name: 'Pick Taxi or Uber' }).click()
-  await expect(rides.getByText('Picked')).toBeVisible()
-  await rides.getByRole('button', { name: 'Time and cost of Taxi or Uber' }).click()
+  await to.selectOption('Other flat')
+  await by.selectOption('Taxi or Uber')
+  const link = rides.getByRole('link', { name: 'Google Maps' })
+  await expect(link).toHaveAttribute('href', /origin=LIS\+airport&destination=38.7%2C-9.1&travelmode=driving/)
+  await rides.getByText('Time, cost and notes').click()
   await rides.getByLabel('Minutes').fill('35')
   await rides.getByRole('button', { name: 'Save' }).click()
-  await expect(rides.getByText('35 min')).toBeVisible()
+  await expect(rides.locator('.waylinks')).toContainText('35 min')
   await rides.getByRole('button', { name: 'Done' }).click()
   await expect(day.getByRole('button', { name: /Taxi or Uber to Other flat/ })).toContainText('35 min')
   await expect(day.getByRole('button', { name: /Getting from LIS/ })).toHaveCount(0)
   expect(db.tables.items!.filter((i) => i.option_group_id)).toHaveLength(1)
 
-  // Changing the mode swaps the row, and going back to the stay works too.
+  // The picked ride opens the same lists. The taxi keeps its time for whoever goes back to it.
   await day.getByRole('button', { name: /Taxi or Uber to/ }).click()
-  await sheet(page).getByRole('button', { name: 'Change ride' }).click()
-  await rides.getByRole('button', { name: 'Pick Transit' }).click()
-  await rides.getByRole('button', { name: 'Change', exact: true }).click()
-  await rides.getByRole('button', { name: "Use that day's stay" }).click()
+  await by.selectOption('Transit')
+  await expect(link).toHaveAttribute('href', /travelmode=transit/)
+  await expect(by.locator('option', { hasText: 'Taxi or Uber, 35 min' })).toHaveCount(1)
+  await to.selectOption('Sample flat')
   await expect(rides.getByText('No address yet', { exact: false })).toBeVisible()
   await rides.getByRole('button', { name: 'Done' }).click()
   await expect(day.getByRole('button', { name: /Transit to Sample flat/ })).toBeVisible()
+})
+
+test('how to get to an event is one short list, and minutes stay with the way they were for', async ({ page }) => {
+  const museum = item({ title: 'Museum', start_time: '10:00:00', travel_mode: 'walk', travel_minutes: 20, lat: 38.7, lng: -9.1 })
+  const db = await fake(page, { items: [item({ title: 'Breakfast', start_time: '09:00:00', lat: 38.71, lng: -9.12 }), museum] })
+  await open(page)
+  await shownDay(page).getByRole('button', { name: /Museum/ }).click()
+  const by = sheet(page).getByRole('combobox', { name: 'By', exact: true })
+  await expect(sheet(page).getByRole('region', { name: 'Getting there' })).toContainText('Breakfast')
+  await by.selectOption('Taxi')
+  await expect(sheet(page).getByRole('link', { name: 'Google Maps' })).toHaveAttribute('href', /travelmode=driving/)
+  const saved = () => db.tables.items!.find((i) => i.id === museum.id)
+  expect(saved()).toMatchObject({ travel_mode: 'taxi', travel_minutes: null })
+  await by.selectOption('Walk')
+  await expect(sheet(page).getByText('20 min walk')).toBeVisible()
+  expect(saved()).toMatchObject({ travel_mode: 'walk', travel_minutes: 20 })
 })

@@ -97,7 +97,7 @@ untrusted there.
   highlight slide with it; every date is drawn dark and light so none changes while it moves. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
-  `choose_option`. The other end is that day's
+  `choose_option`. How and where to are plain `select` lists, the same between events (`src/trip/Choice.tsx`). The other end is that day's
   stay, or the place saved in `place_*`. Google Maps gets its position or address, never just a name.
   Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
