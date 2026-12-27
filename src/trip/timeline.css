@@ -45,7 +45,6 @@ ul.notes li + li { margin-top: .25rem; }
 
 .itinerary .planb { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); }
 .fullday + .fullday { border-top: 1px solid var(--line); }
-.itinerary .fullday h3 { display: flex; justify-content: space-between; align-items: center; min-height: var(--row); padding: 0; }
 .itinerary footer { display: flex; justify-content: space-between; border-top: 1px solid var(--line); }
 .itinerary footer button { min-height: 3rem; }
 .daymapbox:not(:empty) { padding: 1rem 0 .5rem; border-top: 1px solid var(--line); }

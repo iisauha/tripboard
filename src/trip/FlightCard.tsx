@@ -90,11 +90,3 @@ export function NextFlight({ view }: { view: TripView }) {
   const next = nextOf(view.flights)
   return next ? <FlightCard f={next} view={view} /> : null
 }
-
-// The next flight already sits at the top.
-export function OtherFlights({ view }: { view: TripView }) {
-  const next = nextOf(view.flights)
-  const others = view.flights.filter((f) => f !== next)
-  if (!others.length) return null
-  return <section className="flights"><h2 className="over">{next ? 'Other flights' : 'Flights'}</h2>{others.map((f) => <FlightCard key={f.item_id} f={f} view={view} />)}</section>
-}
