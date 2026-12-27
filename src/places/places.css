@@ -16,3 +16,9 @@ button.route { max-width: 100%; overflow-wrap: anywhere; min-height: 2.75rem; ma
 .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trips li { position: relative; }
 .trips .credit { max-width: 60%; }
+/* The outer cover carries the mask and entrance, so photos can fade inside it. */
+.slides.cover > div > .cover { mask-image: none; animation: none; object-position: inherit; }
+.slides > div { position: absolute; inset: 0; object-position: inherit; }
+.arriving { animation: arrive 2.5s ease-in-out both; }
+@keyframes arrive { from { opacity: 0; } }
+.credit b { margin-right: .5em; font-weight: 600; }
