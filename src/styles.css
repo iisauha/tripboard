@@ -299,8 +299,9 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
    Hidden without display: none, so the photo doesn't settle in again each time. */
 @media (max-width: 999px) {
   /* A short photo, so the day gets most of the screen. The trip list still shows the flags. */
-  .hero { min-height: calc(var(--top) + 13rem); }
+  .hero { min-height: calc(var(--top) + 16rem); }
   .title { padding-top: calc(var(--top) + 3.75rem); }
+  .hero .cover { mask-image: linear-gradient(#000 calc(var(--top) + 4rem), rgb(0 0 0 / .5) calc(var(--top) + 8rem), transparent 98%); }
   .title h1 { font-size: 2.125rem; }
   .hero .flags { display: none; }
   .quick { padding: .75rem .5rem 1rem; }
