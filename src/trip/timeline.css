@@ -15,15 +15,16 @@
 /* A page per day, as wide as the card and as tall as the day. */
 .itinerary { overflow-anchor: none; }
 .tabpanel:has(> .itinerary) { align-content: start; }
-.pages { position: relative; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--pad)); }
-.page { flex: 0 0 100%; min-width: 0; min-height: 1px; padding: 0 var(--pad); scroll-snap-align: start; scroll-snap-stop: always; }
+.pages { position: relative; overflow: hidden; overflow: clip; touch-action: pan-y; margin: 0 calc(-1 * var(--pad)); }
+.track { display: flex; align-items: flex-start; will-change: transform; }
+.page { flex: 0 0 100%; min-width: 0; min-height: 1px; padding: 0 var(--pad); }
 .turn { display: flex; justify-content: space-between; margin-top: .5rem; border-top: 1px solid var(--line); }
 .turn button { gap: .25rem; min-height: 3rem; padding: 0; background: none; color: var(--quiet); font-size: .9375rem; font-weight: 500; }
 .turn button:hover:not(:disabled) { background: none; color: var(--ink); }
 .turn .after { flex-direction: row-reverse; }
 .turn .icon { width: 1.25rem; height: 1.25rem; }
 /* The first time, the page lifts a little to show there is another one. */
-@media (prefers-reduced-motion: no-preference) { .nudge > .page { animation: nudge .9s 1.2s var(--ease); } }
+@media (prefers-reduced-motion: no-preference) { .nudge .page { animation: nudge .9s 1.2s var(--ease); } }
 @keyframes nudge { 40% { transform: translateX(-2.5rem); } }
 .days button { flex: 1 0 calc(100% / var(--columns)); max-width: 4.5rem; scroll-snap-align: start; flex-direction: column; gap: 0; min-height: 3.25rem; padding: .375rem 0; font-size: .75rem; line-height: 1.3; font-weight: 500; color: var(--quiet); background: none; }
 .days b { font-size: 1.125rem; color: var(--ink); font-variant-numeric: tabular-nums; }

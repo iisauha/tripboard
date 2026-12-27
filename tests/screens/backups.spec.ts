@@ -21,6 +21,7 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
   const heights = await page.locator('.itinerary .timeline button').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height)))
   expect(new Set(heights).size, 'rows keep one height').toBe(1)
 
+  await page.getByRole('button', { name: 'Monday, Jun 3', exact: true }).click() // it opens on the flight's day
   await row(page, 'Dinner by the harbor').click()
   await expect(sheet(page)).toContainText("If it's full")
   await page.getByRole('button', { name: 'Swap in Tapas' }).click()

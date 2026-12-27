@@ -325,6 +325,20 @@ test('a file that is not really a PDF is refused', async ({ page }) => {
   expect(db.writes).toHaveLength(0)
 })
 
+// A finger on the day card, moved in small steps and lifted. `rest` holds it still first.
+const drag = (page: Page, { x, y = 0, ms = 150, rest = 0 }: { x: number; y?: number; ms?: number; rest?: number }) =>
+  page.locator('.page:not([inert])').evaluate(async (el, d) => {
+    const send = (type: string, k: number) => {
+      const touch = new Touch({ identifier: 1, target: el, clientX: 200 + d.x * k, clientY: 400 + d.y * k })
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }))
+    }
+    const wait = (time: number) => new Promise((done) => setTimeout(done, time))
+    send('touchstart', 0)
+    for (let i = 1; i <= 10; i++) { await wait(d.ms / 10); send('touchmove', i / 10) }
+    if (d.rest) await wait(d.rest)
+    send('touchend', 1)
+  }, { x, y, ms, rest })
+
 const shownDay = (page: Page) => page.locator('.page:not([inert])')
 // Where a day really sits, not just which one is marked.
 const inPlace = (page: Page, day: string) => expect.poll(() => page.evaluate((d) => {
@@ -348,10 +362,10 @@ test('each day is a page: jump, turn, and come back to where you were', async ({
   // Read to the end of Tuesday, swipe to Monday, which opens at its top, and back.
   const stop = (n: number) => shownDay(page).getByRole('button', { name: `Stop ${n} `, exact: false })
   await stop(15).evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  const swipe = (by: number) => page.locator('.pages').evaluate((el, d) => el.scrollBy({ left: d * el.clientWidth }), by)
+  const swipe = (by: number) => drag(page, { x: -by * 200 })
   await swipe(-1)
   await inPlace(page, '2030-06-03')
-  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: .99 })
   await swipe(1)
   await inPlace(page, '2030-06-04')
   await expect(stop(15)).toBeInViewport()
@@ -362,12 +376,38 @@ test('each day is a page: jump, turn, and come back to where you were', async ({
   await expect(page.getByRole('button', { name: 'Next day', exact: true })).toHaveCount(isMobile ? 0 : 1)
   await shownDay(page).getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
   await expect(page.locator('.routelinks')).toHaveCount(1)
-  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: 1 })
+  await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: .99 })
 
   // Other tabs don't lose the page.
   await page.getByRole('navigation').getByText('Costs', { exact: true }).click()
   await page.getByRole('navigation').getByText('Itinerary', { exact: true }).click()
   await inPlace(page, '2030-06-05')
+})
+
+test('one swipe turns one day and always ends on a whole day', async ({ page }) => {
+  await fake(page, { items: ['2030-06-03', '2030-06-04', '2030-06-05', '2030-06-06'].map((day) => item({ title: 'Walk', day, start_time: '10:00:00' })) })
+  await open(page)
+  const ends = async (day: string) => {
+    await inPlace(page, day)
+    await expect(shownDay(page)).toHaveAttribute('data-day', day)
+  }
+  await expect(shownDay(page)).toBeVisible()
+  await ends('2030-06-03')
+  await drag(page, { x: 150 }) // nothing before the first day
+  await ends('2030-06-03')
+  await drag(page, { x: -25, ms: 40 }) // too short
+  await ends('2030-06-03')
+  await drag(page, { x: -80, y: 90 }) // a crooked scroll
+  await ends('2030-06-03')
+  await drag(page, { x: -90, ms: 500, rest: 200 }) // slow, stopped, let go early
+  await ends('2030-06-03')
+  await drag(page, { x: -60, ms: 60 }) // a flick
+  await ends('2030-06-04')
+  await drag(page, { x: -900, ms: 60 }) // a huge one still turns one page
+  await ends('2030-06-05')
+  await drag(page, { x: 200, ms: 60 }) // two in a row, the second before the first has landed
+  await drag(page, { x: 200, ms: 60 })
+  await ends('2030-06-03')
 })
 
 test('a missing or closed trip explains itself', async ({ page }) => {

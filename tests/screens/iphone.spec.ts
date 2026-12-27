@@ -11,7 +11,7 @@ const spills = (page: Page) => page.evaluate(() => {
   const found = new Set<string>()
   for (const e of document.querySelectorAll('body *')) {
     // The day strip, the days beside the open one and the city filter wait off screen on purpose. Covers are cropped on purpose.
-    if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg, .cover, .days, .pills, .page[inert]')) continue
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.matches('.track') || e.closest('svg, .cover, .days, .pills, .page[inert]')) continue
     const box = e.getBoundingClientRect()
     if (box.width < 2 || box.height < 2) continue
     if (box.right > width + 1 || box.left < -1) found.add(`${name(e)} spans ${Math.round(box.left)} to ${Math.round(box.right)} of ${width}`)
@@ -24,7 +24,7 @@ const spills = (page: Page) => page.evaluate(() => {
   return [...found]
 })
 // The open day fills the card once its page has stopped.
-const atRest = (page: Page) => expect.poll(() => page.locator('.page:not([inert])').evaluate((e) => Math.round(e.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left))).toBe(0)
+const atRest = (page: Page) => expect.poll(() => page.locator('.page:not([inert])').evaluate((e) => Math.round(e.getBoundingClientRect().left - e.closest('.pages')!.getBoundingClientRect().left))).toBe(0)
 const clean = async (page: Page, where: string) => expect(await spills(page), where).toEqual([])
 
 // Lengths like the ones real trips have: long hotel names, checked flights, full addresses.
@@ -69,21 +69,24 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
     await page.getByRole('button', { name: 'New trip' }).click()
     await clean(page, 'New trip')
 
-    for (const tab of ['Itinerary', 'Costs', 'Documents']) {
+    const opened = new Set<string>()
+    for (const [tab, day] of [['Itinerary', 'Tuesday, Jun 4'], ['Itinerary', 'Monday, Jun 3'], ['Itinerary', 'Wednesday, Jun 5'], ['Costs'], ['Documents']] as const) {
       await page.goto(`trip/${TRIP}?tab=${tab === 'Itinerary' ? 'plan' : tab.toLowerCase()}`)
       await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
       if (tab === 'Itinerary') {
-        await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
-        await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
+        await page.getByRole('button', { name: day!, exact: true }).click()
+        if (day === 'Tuesday, Jun 4') await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
         await atRest(page)
       }
       await clean(page, tab)
       // Then every sheet the tab can open. The trip's own buttons are the same on each tab.
       const area = tab === 'Itinerary' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
-      const names = await area.getByRole('button').evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') ?? e.textContent!.trim()))
+      const names = await area.getByRole('button').evaluateAll((all) => all.filter((e) => e.checkVisibility() && !e.closest('[inert]')).map((e) => e.getAttribute('aria-label') ?? e.textContent!.trim()))
       for (const name of new Set(names)) {
+        if (opened.has(`${tab} ${name}`)) continue
+        opened.add(`${tab} ${name}`)
         if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Itinerary|Costs|Documents)$/.test(name)) continue
-        const button = page.getByRole('button', { name, exact: true }).first()
+        const button = page.getByRole('button', { name, exact: true }).and(page.locator('button:not([inert] *)')).first()
         if (!await button.isVisible()) continue
         await button.click()
         const sheet = page.getByRole('dialog')
