@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fake, flight, FRIEND, item, ME, trip, TRIP } from './fake.ts'
+
+test.skip(({ isMobile }) => !isMobile, 'Phone sizes only')
+
+// Everything that pokes out of the screen, or out of the card or sheet it sits in. Checks
+// each element, because a page that hides its overflow would still cut the text off.
+const spills = (page: Page) => page.evaluate(() => {
+  const width = document.documentElement.clientWidth
+  const name = (e: Element) => `${e.tagName.toLowerCase()}.${(e.getAttribute('class') ?? '').replaceAll(' ', '.')}`
+  const found = new Set<string>()
+  for (const e of document.querySelectorAll('body *')) {
+    // The day strip and city filter scroll sideways on purpose. Covers are cropped on purpose.
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg, .cover, .days, .pills')) continue
+    const box = e.getBoundingClientRect()
+    if (box.width < 2 || box.height < 2) continue
+    if (box.right > width + 1 || box.left < -1) found.add(`${name(e)} spans ${Math.round(box.left)} to ${Math.round(box.right)} of ${width}`)
+    const holder = e.matches('dialog') ? null : e.closest('.flightcard, .card, dialog')
+    const edge = holder?.getBoundingClientRect()
+    if (edge && (box.right > edge.right + 1 || box.left < edge.left - 1)) found.add(`${name(e)} leaves its ${name(holder!)}`)
+    // Safari zooms in when a field with smaller text is tapped.
+    if (e.matches('input:not([type=file], [type=radio], [type=checkbox]), select, textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) found.add(`${name(e)} makes an iPhone zoom in`)
+  }
+  return [...found]
+})
+const clean = async (page: Page, where: string) => expect(await spills(page), where).toEqual([])
+
+// Lengths like the ones real trips have: long hotel names, checked flights, full addresses.
+async function realTrip(page: Page) {
+  const f = item({ kind: 'flight', title: 'JFK to BCN', day: '2030-06-03', start_time: '19:05:00' })
+  const back = item({ kind: 'flight', title: 'BCN to JFK', day: '2030-06-11', start_time: '10:20:00' })
+  const conn = item({ kind: 'flight', title: 'MAD to LIS', day: '2030-06-04', start_time: '12:20:00' })
+  const hotel = item({ kind: 'lodging', title: 'Hotel Gran Sample Plaza Catalunya & Spa', day: '2030-06-04', start_time: '15:00:00', address: 'Carrer de la Diputació 246, Eixample, 08007 Barcelona, Spain', status: 'booked', notes: 'Confirmation needed at the desk. Breakfast from 7 to 10:30.' })
+  const long = 'Meet the guide by the fountain in front of the main entrance and bring the printed voucher, then walk down through the old town'
+  await fake(page, {
+    trips: [trip({ title: 'Barcelona, Madrid and the Costa Brava', end_date: '2030-06-11', countries: ['ES', 'PT', 'FR'] })],
+    items: [f, back, conn, hotel,
+      item({ title: 'Basílica de la Sagrada Família with towers', day: '2030-06-04', start_time: '16:45:00', end_time: '18:15:00', reserved_time: '16:45:00', status: 'to_book', address: 'Carrer de Mallorca, 401, L’Eixample, 08013 Barcelona', notes: long, url: 'https://www.example.com/tours/barcelona/sagrada-familia-priority-access/d562-5674SAGRADA?mcid=56757&utm_source=share', links: ['https://tickets.example.org/en/barcelona/very/long/path/that/keeps/going'], cost_per_person: 129.5, currency: 'EUR', cost_estimated: true, travel_mode: 'transit', travel_minutes: 95, travel_note: 'Take the L2 from Passeig de Gràcia toward Badalona Pompeu Fabra', lat: 41.4, lng: 2.17 }),
+      item({ title: 'Tapas crawl', day: '2030-06-04', start_time: '21:00:00', end_time: '00:30:00', travel_mode: 'walk', travel_minutes: 20, optional: true, lat: 41.38, lng: 2.18 }),
+      item({ title: 'Museu Picasso', day: '2030-06-04', plan: 'B' }), item({ title: 'Montserrat day trip', day: null, notes: long })],
+    flights: [
+      flight(f.id, { flight_number: 'DL 168', from_airport: 'JFK', to_airport: 'BCN', to_time_zone: 'Europe/Madrid', departs_at: '2030-06-03T23:05:00Z', arrives_at: '2030-06-04T06:35:00Z', from_terminal: '4', to_terminal: '1', live_status: 'Expected', status_checked_at: '2029-12-27T19:54:00Z' }),
+      flight(conn.id, { flight_number: 'IB3118', from_airport: 'MAD', to_airport: 'LIS', from_time_zone: 'Europe/Madrid', departs_at: '2030-06-04T10:20:00Z', arrives_at: '2030-06-04T11:40:00Z', from_terminal: '4S', to_terminal: '1', live_status: 'Delayed', status_checked_at: '2029-12-27T19:54:00Z', expected_departs_at: '2030-06-04T12:20:00Z', expected_arrives_at: '2030-06-04T13:40:00Z' }),
+      flight(back.id, { flight_number: 'DL 169', from_airport: 'BCN', to_airport: 'JFK', from_time_zone: 'Europe/Madrid', to_time_zone: 'America/New_York', departs_at: '2030-06-11T08:20:00Z', arrives_at: '2030-06-11T17:15:00Z', live_status: 'CanceledUncertain', status_checked_at: '2029-12-27T19:54:00Z' })],
+    trip_cities: ['Barcelona', 'San Sebastián / Donostia', 'Palma de Mallorca'].map((name, n) => ({ id: `c${n}`, trip_id: TRIP, name, position: n, time_zone: 'Europe/Madrid', arrive_on: `2030-06-0${4 + n * 2}`, leave_on: `2030-06-0${6 + n}` })),
+    trip_lists: [{ id: 'l', trip_id: TRIP, title: 'Packing for the beach and the mountains', visibility: 'shared' }],
+    list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: 'European plug adapters, two per person, plus the charging bricks', done: false }],
+    documents: [{ id: 'd', trip_id: TRIP, item_id: f.id, kind: 'note', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'private', body: long, created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
+    journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: long, visibility: 'shared', user_id: ME }],
+    expenses: [{ id: 'x', trip_id: TRIP, title: 'Dinner at the restaurant on the harbor', category: 'food', amount: 1284.55, currency: 'EUR', home_rate: 1.0862, spent_on: '2030-06-04', paid_by: ME, expense_shares: [{ user_id: FRIEND, amount: 642.28 }, { user_id: ME, amount: 642.27 }] }],
+    option_groups: [{ id: 'g', trip_id: TRIP, title: 'Which cooking class on Thursday evening?', day: '2030-06-06', start_time: '19:00:00', chosen_item_id: null }],
+  })
+}
+
+for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] as const) {
+  test(`nothing spills off a phone ${width} wide, on any tab or sheet`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width, height })
+    await realTrip(page)
+    await page.goto('')
+    await expect(page.locator('.trips strong')).toBeVisible()
+    await clean(page, 'Your trips')
+    await page.getByRole('button', { name: 'New trip' }).click()
+    await clean(page, 'New trip')
+
+    for (const tab of ['Plan', 'Ideas', 'Costs', 'Documents', 'Journal']) {
+      await page.goto(`trip/${TRIP}?tab=${tab.toLowerCase()}`)
+      await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
+      if (tab === 'Plan') await expect(page.getByText('Now leaves').first()).toBeVisible()
+      await clean(page, tab)
+      // Then every sheet the tab can open. The trip's own buttons are the same on each tab.
+      const area = tab === 'Plan' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
+      const names = await area.getByRole('button').evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') ?? e.textContent!.trim()))
+      for (const name of new Set(names)) {
+        if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Plan|Ideas|Costs|Documents|Journal)$/.test(name)) continue
+        const button = page.getByRole('button', { name, exact: true }).first()
+        if (!await button.isVisible()) continue
+        await button.click()
+        const sheet = page.getByRole('dialog')
+        if (!await sheet.count()) continue
+        await sheet.locator('details').evaluateAll((all) => all.forEach((e) => { (e as HTMLDetailsElement).open = true }))
+        await clean(page, `${tab}, ${name}`)
+        await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+        await expect(sheet).toHaveCount(0)
+        await page.waitForFunction(() => !(history.state as { sheet?: boolean } | null)?.sheet)
+      }
+    }
+  })
+}
