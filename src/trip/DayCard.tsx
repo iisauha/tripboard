@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Badge } from '../Icon'
 import { DayMap } from '../maps/DayMap'
 import { DayRoute } from '../maps/DayRoute'
+import { CityHead } from '../places/CityHead'
 import { longDay, weekdayOf } from '../time'
 import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
@@ -49,10 +50,11 @@ export function DayCard({ view }: { view: TripView }) {
           {weekdayOf(d)}<b>{Number(d.slice(8))}</b></button>)}
       </div>}
       {all
-        ? days.map((d) => <section key={d} className="fullday">
+        ? days.map((d, i) => <section key={d} className="fullday">
+          <CityHead day={d} after={days[i - 1]} view={view} />
           <h3><span>{longDay(d)}</span>{canEdit && <button className="more" aria-label={`Add to ${longDay(d)}`} onClick={() => add(d)}>Add</button>}</h3>
           <Day day={d} view={view} /></section>)
-        : <Day day={day} view={view} map />}
+        : <><CityHead day={day} view={view} /><Day day={day} view={view} map /></>}
       <footer>
         {canEdit && !all && <button className="more" onClick={() => add(day)}>Add to this day</button>}
         {days.length > 1 && <button className="more" onClick={() => setAll(!all)}>{all ? 'See one day' : 'See all days'}</button>}

@@ -229,11 +229,11 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
 .home > header { display: flex; justify-content: space-between; align-items: center; }
 .trips { display: grid; gap: 1rem; }
 .trips li { border-radius: 1.75rem; }
-.trips a { position: relative; display: grid; min-height: 17rem; border-radius: inherit; overflow: hidden; text-decoration: none; box-shadow: 0 10px 28px rgb(20 32 34 / .22); transition: transform .2s var(--ease); }
+.trips a:not(.credit) { position: relative; display: grid; min-height: 17rem; border-radius: inherit; overflow: hidden; text-decoration: none; box-shadow: 0 10px 28px rgb(20 32 34 / .22); transition: transform .2s var(--ease); }
 .trips a:active { transform: scale(.98); }
 .trips a > span { position: relative; align-self: end; display: grid; justify-items: center; gap: .125rem; padding: 5rem 1.25rem 1.25rem; font-size: .9375rem; text-align: center; background: linear-gradient(transparent, rgb(9 28 34 / .78) 62%); }
 .trips strong { font: 400 1.875rem/1.12 var(--display); overflow-wrap: anywhere; margin-bottom: .25rem; }
-.trips .credit { bottom: .5rem; right: .75rem; }
+.trips .credit { top: .75rem; right: .75rem; }
 .blank { min-height: 17rem; background: linear-gradient(100deg, rgb(255 255 255 / .1) 40%, rgb(255 255 255 / .2) 50%, rgb(255 255 255 / .1) 60%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .home > .primary { min-height: 3.25rem; border-radius: 1.125rem; }

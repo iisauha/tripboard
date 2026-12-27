@@ -24,5 +24,6 @@ const zones: Record<string, string> = {
 const airports = new Map(Object.entries(zones).flatMap(([zone, list]) =>
   list.split(',').map((a) => [a.slice(0, 3), { city: a.slice(4), zone }] as const)))
 
+export const airportCities = [...airports.values()]
 export const airport = (code: string) => airports.get(code.toUpperCase())
 export const allZones = Intl.supportedValuesOf('timeZone')
