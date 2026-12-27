@@ -7,4 +7,3 @@
 .costline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
 .costline b { font-size: 1.75rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .costline + .rows { margin-top: .5rem; }
-.sheetbody .splitway { margin-top: 1rem; }

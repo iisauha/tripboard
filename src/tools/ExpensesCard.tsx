@@ -101,16 +101,11 @@ export function ExpensesCard({ view }: { view: TripView }) {
           const { text, tone } = standing(view, e, show)
           return <li key={e.id}><button onClick={() => setPanel({ cost: e.id })}><Badge name={iconOf(e.category)} />
             <span className="name">{e.title}<small className={tone}>{text}</small></span><span className="when">{show(inHome(e))}</span></button></li>
-        })}</ul> : <p className="empty">Add what's been paid, and what's still to come.</p>}
+        })}</ul> : <p className="empty">No costs yet.</p>}
       </section>
 
-      {spent.size > 0 && <section className="card costs">
-        <header><Badge name="people" /><h2>Spent so far</h2></header>
-        <ul>{[...spent].map(([who, n]) => <li key={who}><span className="name">{nameOf(view, who || null)}</span><span className="when">{show(n)}</span></li>)}</ul>
-      </section>}
-
       {opened && <CostSheet view={view} cost={opened} show={show} onEdit={() => setPanel({ edit: opened })} onChanged={reload} onClose={close} />}
-      {panel === 'total' && <TotalSheet costs={costs} planned={planned} toPay={toPay} budget={budget} canEdit={canEdit} show={show} onBudget={() => setPanel('budget')} onClose={close} />}
+      {panel === 'total' && <TotalSheet view={view} spent={spent} costs={costs} planned={planned} toPay={toPay} budget={budget} canEdit={canEdit} show={show} onBudget={() => setPanel('budget')} onClose={close} />}
       {panel === 'budget' && <BudgetForm view={view} budget={budget} onClose={close} onSaved={() => { close(); void budgets.reload() }} />}
       {panel === 'payments' && <PaymentsSheet view={view} payments={payments} show={show} onChanged={reload} onClose={close} />}
       {panel && typeof panel === 'object' && 'debt' in panel && <DebtSheet view={view} debt={panel.debt} rows={rows} last={debts.length === 1} show={show} onSaved={done} onFailed={reload} onClose={close} />}
@@ -148,16 +143,16 @@ function CostSheet({ view, cost, show, onEdit, onChanged, onClose }: {
       <ul className="rows">
         <li><label className="inline"><input type="checkbox" role="switch" checked={cost.charged} disabled={busy || !canEdit}
           onChange={(e) => void tick({ charged: e.target.checked, settled: false })} />
-          <span className="name">Charged<small>Off while it's still to pay</small></span></label></li>
+          <span className="name">Charged</span></label></li>
         {cost.charged && (owed || cost.settled) && <li><label className="inline"><input type="checkbox" role="switch" checked={cost.settled} disabled={busy || !canEdit}
           onChange={(e) => void tick({ charged: true, settled: e.target.checked })} />
-          <span className="name">Settled<small>On once this cost is paid back</small></span></label></li>}
+          <span className="name">Settled</span></label></li>}
       </ul>
       {error && <p role="alert" className="error">{error}</p>}
       <h3 className="over">{HOW[cost.split_by]}</h3>
       <ul className="rows">{people.map((s, i) => (
         <li key={s.user_id ?? i}><span className="name">{nameOf(view, s.user_id)}
-          <small>{Number(s.paid) > 0 ? `${cost.charged ? 'Paid' : 'Paying'} ${show(Number(s.paid), cost.currency)}` : cost.charged ? 'Paid nothing' : 'Paying nothing'}</small></span>
+          {Number(s.paid) > 0 && <small>{cost.charged ? 'Paid' : 'Paying'} {show(Number(s.paid), cost.currency)}</small>}</span>
           <span className="when">{show(Number(s.amount), cost.currency)}{s.weight !== null && cost.split_by !== 'equal' && ` (${Number(s.weight)}${cost.split_by === 'percent' ? '%' : Number(s.weight) === 1 ? ' share' : ' shares'})`}</span></li>
       ))}</ul>
       {canEdit && <div className="actions"><button className="primary" onClick={onEdit}>Edit</button></div>}
@@ -183,11 +178,9 @@ function DebtSheet({ view, debt, rows, last, show, onSaved, onFailed, onClose }:
   return (
     <Sheet title={owes(view, debt)} onClose={onClose}>
       <p className="costline"><b>{show(debt.amount)}</b></p>
-      <p className="lead">This is what's left after everything each person has paid. Pay it however you like, such as with Venmo, then mark it here.
-        {last ? ' That settles every open cost.' : ''}</p>
       {error && <p role="alert" className="error">{error}</p>}
       {!isHere(debt.from) || !isHere(debt.to)
-        ? <p className="hint">Someone here has left the trip. Open each cost and turn on Settled instead.</p>
+        ? <p className="hint">Someone left the trip. Mark each cost settled instead.</p>
         : view.canEdit && <div className="actions"><button className="primary" disabled={busy} onClick={() => void pay()}>{busy ? 'Saving…' : 'Mark as paid'}</button></div>}
     </Sheet>
   )
@@ -212,13 +205,12 @@ function PaymentsSheet({ view, payments, show, onChanged, onClose }: { view: Tri
           {view.canEdit && <button className={confirming === e.id ? 'danger' : undefined} disabled={busy} onClick={() => void undo(e.id)}>{confirming === e.id ? 'Sure?' : 'Undo'}</button>}</li>
       })}</ul>
       {error && <p role="alert" className="error">{error}</p>}
-      {view.canEdit && <p className="hint">Undo removes the payment and opens the costs it settled again.</p>}
     </Sheet>
   )
 }
 
-function TotalSheet({ costs, planned, toPay, budget, canEdit, show, onBudget, onClose }: {
-  costs: Expense[]; planned: Map<string, number>; toPay: number; budget: number; canEdit: boolean; show: Show; onBudget: () => void; onClose: () => void
+function TotalSheet({ view, spent, costs, planned, toPay, budget, canEdit, show, onBudget, onClose }: {
+  view: TripView; spent: Map<string, number>; costs: Expense[]; planned: Map<string, number>; toPay: number; budget: number; canEdit: boolean; show: Show; onBudget: () => void; onClose: () => void
 }) {
   const total = costs.reduce((s, e) => s + inHome(e), 0)
   return (
@@ -226,10 +218,12 @@ function TotalSheet({ costs, planned, toPay, budget, canEdit, show, onBudget, on
       <p className="costline"><b>{show(total)}</b></p>
       <ul className="rows">
         <li><span className="name">Charged</span><span className="when">{show(total - toPay)}</span></li>
-        <li><span className="name">Not charged yet</span><span className="when">{show(toPay)}</span></li>
-        {planned.size > 0 && <li><span className="name">Itinerary prices<small>Per person, not in the total</small></span>
+        {toPay > 0 && <li><span className="name">Not charged yet</span><span className="when">{show(toPay)}</span></li>}
+        {planned.size > 0 && <li><span className="name">Itinerary, per person</span>
           <span className="when">{[...planned].map(([c, n]) => show(n, c)).join(' + ')}</span></li>}
       </ul>
+      {spent.size > 0 && <><h3 className="over">Spent so far</h3>
+        <ul className="rows">{[...spent].map(([who, n]) => <li key={who}><span className="name">{nameOf(view, who || null)}</span><span className="when">{show(n)}</span></li>)}</ul></>}
       {costs.length > 0 && <><h3 className="over">By type</h3>
         <ul className="rows">{CATEGORIES.map(([c, label, icon]) => {
           const sum = costs.filter((e) => e.category === c).reduce((s, e) => s + inHome(e), 0)
@@ -253,9 +247,8 @@ function BudgetForm({ view, budget, onClose, onSaved }: { view: TripView; budget
   return (
     <Sheet title="Trip budget" onClose={onClose}>
       <form onSubmit={(e) => void submit(e)}>
-        <label>Budget for everyone together, in {home_currency}
-          <input name="amount" type="number" inputMode="decimal" min="0" max="999999999" step="0.01" defaultValue={budget || ''} /></label>
-        <p className="hint">Leave it empty for no budget.</p>
+        <label>Budget for everyone, {home_currency}
+          <input name="amount" type="number" inputMode="decimal" min="0" max="999999999" step="0.01" defaultValue={budget || ''} placeholder="None" /></label>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="actions"><button className="primary" disabled={busy}>Save</button></div>
       </form>

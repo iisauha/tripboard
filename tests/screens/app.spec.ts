@@ -270,7 +270,8 @@ test('an expense splits to the cent', async ({ page }) => {
   await page.getByLabel('Amount', { exact: true }).fill('10.01')
   await save(page).click()
   await expect(sheet(page)).toBeHidden()
-  const { p_shares } = db.writes[0]!.body as { p_shares: Record<string, number> }
+  const { p_shares, p_charged } = db.writes[0]!.body as { p_shares: Record<string, number>; p_charged: boolean }
+  expect(p_charged).toBe(true)
   expect(Object.values(p_shares).sort()).toEqual([5, 5.01])
   await expect(page.getByText('$10.01').first()).toBeVisible()
 })
@@ -286,7 +287,8 @@ test('two people pay, the split is 70 to 30, and one payment settles it', async 
   await save(page).click()
   await expect(sheet(page).getByRole('alert')).toContainText('$250.00, not $200.00')
   await page.getByLabel('Sam Sample, paid').fill('50')
-  await page.getByLabel('Split', { exact: true }).selectOption('By percent')
+  await sheet(page).locator('summary', { hasText: /^Split/ }).click()
+  await page.getByLabel('How to split').selectOption('By percent')
   await page.getByLabel('You, percent').fill('30')
   await save(page).click()
   await expect(sheet(page).getByRole('alert')).toContainText('80, not 100')
@@ -300,7 +302,7 @@ test('two people pay, the split is 70 to 30, and one payment settles it', async 
   await expect(page.getByText('Sam owes you $90.00')).toBeVisible()
   await page.getByRole('button', { name: /^Hotel/ }).click()
   await sheet(page).getByRole('button', { name: 'Edit' }).click()
-  await expect(page.getByLabel('Sam Sample, percent')).toHaveValue('70')
+  await expect(sheet(page).getByText('You 30%, Sam Sample 70%')).toBeVisible()
   await sheet(page).getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: /^Sam owes you/ }).click()
   await sheet(page).getByRole('button', { name: 'Mark as paid' }).click()
