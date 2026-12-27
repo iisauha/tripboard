@@ -3,6 +3,7 @@ import { allCountries, countryName, Cover } from '../Cover'
 import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
+import { DeleteTrip } from './DeleteTrip'
 import { shrinkPhoto } from './photo'
 import type { TripView } from './view'
 
@@ -67,6 +68,7 @@ export function EditTrip({ view, onClose, onSaved }: { view: TripView; onClose: 
         {error && <p role="alert" className="error">{error}</p>}
         <div className="actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>
+      {view.role === 'owner' && <DeleteTrip trip={trip} />}
     </Sheet>
   )
 }
