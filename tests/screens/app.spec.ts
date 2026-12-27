@@ -79,10 +79,9 @@ test('a very full trip opens and every day can be reached', async ({ page }) => 
     items: Array.from({ length: 450 }, (_, n) => item({ title: `Stop ${n}`, day: new Date(Date.UTC(2030, 5, 3 + (n % 90))).toISOString().slice(0, 10), start_time: '09:00:00' })),
   })
   await open(page)
-  await page.getByRole('button', { name: 'Saturday, Aug 31' }).click()
-  await expect(page.getByRole('button', { name: /Stop 89/ })).toBeVisible()
-  await page.getByRole('button', { name: 'See all days' }).click()
   await expect(page.getByRole('button', { name: /^Stop / })).toHaveCount(450)
+  await page.getByRole('button', { name: 'Saturday, Aug 31', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Stop 89/ })).toBeInViewport()
   await fits(page)
 })
 
@@ -131,7 +130,7 @@ test('a flight before the first day can be opened, and does not block editing th
   const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
   const db = await fake(page, { items: [f], flights: [flight(f.id)] })
   await open(page)
-  const details = page.getByRole('button', { name: 'Details of flight XX123' })
+  const details = page.getByRole('button', { name: 'Details of flight XX123' }).first()
   await details.evaluate((e) => e.scrollIntoView({ block: 'center' })) // clear of the tab bar
   await details.click()
   await expect(sheet(page).getByRole('button', { name: 'Delete' })).toBeVisible()
@@ -273,9 +272,9 @@ test.describe('far from the trip', () => {
     const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
     await fake(page, { items: [f, item({ title: 'Castle', start_time: '09:00:00' })], flights: [flight(f.id)] })
     await open(page)
-    await expect(page.locator('.days button').first()).toHaveAccessibleName('Monday, Jun 3')
-    await expect(page.locator('.flightcard')).toContainText('10:00 PM')
-    await expect(page.locator('.flightcard')).toContainText('Sunday, Jun 2')
+    await expect(page.locator('.days button').first()).toHaveAccessibleName('Sunday, Jun 2') // the flight leaves the evening before
+    await expect(page.locator('.flightcard').first()).toContainText('10:00 PM')
+    await expect(page.locator('.flightcard').first()).toContainText('Sunday, Jun 2')
     await expect(page.getByRole('button', { name: /Castle/ })).toContainText('9:00 AM')
   })
 })
