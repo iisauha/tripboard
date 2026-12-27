@@ -9,4 +9,4 @@ createdb "$db"
 trap 'dropdb --force "$db"' EXIT
 psql -qX -v ON_ERROR_STOP=1 -d "$db" -f stub.sql
 for f in ../migrations/*.sql; do psql -qX -1 -v ON_ERROR_STOP=1 -d "$db" -f "$f"; done
-psql -qXAt -v ON_ERROR_STOP=1 -d "$db" -f security.sql -f tools.sql 2>&1 | sed '/^$/d; s/^.*NOTICE:  //'
+psql -qXAt -v ON_ERROR_STOP=1 -d "$db" -f security.sql -f tools.sql -f journal.sql 2>&1 | sed '/^$/d; s/^.*NOTICE:  //'
