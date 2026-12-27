@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
 import { clock, clockIn, dayCount, longDay, shortDay } from '../time'
-import { sortDay } from '../trip/order'
-import { travelModes } from '../trip/Timeline'
+import { buildSchedule } from '../trip/schedule'
+import { length, travelModes } from '../trip/Timeline'
 import type { TripView } from '../trip/view'
 import { money } from './ExpensesCard'
 import { nameOf, useSave } from './live'
@@ -54,23 +54,27 @@ export function PrintTrip({ view, onClose }: { view: TripView; onClose: () => vo
 
 function Paper({ view, options }: { view: TripView; options: Options }) {
   const { trip, items, flights } = view
-  // A flight can leave before the first day or land after the last.
-  const days = [...new Set([...view.days, ...items.flatMap((i) => i.day ?? [])])].sort()
+  const days = buildSchedule({ days: view.days, items, flights })
   return (
     <div className="paper">
       <h1>{trip.title}</h1>
       <p>{longDay(trip.start_date)} to {longDay(trip.end_date)}, {dayCount(trip.start_date, trip.end_date)} days</p>
-      {days.map((d) => {
-        const stops = sortDay(items.filter((i) => i.day === d && (options.planB || i.plan === 'A')))
+      {days.map(({ day: d, entries, planB }) => {
+        const stops = [...entries, ...(options.planB ? planB : []).map((item) => ({ type: 'item' as const, item }))]
         if (!stops.length) return null
         return <section key={d}><h2>{longDay(d)}</h2>
-          <table><tbody>{[...stops.filter((i) => i.plan === 'A'), ...stops.filter((i) => i.plan === 'B')].map((i) => {
+          <table><tbody>{stops.map((e) => {
+            if (e.type === 'ride') return null
+            if (e.type === 'land') return <tr key={e.key}><td>{clockIn(e.flight.arrives_at, e.flight.to_time_zone)}</td><td><b>Land at {e.flight.to_airport}</b>, {e.flight.flight_number}{e.flight.to_terminal && `, terminal ${e.flight.to_terminal}`}</td></tr>
+            if (e.type === 'layover') return <tr key={e.key}><td></td><td>{length(e.minutes)} layover at {e.from.to_airport}</td></tr>
+            if (e.type === 'checkout') return <tr key={e.key}><td>{clock(e.item.end_time)}</td><td><b>Check out of {e.item.title}</b></td></tr>
+            const i = e.item
             const flight = flights.find((f) => f.item_id === i.id)
             const mode = travelModes.find(([m]) => m === i.travel_mode)?.[1]
             return <tr key={i.id}>
-              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : clock(i.start_time)}{!flight && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
-              <td><b>{i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
-                {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}</p>}
+              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : clock(i.start_time)}{!flight && i.kind !== 'lodging' && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
+              <td><b>{i.kind === 'lodging' ? `Check in: ${i.title}` : i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
+                {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}{flight.from_terminal && `. Leaves from terminal ${flight.from_terminal}`}</p>}
                 {i.reserved_time && <p>Reserved for {clock(i.reserved_time)}</p>}
                 {(mode || i.travel_minutes) && <p>Getting there: {[mode, i.travel_minutes && `${i.travel_minutes} min`, i.travel_note].filter(Boolean).join(', ')}</p>}
                 {i.address && <p>{i.address}</p>}

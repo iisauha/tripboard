@@ -1,0 +1,66 @@
+-- Break-in tests for airport rides, check-out dates and dismissed reminders. Runs after journal.sql.
+\set ON_ERROR_STOP on
+reset role;
+delete from public.trips;
+delete from t.v where k not in ('owner', 'editor', 'viewer', 'outsider');
+set role authenticated;
+select t.login('owner');
+insert into t.v (k, id) values ('trip', public.create_trip('Test trip', '2030-06-01', '2030-06-09'));
+reset role;
+insert into public.trip_members select t.id('trip'), t.id(r), r::public.trip_role from unnest(array['editor', 'viewer']) r;
+set role authenticated;
+select t.login('outsider');
+insert into t.v (k, id) values ('trip2', public.create_trip('Mine', '2030-06-01', '2030-06-09'));
+
+-- rides
+select t.login('editor');
+insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['flight', 'group', 'taxi', 'train', 'dinner']) x;
+insert into public.items (id, trip_id, title, kind, day) values (t.id('flight'), t.id('trip'), 'AAA to BBB', 'flight', '2030-06-01');
+insert into public.items (id, trip_id, title) values (t.id('dinner'), t.id('trip'), 'Dinner');
+insert into public.option_groups (id, trip_id, title, flight_item_id, leg, buffer_minutes, day, start_time)
+  values (t.id('group'), t.id('trip'), 'Getting to AAA', t.id('flight'), 'to_airport', 120, '2030-06-01', '14:00');
+insert into public.items (id, trip_id, title, kind, option_group_id, travel_mode, travel_minutes)
+  values (t.id('taxi'), t.id('trip'), 'Taxi', 'transport', t.id('group'), 'taxi', 40), (t.id('train'), t.id('trip'), 'Shuttle', 'transport', t.id('group'), 'shuttle', 55);
+select public.choose_option(t.id('group'), t.id('taxi'));
+select t.ok((select day = '2030-06-01' and start_time = '14:00' from public.items where id = t.id('taxi')), 'the picked ride lands on the schedule');
+select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''to_airport'')', t.id('trip'), t.id('flight')), 'one set of rides per end of a flight');
+select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id) values (%L,''x'',%L)', t.id('trip'), t.id('flight')), 'rides must say which end');
+select t.denied(format('insert into public.items (trip_id,title,travel_mode) values (%L,''x'',''rocket'')', t.id('trip')), 'unknown ways to travel are refused');
+select t.denied(format('insert into public.items (trip_id,title,kind,day,end_day) values (%L,''x'',''lodging'',''2030-06-03'',''2030-06-02'')', t.id('trip')), 'check-out cannot come before check-in');
+select t.login('viewer');
+select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip'), t.id('flight')), 'viewer cannot add rides');
+select t.login('outsider');
+select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip'), t.id('flight')), 'outsider cannot add rides');
+select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip2'), t.id('flight')), 'cannot tie rides to another trip''s flight through my own');
+
+-- reminders
+select t.login('editor');
+insert into public.hidden_hints (trip_id, hint) values (t.id('trip'), 'checkin:1');
+select t.login('viewer');
+select t.touches('select * from public.hidden_hints', 1, 'viewer sees what was dismissed');
+select t.denied(format('insert into public.hidden_hints values (%L,''x'')', t.id('trip')), 'viewer cannot dismiss');
+select t.touches('delete from public.hidden_hints', 0, 'viewer cannot bring a reminder back');
+select t.login('outsider');
+select t.touches('select * from public.hidden_hints', 0, 'outsider sees no dismissed reminders');
+select t.denied(format('insert into public.hidden_hints values (%L,''x'')', t.id('trip')), 'outsider cannot dismiss');
+select t.touches('delete from public.hidden_hints', 0, 'outsider cannot bring a reminder back');
+set role anon;
+select set_config('request.jwt.claims', '', false);
+select t.denied('select * from public.hidden_hints', 'signed out: no dismissed reminders');
+set role authenticated;
+
+-- deleting
+select t.login('editor');
+select t.touches(format('delete from public.items where id = %L', t.id('flight')), 1, 'editor can delete a flight that has rides');
+select t.ok((select array_agg(id) = array[t.id('dinner')] from public.items), 'its rides go with it, and nothing else does');
+select t.ok(not exists (select 1 from public.option_groups), 'and so does the comparison');
+insert into public.items (id, trip_id, title, kind) values (t.id('flight'), t.id('trip'), 'AAA to BBB', 'flight');
+insert into public.option_groups (id, trip_id, title, flight_item_id, leg) values (t.id('group'), t.id('trip'), 'Rides', t.id('flight'), 'to_airport');
+insert into public.items (trip_id, title, kind, option_group_id) values (t.id('trip'), 'Taxi', 'transport', t.id('group'));
+select t.login('owner');
+select t.touches(format('delete from public.trips where id = %L', t.id('trip')), 1, 'a trip with rides can be deleted');
+reset role;
+select t.ok(not exists (select 1 from public.items where trip_id = t.id('trip')), 'and nothing of it is left');
+select t.ok(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 'every table still has row-level security');
+select 'PASSED ' || last_value || ' checks' as result from t.passed;

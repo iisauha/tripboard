@@ -1,6 +1,4 @@
 .card.flightcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 1rem; padding: 1rem var(--pad) .25rem; }
-.flights { display: grid; }
-.flights .flightcard + .flightcard { margin-top: 1rem; }
 .flightcard .end { display: grid; align-content: start; color: var(--quiet); font-size: .9375rem; }
 .flightcard .end > span:first-child { color: var(--ink); }
 .flightcard strong { font-size: 1.75rem; line-height: 1.2; color: var(--ink); letter-spacing: -.02em; font-weight: 650; }

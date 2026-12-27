@@ -32,7 +32,11 @@ export function calendarFile(trip: Trip, items: Item[], flights: Flight[], now =
         `SUMMARY:${escape(`${flight.flight_number} ${flight.from_airport} to ${flight.to_airport}`)}`)
     } else {
       // No time zone on purpose: 9:00 means 9:00 wherever you are.
-      if (i.start_time) lines.push(`DTSTART:${compact(i.day!)}T${time(i.start_time)}`,
+      // A stay runs until check-out.
+      if (i.end_day && i.end_day > i.day!) lines.push(...(i.start_time && i.end_time
+        ? [`DTSTART:${compact(i.day!)}T${time(i.start_time)}`, `DTEND:${compact(i.end_day)}T${time(i.end_time)}`]
+        : [`DTSTART;VALUE=DATE:${compact(i.day!)}`, `DTEND;VALUE=DATE:${compact(nextDay(i.end_day))}`]))
+      else if (i.start_time) lines.push(`DTSTART:${compact(i.day!)}T${time(i.start_time)}`,
         // An end earlier than the start is after midnight.
         i.end_time ? `DTEND:${compact(i.end_time > i.start_time ? i.day! : nextDay(i.day!))}T${time(i.end_time)}` : 'DURATION:PT1H')
       else lines.push(`DTSTART;VALUE=DATE:${compact(i.day!)}`, `DTEND;VALUE=DATE:${compact(nextDay(i.day!))}`)

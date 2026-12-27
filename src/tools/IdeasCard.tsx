@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Badge, Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { clock, longDay, shortDay } from '../time'
-import { supabase, type Item, type Kind } from '../supabase'
+import { supabase, type Item, type Kind, type OptionGroup as Group } from '../supabase'
 import { ItemRow } from '../trip/ItemRow'
 import type { TripView } from '../trip/view'
 import { Unavailable } from './ExpensesCard'
@@ -10,7 +10,6 @@ import { asLink, field, nameOf, useRows, useSave } from './live'
 import './tools.css'
 
 type City = { id: string; name: string; time_zone: string; arrive_on: string | null; leave_on: string | null }
-type Group = { id: string; title: string; day: string | null; start_time: string | null; chosen_item_id: string | null }
 type Vote = { item_id: string; user_id: string }
 const KINDS: [Kind, string][] = [['food', 'Food'], ['activity', 'Activity'], ['lodging', 'Stay'], ['transport', 'Transport'], ['note', 'Note']]
 
@@ -110,16 +109,18 @@ function Cities({ view, cities, onChanged, onClose }: { view: TripView; cities: 
 // Several places competing for one slot. Everyone votes, an editor picks.
 export function VoteCard({ view }: { view: TripView }) {
   const { trip, items, canEdit, userId } = view
-  const groups = useRows<Group>(trip.id, 'option_groups', 'id, title, day, start_time, chosen_item_id', 'day')
+  const groups = useRows<Group>(trip.id, 'option_groups', '*', 'day')
+  // Rides to and from a flight are picked in the schedule.
+  const slots = groups.rows?.filter((g) => !g.flight_item_id)
   const votes = useRows<Vote>(trip.id, 'option_votes', 'item_id, user_id', 'created_at')
   const cities = useRows<City>(trip.id, 'trip_cities', 'id, name, time_zone, arrive_on, leave_on', 'arrive_on')
   const { busy, error, save } = useSave()
   const [panel, setPanel] = useState<'new' | Group | null>(null)
   const [reopened, setReopened] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  if (!groups.rows || !votes.rows) return groups.failed || votes.failed
+  if (!slots || !votes.rows) return groups.failed || votes.failed
     ? <Unavailable title="Decide together" icon="heart" retry={() => { void groups.reload(); void votes.reload() }} /> : null
-  if (!canEdit && !groups.rows.length) return null
+  if (!canEdit && !slots.length) return null
   const refresh = () => { void groups.reload(); void votes.reload(); view.reload() }
 
   async function vote(item: Item, mine: boolean) {
@@ -139,8 +140,8 @@ export function VoteCard({ view }: { view: TripView }) {
     <section className="card">
       <header><Badge name="heart" /><h2>Decide together</h2>
         {canEdit && <button className="cardicon add" aria-label="Add a decision" onClick={() => setPanel('new')}><Icon name="plus" /></button>}</header>
-      {groups.rows.length === 0 && <p className="empty">Can't pick a dinner spot? List the options and everyone votes.</p>}
-      {groups.rows.map((g) => {
+      {slots.length === 0 && <p className="empty">Can't pick a dinner spot? List the options and everyone votes.</p>}
+      {slots.map((g) => {
         const options = items.filter((i) => i.option_group_id === g.id)
         const winner = options.find((i) => i.id === g.chosen_item_id)
         const settled = winner && reopened !== g.id

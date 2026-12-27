@@ -26,6 +26,8 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
   const [confirming, setConfirming] = useState(false)
   const [day, setDay] = useState(item ? item.day ?? '' : openDay)
   const [time, setTime] = useState(hm(item?.start_time))
+  const [type, setType] = useState<Kind>(item?.kind ?? kind)
+  const [endDay, setEndDay] = useState(item?.end_day ?? '')
   const [end, setEnd] = useState(hm(item?.end_time))
   const [plan, setPlan] = useState(item?.plan ?? 'A')
   const [title, setTitle] = useState(item?.title ?? '')
@@ -37,6 +39,9 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     return saved.length ? saved : ['']
   })
 
+  const stay = type === 'lodging'
+  // Something added outside the trip's dates, such as a ride the night before, keeps its day.
+  const choices = day && !days.includes(day) ? [day, ...days].sort() : days
   const sameDay = (i: Item) => i.day === day && i.plan === plan
   const others = sortDay(items.filter((i) => sameDay(i) && i.id !== item?.id))
   const placeable = Boolean(day) && !time && others.length > 0
@@ -64,11 +69,13 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     const cost = text('cost')
     const minutes = text('minutes')
     const [url, ...more] = links.map((l) => l.trim()).filter(Boolean).map(withScheme)
-    if (time && end === time) return setError('It ends when it starts. Check the times.')
+    if (stay && day && endDay && endDay <= day) return setError('Check-out has to be after check-in.')
+    if (!stay && time && end === time) return setError('It ends when it starts. Check the times.')
     const row = {
       // A flight's day and time come from the flight itself.
       ...(isFlight ? {} : {
-        kind: text('kind'), day: day || null, start_time: time || null, end_time: time ? end || null : null,
+        kind: text('kind'), day: day || null, start_time: time || null, end_time: stay ? (endDay && end) || null : time ? end || null : null,
+        end_day: stay && day ? endDay || null : null,
         position: placeable ? positionAfter(others, text('after') ?? '') : item?.position ?? 0,
       }),
       title: title.trim(), status: text('status'), plan, optional: f.has('optional'),
@@ -104,7 +111,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={!canEdit || busy}>
           {!isFlight && <div className="wide kinds" role="radiogroup" aria-label="Type">
-            {kinds.map(([k, l]) => <label key={k}><input type="radio" name="kind" value={k} defaultChecked={k === (item?.kind ?? kind)} />
+            {kinds.map(([k, l]) => <label key={k}><input type="radio" name="kind" value={k} checked={k === type} onChange={() => setType(k)} />
               <span className={`badge ${k}`}><Icon name={k} /></span>{l}</label>)}</div>}
           {canEdit && !isFlight && <PlacePicker near={items.filter((i) => i.day === day).find(hasPosition) ?? items.find(hasPosition)} onPick={pick} />}
           <label className="wide">Name<input name="title" required maxLength={200} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -112,10 +119,14 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             onChange={(e) => { setAddress(e.target.value); setSpot({ lat: null, lng: null }) }} /></label>
 
           {!isFlight && <>
-            <label className="wide">Day<select value={day} onChange={(e) => setDay(e.target.value)}>
-              <option value="">Not sure yet</option>{days.map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
-            <label className={time ? undefined : 'wide'}>Starts<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-            {time && <label>{end && end < time ? 'Ends the next day' : 'Ends'}<input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>}
+            <label className="wide">{stay ? 'Check-in day' : 'Day'}<select value={day} onChange={(e) => setDay(e.target.value)}>
+              <option value="">Not sure yet</option>{choices.map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
+            <label className={time && !stay ? undefined : 'wide'}>{stay ? 'Check in from' : 'Starts'}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+            {stay && day && <>
+              <label>Check-out day<select value={endDay} onChange={(e) => setEndDay(e.target.value)}>
+                <option value="">Not set</option>{choices.filter((d) => d > day || d === endDay).map((d) => <option key={d} value={d}>{longDay(d)}</option>)}</select></label>
+              <label>Check out by<input type="time" value={end} disabled={!endDay} onChange={(e) => setEnd(e.target.value)} /></label></>}
+            {time && !stay && <label>{end && end < time ? 'Ends the next day' : 'Ends'}<input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>}
             {placeable && <label className="wide" key={`${day}${plan}`}>Comes after<select name="after" defaultValue={currentAfter()}>
               <option value="">First thing</option>
               {others.map((i) => <option key={i.id} value={i.id}>{i.start_time ? `${clock(i.start_time)} ` : ''}{i.title}</option>)}</select></label>}
