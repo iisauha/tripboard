@@ -5,8 +5,9 @@
 .badge.photo { --c: #0a9cf5; }
 .card > header > .cardicon { margin-left: auto; }
 .cardicon { flex: none; width: 2.75rem; padding: 0; margin-right: -.625rem; background: none; color: var(--quiet); }
-.cardicon.add { color: var(--accent); }
+.cardicon.add { color: var(--accent); margin-right: -.9375rem; }
 .cardicon svg { width: 1.5rem; height: 1.5rem; }
+.rows .cardicon { margin-right: -1.0625rem; }
 .rows .cardicon svg { width: 1.125rem; height: 1.125rem; }
 .cardlinks { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
 .card > .cardlinks { border-top: 1px solid var(--line); }
@@ -18,7 +19,7 @@
 .spaced { margin-top: 1.5rem; }
 .sheetbody .over { padding: 1.5rem 0 .5rem; font-size: 1.0625rem; }
 
-.card > .totals > li { display: flex; align-items: center; gap: .75rem; min-height: var(--row); padding: .5rem 0; font-weight: 500; }
+.card > .totals > li { display: flex; align-items: center; gap: .875rem; min-height: var(--row); padding: .5rem 0; font-weight: 500; }
 .totals b { font-variant-numeric: tabular-nums; }
 .totals .total { font-weight: 700; }
 .card > .totals > .total::before { left: 0; }
@@ -31,13 +32,13 @@
 .budget meter::-webkit-meter-suboptimum-value, .budget meter::-webkit-meter-even-less-good-value { background: #d97706; border-radius: .25rem; }
 
 .rows + form { margin-top: 1.5rem; }
-.rows > li { display: flex; align-items: center; gap: .75rem; min-height: var(--row); }
+.rows > li { display: flex; align-items: center; gap: .875rem; min-height: var(--row); }
 .sheetbody > .rows:first-of-type > li:first-child::before, .home .rows > li:first-child::before { content: none; }
 .card > .rows > li > button:not(:only-child):not(.cardicon), .rows > li > button:not(:only-child):not(.cardicon) { flex: none; width: auto; background: var(--field); border-radius: .875rem; min-height: 2.5rem; padding: .25rem .875rem; font-size: .9375rem; }
-.rows > li > button:only-child { justify-content: flex-start; gap: .75rem; width: 100%; padding: .5rem 0; background: none; text-align: left; font-weight: 500; }
+.rows > li > button:only-child { justify-content: flex-start; gap: .875rem; width: 100%; padding: .5rem 0; background: none; text-align: left; font-weight: 500; }
 .rows > li > button:only-child:disabled { opacity: 1; }
 .rows b { font-variant-numeric: tabular-nums; }
-.inline { display: flex; align-items: center; gap: .75rem; flex: 1; min-height: var(--row); padding: .5rem 0; font-size: 1rem; font-weight: 500; cursor: pointer; }
+.inline { display: flex; align-items: center; gap: .875rem; flex: 1; min-height: var(--row); padding: .5rem 0; font-size: 1rem; font-weight: 500; cursor: pointer; }
 .inline input[type=number] { flex: none; width: 8rem; }
 .inline [role=switch] { order: 1; }
 .rows > li > .name { padding: .5rem 0; font-weight: 500; }
@@ -56,7 +57,8 @@
 .choices { margin-bottom: 1.25rem; }
 
 .decision { border-top: 1px solid var(--line); }
-.card .decision h3 { padding: .875rem 0 .5rem; }
+.card .decision h3 { padding: 0; }
+.decision > .split { align-items: baseline; padding: .875rem 0 .5rem; }
 .option { display: flex; align-items: center; gap: .5rem; min-height: var(--row); }
 .option button { flex: none; min-height: 2.5rem; padding: .25rem .875rem; font-size: .9375rem; }
 .option .optionname { flex: 1; justify-content: flex-start; min-width: 0; padding: .375rem 0; background: none; font-size: 1rem; font-weight: 500; text-align: left; }
