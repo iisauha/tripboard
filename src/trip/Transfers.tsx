@@ -18,9 +18,9 @@ const steps = [15, 30, 45, 60, 90, 120, 150, 180, 240]
 // How to get to or from one flight's airport: one list for how, one for where. Picking a ride
 // puts it on the itinerary right away. Everything else waits under More.
 export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
-  view: TripView; flight: Flight; end: End; group?: OptionGroup; onChanged: () => void; onClose: () => void
+  view: TripView; flight: Flight; end: End; group?: OptionGroup; onChanged: () => Promise<void>; onClose: () => void
 }) {
-  const { busy, error, save } = useSave()
+  const { busy, error, save: write } = useSave()
   const [moving, setMoving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const toAirport = end === 'to_airport'
@@ -37,7 +37,12 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const [how, setHow] = useChoice(chosen ? keyOf(chosen) : '')
   const picked = group?.place_title ? stays.find((s) => s.title === group.place_title && s.address === (group.place_address ?? null))?.id ?? 'picked' : 'stay'
   const [where, setWhere] = useChoice(picked)
-  const done = () => { onChanged(); view.reload() }
+  // Busy until the new state is here. A second choice made on the old one would add things twice.
+  const save = (work: () => PromiseLike<{ error: unknown }>) => write(async () => {
+    const result = await work()
+    if (!result.error) await Promise.allSettled([onChanged(), view.reload()])
+    return result
+  })
   // Where a ride item sits on the map: the place it arrives at.
   const arrives = (p: Place | undefined) => toAirport ? { address: `${code} airport` } : { address: p?.address ?? null, lat: p?.lat ?? null, lng: p?.lng ?? null }
 
@@ -68,11 +73,10 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   async function pick(key: string) {
     const item = options.find((o) => keyOf(o) === key)
     setHow(key)
-    if (await save(() => (item ? pickRide(group!.id, item) : addRide(key as TravelMode)))) done()
-    else setHow(null)
+    if (!await save(() => (item ? pickRide(group!.id, item) : addRide(key as TravelMode)))) setHow(null)
   }
   async function changeBuffer(minutes: number) {
-    if (await save(() => (group && chosen ? pickRide(group.id, chosen, minutes) : ensureGroup({ buffer_minutes: minutes })))) done()
+    await save(() => (group && chosen ? pickRide(group.id, chosen, minutes) : ensureGroup({ buffer_minutes: minutes })))
   }
   async function changePlace(p: Place | null) {
     const saved = await save(async () => {
@@ -82,7 +86,6 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
     })
     if (!saved) return setWhere(null)
     setMoving(false)
-    done()
   }
   function go(key: string) {
     if (key === 'other') return setMoving(true)
@@ -93,20 +96,20 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   }
   async function remove(item: Item) {
     if (!deleting) return setDeleting(true)
-    if (await save(() => supabase.from('items').delete().eq('id', item.id))) { setHow(null); setDeleting(false); done() }
+    if (await save(() => supabase.from('items').delete().eq('id', item.id))) { setHow(null); setDeleting(false) }
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const cost = field(f, 'cost')
     const minutes = field(f, 'minutes') ? Number(field(f, 'minutes')) : null
-    if (await save(async () => {
+    await save(async () => {
       const changed = await supabase.from('items').update({
         travel_minutes: minutes, cost_per_person: cost ? Number(cost) : null, currency: cost ? field(f, 'currency').toUpperCase() : null, cost_estimated: Boolean(cost) && f.has('estimated'),
         url: field(f, 'url') ? asLink(field(f, 'url')) : null, notes: field(f, 'notes') || null,
       }).eq('id', chosen!.id)
       return changed.error ? changed : pickRide(group!.id, { id: chosen!.id, travel_minutes: minutes })
-    })) done()
+    })
   }
 
   const rideName = (item: Item) => rideModes.find(([m]) => m === item.travel_mode)?.[1] ?? item.title

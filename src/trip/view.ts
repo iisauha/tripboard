@@ -25,7 +25,7 @@ export type TripView = TripData & {
   day: string
   pickDay: (day: string) => void
   open: (sheet: Open) => void
-  reload: () => void
+  reload: () => Promise<void>
 }
 
 const LIVE_TABLES = ['items', 'flights', 'trip_members', 'trip_cities']

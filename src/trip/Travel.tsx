@@ -7,29 +7,33 @@ import type { TripView } from './view'
 
 // How to get to an event from the one before it.
 export function Travel({ item, way, view }: { item: Item; way: Way; view: TripView }) {
-  const { busy, error, save } = useSave()
+  const { busy, error, save: write } = useSave()
   const [how, setHow] = useChoice(item.travel_mode ?? '')
   // The minutes belong to the way they were typed for, so 20 minutes on foot never turns into
   // 20 by taxi. Going back to it brings them back.
   const minutes = useRef(new Map<string, number | null>())
   const travel = travelTo(item, way)
+  const save = (changes: Partial<Item>) => write(async () => {
+    const result = await supabase.from('items').update(changes).eq('id', item.id)
+    if (!result.error) await view.reload().catch(() => {})
+    return result
+  })
 
   async function pick(mode: string) {
     const old = item.travel_mode ?? ''
     minutes.current.set(old, item.travel_minutes)
     setHow(mode)
-    const saved = await save(() => supabase.from('items').update({
+    const saved = await save({
       travel_mode: (mode || null) as TravelMode | null, travel_minutes: old ? minutes.current.get(mode) ?? null : item.travel_minutes,
-    }).eq('id', item.id))
-    if (saved) view.reload()
-    else setHow(null)
+    })
+    if (!saved) setHow(null)
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    if (await save(() => supabase.from('items').update({
+    await save({
       travel_minutes: field(f, 'minutes') ? Number(field(f, 'minutes')) : null, travel_note: field(f, 'note') || null,
-    }).eq('id', item.id))) view.reload()
+    })
   }
 
   return (

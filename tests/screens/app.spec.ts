@@ -489,6 +489,8 @@ test('a ride from the airport is two short lists, and Google Maps gets the real 
   await day.getByRole('button', { name: /Getting from LIS/ }).click()
   const rides = page.getByRole('dialog', { name: 'Getting from LIS' })
 
+  // On a slow connection a second choice waits for the first, instead of adding things twice.
+  await page.route(/option_groups/, async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.fallback() })
   const [by, to] = ['By', 'To'].map((name) => rides.getByRole('combobox', { name, exact: true })) as [Locator, Locator]
   // The stay has no address yet, so nothing vague goes to Google.
   await expect(to.locator('option:checked')).toHaveText('Sample flat')

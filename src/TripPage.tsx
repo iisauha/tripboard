@@ -30,7 +30,7 @@ export function TripPage({ userId }: { userId: string }) {
     ...data, ...days, userId, role, documents,
     canEdit: !savedAt && (role === 'owner' || role === 'editor'),
     open: setOpen,
-    reload: () => void load(),
+    reload: load,
   }
   const shown = savedAt ? offlineTabs : tabs
   const tab = shown.find((t) => t.id === params.get('tab')) ?? shown[0]!

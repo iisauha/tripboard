@@ -106,7 +106,7 @@ export function DayCard({ view }: { view: TripView }) {
       {hintDay && dayHints.length > 0 && <HintSheet day={hintDay} hints={dayHints} view={view} onRide={setRide} onDone={() => void hidden.reload()} onClose={() => setHintDay(null)} />}
       {event && <EventSheet event={event} view={view} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
       {ride && <RideSheet view={view} {...ride} group={groups.rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
-        onChanged={() => void groups.reload()} onClose={() => setRide(null)} />}
+        onChanged={groups.reload} onClose={() => setRide(null)} />}
     </section>
   )
 }
