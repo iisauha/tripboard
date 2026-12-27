@@ -26,7 +26,8 @@ export function EditTrip({ view, onClose, onSaved }: { view: TripView; onClose: 
     const f = new FormData(e.currentTarget)
     const get = (k: string) => String(f.get(k) ?? '').trim()
     const [start_date, end_date] = [get('start'), get('end')]
-    const outside = items.filter((i) => i.day && (i.day < start_date || i.day > end_date)).length
+    // Flights may fall outside the trip, such as leaving the night before.
+    const outside = items.filter((i) => i.day && i.kind !== 'flight' && (i.day < start_date || i.day > end_date)).length
     if (outside) return setError(`${outside === 1 ? '1 plan falls' : `${outside} plans fall`} outside these dates. Move or delete ${outside === 1 ? 'it' : 'them'} first.`)
     setBusy(true)
     setError('')

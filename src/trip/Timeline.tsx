@@ -21,7 +21,7 @@ function Leg({ item, prev, from }: { item: Item; prev?: Item; from?: Item }) {
   const { travel_mode: mode, travel_minutes: mins, travel_note: note } = item
   const routed = from && routeStops([from, item]).length === 2 ? legUrl(from, item, mode ?? 'walk') : null
   const guess = from && !mins ? legEstimate(from, item) : null
-  if (!mode && !mins && !note && !guess) return null
+  if (!mode && !mins && !note && !guess && !routed) return null
   const label = mode ? travelModes.find(([m]) => m === mode)![1] : 'Travel'
   const short = shortBy(prev, item)
   const walkable = guess && (mode === 'walk' || (!mode && guess.walkMinutes <= 45))
