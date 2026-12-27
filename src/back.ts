@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'react'
 const sheets: (() => void)[] = []
 const onSheetStep = () => Boolean((window.history.state as { sheet?: boolean } | null)?.sheet)
 
+const addStep = () => { if (!onSheetStep()) window.history.pushState({ ...window.history.state, sheet: true }, '') }
+
 window.addEventListener('popstate', () => { if (!onSheetStep()) sheets.at(-1)?.() })
 
 export function useBackToClose(close: () => void) {
@@ -13,11 +15,15 @@ export function useBackToClose(close: () => void) {
   useEffect(() => {
     const own = () => latest.current()
     sheets.push(own)
-    if (!onSheetStep()) window.history.pushState({ ...window.history.state, sheet: true }, '')
+    addStep()
     return () => {
       sheets.splice(sheets.indexOf(own), 1)
       // One sheet can hand over to the next, so wait and see whether another opened.
-      window.setTimeout(() => { if (!sheets.length && onSheetStep()) window.history.back() })
+      window.setTimeout(() => {
+        if (!sheets.length && onSheetStep()) window.history.back()
+        // Going back closed a sheet on top of this one, which still needs its own step.
+        if (sheets.length) addStep()
+      })
     }
   }, [])
 }

@@ -60,6 +60,19 @@ test('tapping Save twice adds one plan', async ({ page }) => {
   expect(db.tables.items).toHaveLength(1)
 })
 
+test('an empty trip shows every tab without problems', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  await fake(page)
+  await open(page)
+  for (const tab of ['Ideas', 'Costs', 'Documents', 'Journal', 'Plan']) {
+    await page.getByRole('navigation').getByText(tab, { exact: true }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await fits(page)
+  }
+  expect(problems).toEqual([])
+})
+
 test('a very full trip opens and every day can be reached', async ({ page }) => {
   await fake(page, {
     trips: [trip({ end_date: '2030-08-31' })],
@@ -157,6 +170,34 @@ test('the phone back button closes an open sheet and stays on the trip', async (
   await page.goBack()
   await expect(sheet(page)).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Sample trip' })).toBeVisible()
+})
+
+test('adding a note to a plan keeps what was typed in the plan, and back closes one form at a time', async ({ page }) => {
+  const state = await fake(page, { items: [item({ title: 'Museum' })] })
+  await open(page)
+  await page.getByRole('button', { name: /Museum/ }).first().click()
+  const plan = page.getByRole('dialog', { name: 'Museum', exact: true })
+  await plan.getByLabel('Address').fill('1 Sample Street')
+  const add = page.getByRole('dialog', { name: 'Add to Museum' })
+  await plan.getByRole('button', { name: 'Add ticket or file' }).click()
+  await expect(add).toBeVisible()
+  await page.goBack()
+  await expect(add).toBeHidden()
+  await expect(plan).toBeVisible()
+
+  await plan.getByRole('button', { name: 'Add ticket or file' }).click()
+  await add.getByRole('button', { name: 'Note', exact: true }).click()
+  await add.getByRole('textbox', { name: 'Note' }).fill('Use the side entrance')
+  await add.getByLabel('Name').fill('Entrance')
+  await add.getByRole('button', { name: 'Save' }).click()
+  await expect(add).toBeHidden()
+  await expect(plan.getByRole('button', { name: /Entrance/ })).toBeVisible()
+  await expect(plan.getByLabel('Address')).toHaveValue('1 Sample Street')
+  expect(state.writes.filter((w) => w.table === 'items')).toHaveLength(0)
+
+  await page.goBack()
+  await expect(plan).toBeHidden()
+  await expect(page).toHaveURL(/\/trip\//)
 })
 
 test('a viewer sees the trip and no way to change it', async ({ page }) => {
