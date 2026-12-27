@@ -51,6 +51,8 @@ export type Item = {
 export type OptionGroup = {
   id: string; title: string; day: string | null; start_time: string | null; chosen_item_id: string | null
   flight_item_id?: string | null; leg?: 'to_airport' | 'from_airport' | null; buffer_minutes?: number | null
+  // Where a ride starts or ends, when it isn't that day's stay.
+  place_title?: string | null; place_address?: string | null; place_lat?: number | null; place_lng?: number | null
 }
 export type Flight = {
   item_id: string; trip_id: string; flight_number: string; from_airport: string; to_airport: string

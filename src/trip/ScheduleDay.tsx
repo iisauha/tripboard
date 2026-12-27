@@ -9,7 +9,7 @@ import { useSave } from '../tools/live'
 import { flightTrouble } from './FlightCard'
 import { backupNote } from './backups'
 import type { Hint } from './gaps'
-import { curb, departs, lands, wayTo, type Day, type End, type Entry } from './schedule'
+import { curb, departs, lands, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
 import { EventRow, length, price, travelTo, type Row, type Way } from './Timeline'
 import type { TripView } from './view'
 import './schedule.css'
@@ -51,8 +51,10 @@ function rowOf(e: Entry, way: Way, items: Item[]): Row {
           detail: join([f.flight_number, `lands ${e.overnight ? `${weekdayOf(lands(f).day)} ` : ''}${back}`, terminal(f.from_terminal)]) }
       }
       if (!ride) return stopRow(item, way, items)
-      return { icon: 'transport', mode: item.travel_mode, title: item.title, when: clock(item.start_time), status: statusOf(item), done: item.status === 'done',
-        detail: join([item.travel_minutes !== null && length(item.travel_minutes), ride.end === 'to_airport' && `be there by ${clock(curb(ride.flight, ride.end, ride.group).time)}`]) }
+      return { icon: 'transport', mode: item.travel_mode, title: rideTitle(item, ride),
+        // Without a length nobody knows when to leave yet.
+        when: item.travel_minutes === null && ride.end === 'to_airport' ? null : clock(item.start_time), status: statusOf(item), done: item.status === 'done',
+        detail: join([item.travel_minutes !== null && length(item.travel_minutes), ride.end === 'to_airport' && `be there by ${clock(curb(ride.flight, ride.end, ride.group).time)}`, ride.end === 'from_airport' && `from ${ride.flight.to_airport}`]) }
     }
     case 'land': return { icon: 'flight', title: `Land in ${cityOf(e.flight.to_airport)}`, when: clockIn(e.flight.arrives_at, e.flight.to_time_zone),
       detail: join([e.flight.flight_number, `left ${e.flight.from_airport} ${weekdayOf(departs(e.flight).day)} ${clockIn(e.flight.departs_at, e.flight.from_time_zone)}`, terminal(e.flight.to_terminal)]) }
@@ -132,7 +134,7 @@ export function HintSheet({ day, hints, view, onRide, onDone, onClose }: { day: 
           <div>
             {(h.add || h.change) && <button disabled={busy} aria-label={`${h.add ? 'Add' : 'Update'}: ${h.title}`} onClick={() => void accept(h)}>{busy && working === h.id ? 'Saving…' : h.add ? 'Add' : h.change!.to.travel_minutes ? 'Add the walk' : 'Update'}</button>}
             {(h.open || h.change) && <button aria-label={`Edit: ${h.title}`} onClick={() => { const item = h.open ?? h.change!.item; view.open({ sheet: 'item', kind: item.kind, item }) }}>Edit</button>}
-            {h.ride && <button aria-label={`Compare rides: ${h.title}`} onClick={() => onRide(h.ride!)}>Compare rides</button>}
+            {h.ride && <button aria-label={`Pick a ride: ${h.title}`} onClick={() => onRide(h.ride!)}>Pick a ride</button>}
             <button className="dismiss" disabled={busy} aria-label={`Dismiss: ${h.title}`} onClick={() => void run(h, () => hide(h))}>Dismiss</button>
           </div>
         </li>))}</ul>

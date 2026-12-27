@@ -1,14 +1,17 @@
-import type { Flight, Item, OptionGroup } from '../supabase'
+import type { Flight, Item, OptionGroup, TravelMode } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
-import { routeStops } from '../maps/routes.ts'
+import { directionsUrl, routeStops } from '../maps/routes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
 // is stored: landings, check-outs and layovers come from the flights and stays.
 export type End = 'to_airport' | 'from_airport'
 type City = { time_zone: string | null; arrive_on: string | null }
+// The end of a ride that isn't the airport.
+export type Place = { title: string; address: string | null; lat?: number | null; lng?: number | null; stay?: Item }
+export type Ride = { flight: Flight; end: End; group: OptionGroup; place?: Place }
 type What =
-  | { type: 'item'; item: Item; flight?: Flight; overnight?: boolean; ride?: { group: OptionGroup; flight: Flight; end: End } }
+  | { type: 'item'; item: Item; flight?: Flight; overnight?: boolean; ride?: Ride }
   | { type: 'land'; flight: Flight }
   | { type: 'layover'; from: Flight; to: Flight; minutes: number }
   | { type: 'checkout'; item: Item }
@@ -79,6 +82,28 @@ function zoneFinder(flights: Flight[], cities: City[]) {
 export const stayOn = (items: Item[], night: string) => items.find((i) => i.kind === 'lodging' && i.plan === 'A' && i.day
   && (i.end_day ? i.day <= night && night < i.end_day : i.day === night))
 
+export const rideModes: [TravelMode, string][] = [['taxi', 'Taxi or Uber'], ['transit', 'Transit'], ['train', 'Train'], ['shuttle', 'Shuttle'], ['drive', 'Drive']]
+export const rideAirport = (f: Flight, end: End) => (end === 'to_airport' ? f.from_airport : f.to_airport)
+
+// Where a ride starts or ends: the place someone picked, or else the stay that night.
+export function ridePlace(items: Item[], f: Flight, end: End, group?: OptionGroup): Place | undefined {
+  if (group?.place_title) return { title: group.place_title, address: group.place_address ?? null, lat: group.place_lat, lng: group.place_lng }
+  const { day } = curb(f, end, group)
+  const stay = stayOn(items, end === 'to_airport' ? shiftDay(day, -1) : day)
+  return stay && { title: stay.title, address: stay.address, lat: stay.lat, lng: stay.lng, stay }
+}
+// Null without a real place, since Google would guess from a name.
+export function rideUrl(f: Flight, end: End, place: Place | undefined, mode: TravelMode) {
+  if (!place || !routeStops([place]).length) return null
+  const airport = { title: '', address: `${rideAirport(f, end)} airport` }
+  return directionsUrl(end === 'to_airport' ? [place, airport] : [airport, place], mode)
+}
+export function rideTitle(item: Item, { flight, end, place }: Ride) {
+  const how = rideModes.find(([m]) => m === item.travel_mode)?.[1]
+  if (!how) return item.title
+  return end === 'to_airport' ? `${how} to ${flight.from_airport}` : place ? `${how} to ${place.title}` : `${how} from ${flight.to_airport}`
+}
+
 export function buildSchedule({ days, items, flights, groups = [], cities = [], canEdit = false }: {
   days: string[]; items: Item[]; flights: Flight[]; groups?: OptionGroup[]; cities?: City[]; canEdit?: boolean
 }): Day[] {
@@ -104,7 +129,7 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     const rideFlight = group?.flight_item_id ? flightOf.get(group.flight_item_id) : undefined
     const starts = instant(item.day, item.start_time)
     const over = item.end_time && item.start_time && item.end_time < item.start_time ? shiftDay(item.day, 1) : item.day
-    entries.push({ type: 'item', item, ride: group?.leg && rideFlight ? { group, flight: rideFlight, end: group.leg } : undefined, key: item.id, day: item.day, at: sortKey(item), starts,
+    entries.push({ type: 'item', item, ride: group?.leg && rideFlight ? { group, flight: rideFlight, end: group.leg, place: ridePlace(items, rideFlight, group.leg, group) } : undefined, key: item.id, day: item.day, at: sortKey(item), starts,
       ends: item.kind === 'lodging' ? undefined : instant(over, item.end_time) ?? (starts && isRide(item) ? starts + (item.travel_minutes ?? 0) * MIN : undefined) })
     if (item.kind === 'lodging' && item.end_day && item.end_day > item.day) entries.push({ type: 'checkout', item, key: `${item.id}-out`, day: item.end_day,
       at: item.end_time ? sortKey({ start_time: item.end_time, position: 0 }) : CHECKOUT, starts: instant(item.end_day, item.end_time) })
@@ -155,7 +180,7 @@ export function wayTo(d: Day, key: string): { prev?: Item; from?: Item } {
 }
 
 // One event with everything its sheet needs.
-export type Event = { item: Item; flight?: Flight; ride?: { group: OptionGroup; flight: Flight; end: End }; layover?: { from: Flight; minutes: number }; way: { prev?: Item; from?: Item } }
+export type Event = { item: Item; flight?: Flight; ride?: Ride; layover?: { from: Flight; minutes: number }; way: { prev?: Item; from?: Item } }
 export function findEvent(days: Day[], id: string): Event | undefined {
   for (const d of days) {
     const way = () => wayTo(d, id)

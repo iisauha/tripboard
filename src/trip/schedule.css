@@ -41,6 +41,10 @@ ul.notes li + li { margin-top: .25rem; }
 .rides .ridelinks { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .rides .ridelinks > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; background: none; color: var(--accent); font-size: .9375rem; font-weight: 600; text-decoration: none; }
 .rides .ridenote { grid-column: 2 / -1; font-size: .9375rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rides .rideform { grid-column: 1 / -1; padding: .5rem 0 1rem; }
+.rideplace { display: flex; align-items: center; gap: .875rem; min-height: var(--row); }
+.rideplaces { display: grid; gap: .5rem; margin-bottom: .5rem; }
+.rideplaces > button { overflow-wrap: anywhere; }
 .buffer { margin: .5rem 0 1rem; }
 
 @media (max-width: 350px) { .mapbutton span { display: none; } .mapbutton { width: 2.5rem; padding: 0; } }
