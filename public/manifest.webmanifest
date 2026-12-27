@@ -1,0 +1,16 @@
+{
+  "name": "Tripboard",
+  "short_name": "Tripboard",
+  "description": "A shared trip planner",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#69757a",
+  "theme_color": "#3fa3ad",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

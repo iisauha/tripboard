@@ -22,3 +22,11 @@ create view vault.decrypted_secrets as select name, secret as decrypted_secret f
 create function vault.create_secret(new_secret text, new_name text, new_description text) returns void
   language sql as $$ insert into vault.secrets values (new_name, new_secret, new_description) $$;
 create publication supabase_realtime;
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets (id), name text, unique (bucket_id, name));
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant all on storage.objects to anon, authenticated, service_role;

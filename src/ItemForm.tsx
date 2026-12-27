@@ -6,14 +6,17 @@ import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { withScheme } from './trip/links'
 import { positionAfter, sortDay } from './trip/order'
 import { travelModes } from './trip/Timeline'
+import type { TripView } from './trip/view'
+import { Bookings } from './tools/Bookings'
+import { ItemCity } from './tools/IdeasCard'
 
 const kinds: [Kind, string][] = [['activity', 'Activity'], ['food', 'Food'], ['lodging', 'Stay'], ['transport', 'Transport'], ['note', 'Note']]
 const MAX_LINKS = 11 // One main link plus ten more.
-type Props = { trip: Trip; items: Item[]; days: string[]; item?: Item; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { view: TripView; trip: Trip; items: Item[]; days: string[]; item?: Item; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
 
-export function ItemForm({ trip, items, days, item, kind, day: openDay, canEdit, onClose, onSaved }: Props) {
+export function ItemForm({ view, trip, items, days, item, kind, day: openDay, canEdit, onClose, onSaved }: Props) {
   const isFlight = item?.kind === 'flight'
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -128,6 +131,8 @@ export function ItemForm({ trip, items, days, item, kind, day: openDay, canEdit,
           {item && <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>{confirming ? 'Tap again to delete' : 'Delete'}</button>}
         </div>}
       </form>
+      {item && canEdit && <ItemCity item={item} tripId={trip.id} onChanged={view.reload} />}
+      {item && <Bookings item={item} view={view} />}
     </Sheet>
   )
 }
