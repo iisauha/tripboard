@@ -3,23 +3,21 @@ import { Badge, Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { clock, longDay, shortDay } from '../time'
 import { supabase, type Item, type Kind, type OptionGroup as Group } from '../supabase'
+import { inOrder, type City } from '../places/cities'
 import { ItemRow } from '../trip/ItemRow'
 import type { TripView } from '../trip/view'
 import { Unavailable } from './ExpensesCard'
 import { asLink, field, nameOf, useRows, useSave } from './live'
 import './tools.css'
 
-type City = { id: string; name: string; time_zone: string; arrive_on: string | null; leave_on: string | null }
 type Vote = { item_id: string; user_id: string }
 const KINDS: [Kind, string][] = [['food', 'Food'], ['activity', 'Activity'], ['lodging', 'Stay'], ['transport', 'Transport'], ['note', 'Note']]
 
 // Everything not on a day yet, sorted by city.
 export function IdeasCard({ view }: { view: TripView }) {
-  const { trip, items, canEdit } = view
-  const cities = useRows<City>(trip.id, 'trip_cities', 'id, name, time_zone, arrive_on, leave_on', 'arrive_on')
+  const { items, cities: list, canEdit } = view
   const [city, setCity] = useState('')
-  const [panel, setPanel] = useState<'idea' | 'cities' | null>(null)
-  const list = cities.rows ?? []
+  const [panel, setPanel] = useState<'idea' | null>(null)
   const picked = list.some((c) => c.id === city) ? city : ''
   const ideas = items.filter((i) => !i.day && i.kind !== 'flight' && i.status !== 'to_book' && !i.option_group_id)
   const shown = ideas.filter((i) => !picked || i.city_id === picked)
@@ -34,9 +32,8 @@ export function IdeasCard({ view }: { view: TripView }) {
       </div>}
       <ul>{shown.map((i) => <ItemRow key={i.id} item={i} when={picked ? '' : list.find((c) => c.id === i.city_id)?.name ?? ''} view={view} />)}</ul>
       {shown.length === 0 && <p className="empty">Save places here until you know the day.</p>}
-      {canEdit && <button className="more" onClick={() => setPanel('cities')}>{list.length ? 'Edit cities' : 'Add cities'}</button>}
+      {canEdit && <button className="more" onClick={() => view.open({ sheet: 'places' })}>{list.length ? 'Edit destinations' : 'Add destinations'}</button>}
       {panel === 'idea' && <NewIdea view={view} cities={list} city={picked} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); view.reload() }} />}
-      {panel === 'cities' && <Cities view={view} cities={list} onChanged={() => void cities.reload()} onClose={() => { setPanel(null); view.reload() }} />}
     </section>
   )
 }
@@ -71,41 +68,6 @@ function NewIdea({ view, cities, city, group, onClose, onSaved }: {
   )
 }
 
-function Cities({ view, cities, onChanged, onClose }: { view: TripView; cities: City[]; onChanged: () => void; onClose: () => void }) {
-  const { busy, error, save } = useSave()
-  const { trip } = view
-  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const f = new FormData(form)
-    if (await save(() => supabase.from('trip_cities').insert({
-      trip_id: trip.id, name: field(f, 'name'), time_zone: field(f, 'zone'), arrive_on: field(f, 'arrive') || null, leave_on: field(f, 'leave') || null,
-    }), "Couldn't add it. Check that the dates are in order.")) { form.reset(); onChanged() }
-  }
-  return (
-    <Sheet title="Cities" onClose={onClose}>
-      <ul className="rows">{cities.map((c) => (
-        <li key={c.id}><span className="name">{c.name}<small>{[c.arrive_on && shortDay(c.arrive_on), c.leave_on && shortDay(c.leave_on)].filter(Boolean).join(' to ')}</small></span>
-          <button className="cardicon" aria-label={`Remove ${c.name}`} disabled={busy}
-            onClick={() => void save(() => supabase.from('trip_cities').delete().eq('id', c.id)).then((ok) => ok && onChanged())}><Icon name="close" /></button></li>
-      ))}</ul>
-      <form onSubmit={(e) => void add(e)}>
-        <fieldset disabled={busy}>
-          <label className="wide">City<input name="name" required maxLength={120} /></label>
-          <label>Arrive<input name="arrive" type="date" min={trip.start_date} max={trip.end_date} /></label>
-          <label>Leave<input name="leave" type="date" min={trip.start_date} max={trip.end_date} /></label>
-          <label className="wide">Time zone<select name="zone" defaultValue={here}>
-            {[...new Set([here, ...Intl.supportedValuesOf('timeZone')])].map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select></label>
-        </fieldset>
-        <p className="hint">Removing a city keeps its ideas.</p>
-        {error && <p role="alert" className="error">{error}</p>}
-        <div className="actions"><button className="primary" disabled={busy}>Add city</button></div>
-      </form>
-    </Sheet>
-  )
-}
-
 // Several places competing for one slot. Everyone votes, an editor picks.
 export function VoteCard({ view }: { view: TripView }) {
   const { trip, items, canEdit, userId } = view
@@ -113,7 +75,6 @@ export function VoteCard({ view }: { view: TripView }) {
   // Rides to and from a flight are picked in the schedule.
   const slots = groups.rows?.filter((g) => !g.flight_item_id)
   const votes = useRows<Vote>(trip.id, 'option_votes', 'item_id, user_id', 'created_at')
-  const cities = useRows<City>(trip.id, 'trip_cities', 'id, name, time_zone, arrive_on, leave_on', 'arrive_on')
   const { busy, error, save } = useSave()
   const [panel, setPanel] = useState<'new' | Group | null>(null)
   const [reopened, setReopened] = useState<string | null>(null)
@@ -172,7 +133,7 @@ export function VoteCard({ view }: { view: TripView }) {
       })}
       {error && <p role="alert" className="error">{error}</p>}
       {panel === 'new' && <NewDecision view={view} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); refresh() }} />}
-      {panel && panel !== 'new' && <NewIdea view={view} cities={cities.rows ?? []} city="" group={panel} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); refresh() }} />}
+      {panel && panel !== 'new' && <NewIdea view={view} cities={view.cities} city="" group={panel} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); refresh() }} />}
     </section>
   )
 }
@@ -217,7 +178,7 @@ function NewDecision({ view, onClose, onSaved }: { view: TripView; onClose: () =
 
 // Shown under an item's form, so an existing idea can be given a city.
 export function ItemCity({ item, tripId, onChanged }: { item: Item; tripId: string; onChanged: () => void }) {
-  const { rows } = useRows<City>(tripId, 'trip_cities', 'id, name, time_zone, arrive_on, leave_on', 'arrive_on')
+  const { rows } = useRows<City>(tripId, 'trip_cities', '*', 'arrive_on')
   const [city, setCity] = useState(item.city_id ?? '')
   const { busy, error, save } = useSave()
   if (!rows?.length) return null
@@ -225,7 +186,7 @@ export function ItemCity({ item, tripId, onChanged }: { item: Item; tripId: stri
     <label className="spaced">City<select value={city} disabled={busy} onChange={(e) => {
       const next = e.target.value
       void save(() => supabase.from('items').update({ city_id: next || null }).eq('id', item.id)).then((ok) => { if (ok) { setCity(next); onChanged() } })
-    }}><option value="">Not set</option>{rows.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    }}><option value="">Not set</option>{inOrder(rows).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     {error && <p role="alert" className="error">{error}</p>}
   </>
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { allCountries, countryName, Cover } from '../Cover'
+import { coverCity } from '../places/cities'
 import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
@@ -51,12 +52,13 @@ export function EditTrip({ view, onClose, onSaved }: { view: TripView; onClose: 
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={busy}>
           <div className="wide coverpick">
-            <Cover image={cover} />
+            <Cover image={cover} city={coverCity(view.cities, view.day)} name={trip.title} />
             <label className="filebutton"><Icon name="photo" />{cover ? 'Change photo' : 'Add a cover photo'}
               <input type="file" accept="image/*" onChange={(e) => void choosePhoto(e.target.files?.[0])} /></label>
             {cover && <button type="button" onClick={() => setCover(null)}>Remove</button>}
           </div>
           <label className="wide">Name<input name="title" required maxLength={120} defaultValue={trip.title} /></label>
+          <button type="button" className="wide" onClick={() => view.open({ sheet: 'places' })}><Icon name="pin" />{view.cities.length ? 'Edit destinations' : 'Add destinations'}</button>
           <label>First day<input name="start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
           <label>Last day<input name="end" type="date" required min={start} defaultValue={trip.end_date} /></label>
           <label>Main currency<input name="currency" required pattern="[A-Za-z]{3}" title="Three letters, such as EUR" defaultValue={trip.home_currency} /></label>

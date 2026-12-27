@@ -7,7 +7,7 @@ import { PrintTrip } from './Print'
 import './tools.css'
 
 export function TakeAlongCard({ view }: { view: TripView }) {
-  const { trip, members, items, flights, cover, userId } = view
+  const { trip, members, items, flights, cover, cities, userId } = view
   const [saved, setSaved] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [message, setMessage] = useState('')
@@ -19,7 +19,7 @@ export function TakeAlongCard({ view }: { view: TripView }) {
     setMessage('')
     setSaved(on)
     try {
-      if (on) await saveTrip(userId, { trip, members, items, flights, cover })
+      if (on) await saveTrip(userId, { trip, members, items, flights, cover, cities })
       else await forgetTrip(trip.id)
     } catch {
       setSaved(!on)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge } from '../Icon'
 import { DayMap } from '../maps/DayMap'
 import { DayRoute } from '../maps/DayRoute'
+import { CityHead } from '../places/CityHead'
 import type { Flight, OptionGroup } from '../supabase'
 import { longDay, weekdayOf } from '../time'
 import { useRows } from '../tools/live'
@@ -9,7 +10,7 @@ import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
 import { findGaps } from './gaps'
 import { sortDay } from './order'
-import { buildSchedule, nowAndNext, type City, type End } from './schedule'
+import { buildSchedule, nowAndNext, type End } from './schedule'
 import { DayHeading, ScheduleDay } from './ScheduleDay'
 import { RideSheet } from './Transfers'
 import type { TripView } from './view'
@@ -27,9 +28,8 @@ function useNow() {
 }
 
 export function DayCard({ view }: { view: TripView }) {
-  const { trip, items, flights, days: tripDays, canEdit } = view
+  const { trip, items, flights, cities, days: tripDays, canEdit } = view
   const groups = useRows<OptionGroup>(trip.id, 'option_groups', '*', 'title')
-  const cities = useRows<City>(trip.id, 'trip_cities', 'time_zone, arrive_on', 'arrive_on')
   const hidden = useRows<{ hint: string }>(trip.id, 'hidden_hints', 'hint', 'hint')
   const [whole, setWhole] = useState(true)
   const [picked, setPicked] = useState(view.day)
@@ -40,8 +40,8 @@ export function DayCard({ view }: { view: TripView }) {
   const now = useNow()
 
   const schedule = useMemo(() => buildSchedule({
-    days: tripDays, items, flights, groups: groups.rows, cities: cities.rows, canEdit: canEdit && Boolean(groups.rows),
-  }), [tripDays, items, flights, groups.rows, cities.rows, canEdit])
+    days: tripDays, items, flights, groups: groups.rows, cities, canEdit: canEdit && Boolean(groups.rows),
+  }), [tripDays, items, flights, groups.rows, cities, canEdit])
   // Waits for the dismissed ones, so they don't flash up first.
   const hints = useMemo(() => {
     if (!canEdit || !hidden.rows || !groups.rows) return []
@@ -107,9 +107,12 @@ export function DayCard({ view }: { view: TripView }) {
       </div>
       <div ref={list}>
         {whole
-          ? schedule.map((d) => <section key={d.day} className="fullday" data-day={d.day}>
-            <ScheduleDay day={d} {...dayProps(d.day)} heading={<DayHeading day={d} number={tripDays.indexOf(d.day) + 1} view={view} onAdd={() => add(d.day)} />} /></section>)
+          ? schedule.map((d, n) => <section key={d.day} className="fullday" data-day={d.day}>
+            <ScheduleDay day={d} {...dayProps(d.day)} heading={<>
+              <CityHead day={d.day} after={days[n - 1]} view={view} />
+              <DayHeading day={d} number={tripDays.indexOf(d.day) + 1} view={view} onAdd={() => add(d.day)} /></>} /></section>)
           : shown && <>
+            <CityHead day={day} view={view} />
             <ScheduleDay day={shown} {...dayProps(day)} />
             <div className="daymapbox">
               <Boundary key={day} message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>

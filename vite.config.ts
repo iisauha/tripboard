@@ -11,10 +11,11 @@ function contentSecurityPolicy(supabaseUrl: string): Plugin {
     'default-src': ["'none'"],
     'script-src': ["'self'"],
     'style-src': ["'self'"],
-    'img-src': ["'self'", 'data:', 'blob:'],
+    // Photos of destinations.
+    'img-src': ["'self'", 'data:', 'blob:', 'https://thumb.wikimedia.org', 'https://upload.wikimedia.org'],
     'font-src': ["'self'"],
-    // Map tiles and place search. Neither needs a key.
-    'connect-src': ["'self'", supabaseUrl, live, 'https://tiles.openfreemap.org', 'https://photon.komoot.io', 'https://nominatim.openstreetmap.org'],
+    // Map tiles, place search and photo search. None needs a key.
+    'connect-src': ["'self'", supabaseUrl, live, 'https://tiles.openfreemap.org', 'https://photon.komoot.io', 'https://nominatim.openstreetmap.org', 'https://commons.wikimedia.org'],
     'manifest-src': ["'self'"],
     'worker-src': ["'self'"],
     'base-uri': ["'none'"],

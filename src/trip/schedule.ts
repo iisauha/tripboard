@@ -5,7 +5,7 @@ import { sortKey } from './order.ts'
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
 // is stored: landings, check-outs and layovers come from the flights and stays.
 export type End = 'to_airport' | 'from_airport'
-export type City = { time_zone: string; arrive_on: string | null }
+type City = { time_zone: string | null; arrive_on: string | null }
 type What =
   | { type: 'item'; item: Item; flight?: Flight; ride?: { group: OptionGroup; flight: Flight; end: End } }
   | { type: 'land'; flight: Flight }
@@ -69,7 +69,7 @@ function zoneFinder(flights: Flight[], cities: City[]) {
       since = lands(f).day
     }
     for (const c of [...cities].sort((a, b) => (a.arrive_on ?? '').localeCompare(b.arrive_on ?? ''))) {
-      if (c.arrive_on && c.arrive_on > since && c.arrive_on <= day) zone = c.time_zone
+      if (c.time_zone && c.arrive_on && c.arrive_on > since && c.arrive_on <= day) zone = c.time_zone
     }
     return zone
   }

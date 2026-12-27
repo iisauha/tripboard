@@ -74,4 +74,3 @@ select t.denied('select public.reorder_day(null, null, ''[]'')', 'signed out: ca
 reset role;
 select t.ok(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 'every table still has row-level security');
-select 'PASSED ' || last_value || ' checks' as result from t.passed;
