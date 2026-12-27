@@ -128,6 +128,7 @@ untrusted there.
   Spending per person is their share of everything charged, whoever paid.
   `record_payment` saves a payback only if no open cost changed since the person saw it. The payment that leaves
   everyone even also settles every open cost, and deleting it opens them again (`settled_with`).
+  Adding one asks only what, how much and who paid. The rest has defaults behind closed sections.
   Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
