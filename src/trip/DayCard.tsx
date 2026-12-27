@@ -19,7 +19,7 @@ function Day({ day, view, map }: { day: string; view: TripView; map?: boolean })
     <>
       {planA.length > 0 && <Timeline items={planA} view={view} />}
       {items.length === 0 && <p className="empty">Nothing planned yet.</p>}
-      {planB.length > 0 && <><h3>Plan B, if you're tired or it rains</h3><Timeline items={planB} view={view} /></>}
+      {planB.length > 0 && <><h3 className="planb">Plan B<small>If you're tired or it rains</small></h3><Timeline items={planB} view={view} /></>}
       {map && <div className="daymapbox">
         <Boundary key={day} message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>
         <DayRoute items={places} />
