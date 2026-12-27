@@ -109,7 +109,7 @@ untrusted there.
   Wikimedia addresses. Only public domain, CC BY and CC BY-SA photos are used, and the credit must link to
   the photo's page wherever it shows. Commons can be busy or remove a file. The app then shows a
   drawing made from the place's name (`PlaceArt.tsx`). Commons serves fixed widths only, such as 500 and 1280.
-- **Voting:** options wait in the ideas list with no day. `choose_option` moves the winner onto
+- **Voting:** (hidden since the app went down to three tabs, data kept) options wait in the ideas list with no day. `choose_option` moves the winner onto
   the group's day and moves the previous winner back.
 - **Costs** work like a shared spreadsheet (`src/tools/money.ts`). `save_expense` is the only way to write one, so
   what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
@@ -136,7 +136,7 @@ untrusted there.
 - **Reordering a day:** stops trade time slots to shorten the straight-line distance. Flights,
   reservations and stops with no position never move. `reorder_day` saves all of it or nothing, and
   refuses if anyone edited a stop since. Undo lasts until you leave that day.
-- **Journal:** only the author edits an entry, and the owner can also delete a shared one. Photos
+- **Journal:** (hidden too, data kept) only the author edits an entry, and the owner can also delete a shared one. Photos
   are shrunk and redrawn on the device first, which drops their location, and are limited to 300 a trip.
 - **Printing** happens in the browser. Booking codes are left out unless ticked.
 

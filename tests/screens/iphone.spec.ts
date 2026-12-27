@@ -69,20 +69,20 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
     await page.getByRole('button', { name: 'New trip' }).click()
     await clean(page, 'New trip')
 
-    for (const tab of ['Plan', 'Ideas', 'Costs', 'Documents', 'Journal']) {
-      await page.goto(`trip/${TRIP}?tab=${tab.toLowerCase()}`)
+    for (const tab of ['Itinerary', 'Costs', 'Documents']) {
+      await page.goto(`trip/${TRIP}?tab=${tab === 'Itinerary' ? 'plan' : tab.toLowerCase()}`)
       await expect(page.locator('.tabpanel:not([hidden]) .card').first()).toBeVisible()
-      if (tab === 'Plan') {
+      if (tab === 'Itinerary') {
         await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
         await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
         await atRest(page)
       }
       await clean(page, tab)
       // Then every sheet the tab can open. The trip's own buttons are the same on each tab.
-      const area = tab === 'Plan' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
+      const area = tab === 'Itinerary' ? page.locator('main') : page.locator('.tabpanel:not([hidden])')
       const names = await area.getByRole('button').evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') ?? e.textContent!.trim()))
       for (const name of new Set(names)) {
-        if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Plan|Ideas|Costs|Documents|Journal)$/.test(name)) continue
+        if (/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,|^(Export|Print|Check status|Dismiss|Add:|Update:)|^(Itinerary|Costs|Documents)$/.test(name)) continue
         const button = page.getByRole('button', { name, exact: true }).first()
         if (!await button.isVisible()) continue
         await button.click()
@@ -97,6 +97,26 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
     }
   })
 }
+
+test('there are three tabs, and a place without a day waits under the itinerary', async ({ page }) => {
+  await realTrip(page)
+  // An old link to a tab that is gone opens the itinerary.
+  await page.goto(`trip/${TRIP}?tab=ideas`)
+  await expect(page.locator('.tabbar').getByRole('button')).toHaveText(['Itinerary', 'Costs', 'Documents'])
+  await expect(page.getByRole('button', { name: /Montserrat day trip/ })).toBeHidden()
+  await page.getByText('Not scheduled yet').click()
+  await page.getByRole('button', { name: /Montserrat day trip/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('list rows are all the same height, however long the names are', async ({ page }) => {
+  await realTrip(page)
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  const rows = page.locator('.tabpanel:not([hidden]) .card > ul > li')
+  await expect(rows.filter({ hasText: 'Boarding passes' })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Packing' })).toBeVisible()
+  expect(new Set(await rows.evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([60]))
+})
 
 test('every event is one row of the same height, shown once, and opens on tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })

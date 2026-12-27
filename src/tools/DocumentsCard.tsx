@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Badge, Icon, type IconName } from '../Icon'
 import { Sheet } from '../Sheet'
-import { shortDay } from '../time'
 import { supabase } from '../supabase'
 import type { TripView } from '../trip/view'
 import { Unavailable } from './ExpensesCard'
@@ -38,8 +37,8 @@ export function DocumentsCard({ view }: { view: TripView }) {
       <ul>{(all ? newest : newest.slice(0, 4)).map((d) => (
         <li key={d.id}><button onClick={() => setOpen(d.id)}><Badge name={iconOf(d)} />
           <span className="name">{d.title}
-            {(eventOf(d) || d.visibility === 'private') && <small>{[eventOf(d), d.visibility === 'private' && 'Only you'].filter(Boolean).join(', ')}</small>}</span>
-          <span className="when">{shortDay(d.created_at.slice(0, 10))}</span></button></li>
+            <small>{eventOf(d) ?? 'Whole trip'}</small></span>
+          {d.visibility === 'private' && <span className="when">Only you</span>}</button></li>
       ))}</ul>
       {rows.length === 0 && <p className="empty">Tickets, saved links and notes such as the hotel wifi.</p>}
       {rows.length > 4 && !all && <button className="more" onClick={() => setAll(true)}>See all documents</button>}
