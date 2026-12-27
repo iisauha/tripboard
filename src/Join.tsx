@@ -36,5 +36,5 @@ export function Join() {
   }, [navigate])
 
   if (!error) return <p>Joining the trip…</p>
-  return <><p role="alert">{error}</p><Link to="/">See your trips</Link></>
+  return <><h1>Couldn't join</h1><p role="alert">{error}</p><Link className="button" to="/">See your trips</Link></>
 }
