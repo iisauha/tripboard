@@ -75,7 +75,7 @@ untrusted there.
 - **Maps:** OpenStreetMap data, because Google's free demo key bans production use and a
   standard key needs a card. If Google is added later, switch search and map together: its
   terms forbid showing Places results on another map, or keeping coordinates past 30 days.
-- **Place search** runs only when asked, never per keystroke. Photon is tried first,
+- **Place search** runs only when asked, never per keystroke, and never with a web address. Photon is tried first,
   then Nominatim. Both are for occasional use, promise no uptime, and see the search text
   and a rough area.
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
