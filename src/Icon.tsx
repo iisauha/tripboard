@@ -41,9 +41,15 @@ const paths = {
   journal: 'M19 2L14 6.5V17.5L19 13V2M6.5 5C4.55 5 2.45 5.4 1 6.5V21.16C1 21.41 1.25 21.66 1.5 21.66C1.6 21.66 1.65 21.59 1.75 21.59C3.1 20.94 5.05 20.5 6.5 20.5C8.45 20.5 10.55 20.9 12 22C13.35 21.15 15.8 20.5 17.5 20.5C19.15 20.5 20.85 20.81 22.25 21.56C22.35 21.61 22.4 21.59 22.5 21.59C22.75 21.59 23 21.34 23 21.09V6.5C22.4 6.05 21.75 5.75 21 5.5V19C19.9 18.65 18.7 18.5 17.5 18.5C15.8 18.5 13.35 19.15 12 20V6.5C10.55 5.4 8.45 5 6.5 5Z',
   arrow: 'M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z',
 }
+// How far a shape sits off the middle of its 24 by 24 box, so each one can be centered.
+const offset: Partial<Record<keyof typeof paths, [x: number, y: number]>> = {
+  flight: [.47, 0], lodging: [0, .5], transport: [0, 1], drive: [0, 1], people: [0, -.5], calendar: [0, -1], wallet: [.5, 0],
+  bell: [0, .5], walk: [.5, -.9], transit: [0, -.5], train: [0, -.5], bike: [0, -.4], check: [.25, .65], lock: [0, -.5],
+  bag: [0, -.5], checklist: [-.75, .5], right: [.3, 0], down: [0, .3],
+}
 export type IconName = keyof typeof paths | Kind
 
 export const Icon = ({ name }: { name: IconName }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="icon"><path d={paths[name]} /></svg>
+  <svg viewBox={`${(offset[name] ?? [0, 0]).join(' ')} 24 24`} width="20" height="20" aria-hidden="true" className="icon"><path d={paths[name]} /></svg>
 )
 export const Badge = ({ name }: { name: IconName }) => <span className={`badge ${name}`}><Icon name={name} /></span>

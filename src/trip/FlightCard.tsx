@@ -50,6 +50,8 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
   const lands = moved(f.expected_arrives_at, f.arrives_at, f.to_time_zone)
   const terminals = [f.from_terminal && `${f.from_airport} terminal ${f.from_terminal}`, f.to_terminal && `${f.to_airport} terminal ${f.to_terminal}`].filter(Boolean)
   const status = f.live_status && labels[f.live_status]
+  // The only way to open a flight that falls outside the trip's days.
+  const item = view.items.find((i) => i.id === f.item_id)
   const canCheck = view.canEdit && Date.parse(f.arrives_at) > Date.now() - DAY
   const firstDay = isoToZoned(f.departs_at, f.from_time_zone).slice(0, 10)
   const lastDay = isoToZoned(f.arrives_at, f.to_time_zone).slice(0, 10)
@@ -72,7 +74,8 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
         {leaves && <b className="late">Now leaves {leaves}</b>}
         {lands && <b className="late">Now lands {lands}</b>}
         {terminals.map((t) => <span key={String(t)}>{t}</span>)}</p>
-        {canCheck && <button disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check status'}</button>}
+        <div>{canCheck && <button disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check status'}</button>}
+          {item && <button aria-label={`Details of flight ${f.flight_number}`} onClick={() => view.open({ sheet: 'item', kind: 'flight', item })}>Details</button>}</div>
         {note && <small role="status">{note}</small>}
         {f.status_checked_at && <small>Checked {new Date(f.status_checked_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Flight data by AeroDataBox.</small>}
       </footer>
