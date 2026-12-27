@@ -22,3 +22,4 @@ button.route { max-width: 100%; overflow-wrap: anywhere; min-height: 2.75rem; ma
 .arriving { animation: arrive 2.5s ease-in-out both; }
 @keyframes arrive { from { opacity: 0; } }
 .credit b { margin-right: .5em; font-weight: 600; }
+.hero > .credit { max-width: calc(100% - 9rem); }
