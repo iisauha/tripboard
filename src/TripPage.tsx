@@ -20,6 +20,7 @@ export function TripPage({ userId }: { userId: string }) {
   const [open, setOpen] = useState<Open | null>(null)
   const [params, setParams] = useSearchParams()
   const content = useRef<HTMLDivElement>(null)
+  const places = useRef<Record<string, number>>({})
 
   if (failed && !data) return <main className="plainpage"><h1>Couldn't load this trip</h1><p>Check your connection, then try again.</p><button onClick={() => void load()}>Try again</button></main>
   if (data === undefined) return <Loading />
@@ -37,15 +38,20 @@ export function TripPage({ userId }: { userId: string }) {
   const tab = shown.find((t) => t.id === params.get('tab')) ?? shown[0]!
 
   function pick(next: string) {
-    setParams(next === shown[0]!.id ? {} : { tab: next }, { replace: true, preventScrollReset: true })
     const box = content.current
-    if (box) requestAnimationFrame(() => { box.scrollTop = 0; box.scrollIntoView({ block: 'start' }) })
+    // On a computer the cards scroll by themselves, on a phone the whole page does.
+    const go = (top: number, behavior: ScrollBehavior = 'instant') => { box?.scrollTo({ top, behavior }); window.scrollTo({ top, behavior }) }
+    if (next === tab.id) return go(0, 'smooth')
+    places.current[tab.id] = Math.max(window.scrollY, box?.scrollTop ?? 0)
+    setParams(next === shown[0]!.id ? {} : { tab: next }, { replace: true, preventScrollReset: true })
+    // Each tab opens where it was left.
+    requestAnimationFrame(() => go(places.current[next] ?? 0))
   }
 
   return (
-    <main className="trip">
+    <main className="trip" data-tab={tab === shown[0] ? undefined : tab.id}>
       {backdrop && <div className="backdrop" aria-hidden="true"><img src={backdrop} alt="" /></div>}
-      <TopBar view={view} />
+      <TopBar view={view} always={tab !== shown[0]} />
       <Hero view={view} />
       <QuickActions view={view} />
       <TabBar tabs={shown} current={tab.id} onPick={pick} />

@@ -4,13 +4,14 @@ import { Icon } from '../Icon'
 import { shortDay } from '../time'
 import type { TripView } from './view'
 
-// Takes over from the photo once the trip's name has scrolled away.
-export function TopBar({ view: { trip } }: { view: TripView }) {
-  const [shown, setShown] = useState(false)
+// Takes over from the photo once the trip's name has scrolled away, and on every tab without the photo.
+export function TopBar({ view: { trip }, always }: { view: TripView; always: boolean }) {
+  const [passed, setPassed] = useState(false)
+  const shown = passed || always
   useEffect(() => {
     const title = document.querySelector('.hero .title')
     if (!title) return
-    const watch = new IntersectionObserver(([e]) => setShown(!e!.isIntersecting && e!.boundingClientRect.top < 0))
+    const watch = new IntersectionObserver(([e]) => setPassed(!e!.isIntersecting && e!.boundingClientRect.top < 0))
     watch.observe(title)
     return () => watch.disconnect()
   }, [])

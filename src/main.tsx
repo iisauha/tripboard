@@ -10,6 +10,9 @@ import './styles.css'
 // GitHub Pages can't forbid framing by header, so refuse to run inside another site.
 if (window.self !== window.top) throw new Error('Tripboard does not run inside a frame.')
 
+// iPhones can ignore the page's own no-zoom setting. The map zooms by itself, without this event.
+document.addEventListener('gesturestart', (e) => e.preventDefault())
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={BASE}>
