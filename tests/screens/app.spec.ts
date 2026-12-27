@@ -310,6 +310,20 @@ test('two people pay, the split is 70 to 30, and one payment settles it', async 
   expect(db.writes.at(-1)!.body).toMatchObject({ p_from: FRIEND, p_to: ME, p_amount: 90, p_close: true })
 })
 
+test('every costs pop-up fits in three quarters of the screen without scrolling', async ({ page }) => {
+  await fake(page, { trip_budgets: [{ trip_id: TRIP, amount: 2000 }], expenses: [cost('Hotel', 100, [share(ME, 40, 100, 40), share(FRIEND, 60, 0, 60)], { split_by: 'percent' })] })
+  await open(page, 'costs')
+  for (const name of [/^Add a cost/, /^Hotel/, /^Total/, /^Sam owes you/]) {
+    await page.getByRole('button', { name }).click()
+    await expect(sheet(page)).toBeVisible()
+    const { tall, hidden } = await sheet(page).evaluate((e) => ({ tall: e.getBoundingClientRect().height / innerHeight, hidden: e.scrollHeight - e.clientHeight }))
+    expect(tall, String(name)).toBeLessThanOrEqual(0.75)
+    expect(hidden, String(name)).toBeLessThanOrEqual(1)
+    await sheet(page).getByRole('button', { name: 'Close' }).click()
+    await expect(sheet(page)).toHaveCount(0)
+  }
+})
+
 test('a viewer can look at a cost but not change it', async ({ page }) => {
   await fake(page, { expenses: [cost('Hotel', 100, [share(ME, 50), share(FRIEND, 50, 100)])] }, { role: 'viewer' })
   await open(page, 'costs')

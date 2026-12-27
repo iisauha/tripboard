@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Badge, Icon, type IconName } from '../Icon'
+import { Fold } from '../Fold'
 import { Sheet } from '../Sheet'
 import { shortDay, today } from '../time'
 import { supabase } from '../supabase'
@@ -77,26 +78,16 @@ export function ExpensesCard({ view }: { view: TripView }) {
   return (
     <>
       <section className="card costs">
-        <header><Badge name="wallet" /><h2>Balance</h2>
-          <button className="cardicon" aria-pressed={hidden} aria-label="Hide amounts" onClick={() => setHidden(!hidden)}><Icon name="eye" /></button></header>
-        <ul>
+        <header><Badge name="wallet" /><h2>Costs</h2>
+          <button className="cardicon" aria-pressed={hidden} aria-label="Hide amounts" onClick={() => setHidden(!hidden)}><Icon name="eye" /></button>
+          {canEdit && <button className="cardicon add" aria-label="Add a cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
+        <ul className="sums">
           {debts.map((d) => <li key={d.from + d.to}><button onClick={() => setPanel({ debt: d })}>
             <span className="name">{owes(view, d)}</span><b className="open">{show(d.amount)}</b></button></li>)}
           {!debts.length && costs.some((e) => e.charged) && <li><span className="name good">All settled up</span></li>}
           <li><button onClick={() => setPanel('total')}>
-            <span className="name">Total{toPay > 0 && <small>{show(toPay)} not charged yet</small>}</span><b>{show(total)}</b></button></li>
-          {payments.length > 0 && <li><button onClick={() => setPanel('payments')}>
-            <span className="name">Paid back</span><span className="when">{payments.length} {payments.length === 1 ? 'payment' : 'payments'}</span></button></li>}
+            <span className="name">Total{budget > 0 && <small className={total > budget ? 'open' : undefined}>{total > budget ? `${show(total - budget)} over budget` : `${show(budget - total)} left in budget`}</small>}</span><b>{show(total)}</b></button></li>
         </ul>
-        {budget > 0 && <div className="budget">
-          <meter min={0} max={budget} high={budget * 0.9} optimum={0} value={Math.min(total, budget)} aria-label="Budget used" />
-          <p>{hidden ? 'Budget hidden' : total > budget ? `${show(total - budget)} over the ${show(budget)} budget` : `${show(budget - total)} left of ${show(budget)}`}</p>
-        </div>}
-      </section>
-
-      <section className="card costs">
-        <header><Badge name="checklist" /><h2>Costs</h2>
-          {canEdit && <button className="cardicon add" aria-label="Add a cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
         {costs.length ? <ul>{costs.map((e) => {
           const { text, tone } = standing(view, e, show)
           return <li key={e.id}><button onClick={() => setPanel({ cost: e.id })}><Badge name={iconOf(e.category)} />
@@ -105,7 +96,7 @@ export function ExpensesCard({ view }: { view: TripView }) {
       </section>
 
       {opened && <CostSheet view={view} cost={opened} show={show} onEdit={() => setPanel({ edit: opened })} onChanged={reload} onClose={close} />}
-      {panel === 'total' && <TotalSheet view={view} spent={spent} costs={costs} planned={planned} toPay={toPay} budget={budget} canEdit={canEdit} show={show} onBudget={() => setPanel('budget')} onClose={close} />}
+      {panel === 'total' && <TotalSheet paidBack={payments.length} onPayments={() => setPanel('payments')} view={view} spent={spent} costs={costs} planned={planned} toPay={toPay} budget={budget} canEdit={canEdit} show={show} onBudget={() => setPanel('budget')} onClose={close} />}
       {panel === 'budget' && <BudgetForm view={view} budget={budget} onClose={close} onSaved={() => { close(); void budgets.reload() }} />}
       {panel === 'payments' && <PaymentsSheet view={view} payments={payments} show={show} onChanged={reload} onClose={close} />}
       {panel && typeof panel === 'object' && 'debt' in panel && <DebtSheet view={view} debt={panel.debt} rows={rows} last={debts.length === 1} show={show} onSaved={done} onFailed={reload} onClose={close} />}
@@ -140,7 +131,7 @@ function CostSheet({ view, cost, show, onEdit, onChanged, onClose }: {
       <p className="costline"><b>{show(inHome(cost))}</b><span className={tone}>{text}</span></p>
       <p className="lead">{[category, shortDay(cost.spent_on), event && event.title !== cost.title && event.title,
         cost.currency !== trip.home_currency && `${show(Number(cost.amount), cost.currency)} at ${Number(cost.home_rate)}`].filter(Boolean).join(', ')}</p>
-      <ul className="rows">
+      <ul className="ticks">
         <li><label className="inline"><input type="checkbox" role="switch" checked={cost.charged} disabled={busy || !canEdit}
           onChange={(e) => void tick({ charged: e.target.checked, settled: false })} />
           <span className="name">Charged</span></label></li>
@@ -209,27 +200,26 @@ function PaymentsSheet({ view, payments, show, onChanged, onClose }: { view: Tri
   )
 }
 
-function TotalSheet({ view, spent, costs, planned, toPay, budget, canEdit, show, onBudget, onClose }: {
-  view: TripView; spent: Map<string, number>; costs: Expense[]; planned: Map<string, number>; toPay: number; budget: number; canEdit: boolean; show: Show; onBudget: () => void; onClose: () => void
+function TotalSheet({ paidBack, onPayments, view, spent, costs, planned, toPay, budget, canEdit, show, onBudget, onClose }: {
+  paidBack: number; onPayments: () => void; view: TripView; spent: Map<string, number>; costs: Expense[]; planned: Map<string, number>; toPay: number; budget: number; canEdit: boolean; show: Show; onBudget: () => void; onClose: () => void
 }) {
   const total = costs.reduce((s, e) => s + inHome(e), 0)
+  const types = CATEGORIES.map(([c, label]) => [c, label, costs.filter((e) => e.category === c).reduce((s, e) => s + inHome(e), 0)] as const).filter(([, , sum]) => sum > 0)
   return (
     <Sheet title="Total" onClose={onClose}>
-      <p className="costline"><b>{show(total)}</b></p>
-      <ul className="rows">
-        <li><span className="name">Charged</span><span className="when">{show(total - toPay)}</span></li>
-        {toPay > 0 && <li><span className="name">Not charged yet</span><span className="when">{show(toPay)}</span></li>}
-        {planned.size > 0 && <li><span className="name">Itinerary, per person</span>
-          <span className="when">{[...planned].map(([c, n]) => show(n, c)).join(' + ')}</span></li>}
+      <p className="costline"><b>{show(total)}</b>{toPay > 0 && <span>{show(toPay)} not charged yet</span>}</p>
+      {budget > 0 && <div className="budget">
+        <meter min={0} max={budget} high={budget * 0.9} optimum={0} value={Math.min(total, budget)} aria-label="Budget used" />
+        <p>{total > budget ? `${show(total - budget)} over the ${show(budget)} budget` : `${show(budget - total)} left of ${show(budget)}`}</p>
+      </div>}
+      <ul className="rows slim">
+        {[...spent].map(([who, n]) => <li key={who}><span className="name">{nameOf(view, who || null)} spent</span><span className="when">{show(n)}</span></li>)}
+        {[...planned].map(([c, n]) => <li key={c}><span className="name">Itinerary, per person</span><span className="when">{show(n, c)}</span></li>)}
       </ul>
-      {spent.size > 0 && <><h3 className="over">Spent so far</h3>
-        <ul className="rows">{[...spent].map(([who, n]) => <li key={who}><span className="name">{nameOf(view, who || null)}</span><span className="when">{show(n)}</span></li>)}</ul></>}
-      {costs.length > 0 && <><h3 className="over">By type</h3>
-        <ul className="rows">{CATEGORIES.map(([c, label, icon]) => {
-          const sum = costs.filter((e) => e.category === c).reduce((s, e) => s + inHome(e), 0)
-          return sum > 0 && <li key={c}><Badge name={icon} /><span className="name">{label}</span><span className="when">{show(sum)}</span></li>
-        })}</ul></>}
-      {canEdit && <div className="actions"><button onClick={onBudget}>{budget ? 'Change budget' : 'Set a budget'}</button></div>}
+      {types.length > 0 && <Fold title="By type" summary={types.map(([, label]) => label).join(', ')}>
+        <ul className="rows slim">{types.map(([c, label, sum]) => <li key={c}><span className="name">{label}</span><span className="when">{show(sum)}</span></li>)}</ul></Fold>}
+      {(canEdit || paidBack > 0) && <div className="actions">{canEdit && <button onClick={onBudget}>{budget ? 'Change budget' : 'Set a budget'}</button>}
+        {paidBack > 0 && <button onClick={onPayments}>Paid back ({paidBack})</button>}</div>}
     </Sheet>
   )
 }
