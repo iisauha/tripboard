@@ -1,2 +1,16 @@
-# tripboard
-Collaborative trip planner
+# Tripboard
+
+A private, shared trip planner: one itinerary that everyone on the trip can edit.
+
+- `src/` web app (React, TypeScript, Vite)
+- `supabase/migrations/` the database, including every access rule
+- `supabase/tests/` security tests that try to break in as an outsider, viewer, editor and owner
+- `docs/architecture.md` how it fits together and why
+
+## Run it
+
+    cp .env.example .env.local   # fill in the project URL and publishable key
+    npm ci
+    npm run dev
+
+`npm run test:db` runs the security tests in a throwaway local Postgres database.

@@ -1,0 +1,36 @@
+# Architecture
+
+    Phone or laptop (installable web app, Cloudflare Pages)
+      |-- Supabase Auth       Google sign-in
+      |-- Supabase Postgres   trips, items, bookings; access decided by row-level security
+      |-- Supabase Realtime   live edits
+      |-- Edge Functions      hold secret keys (flight lookup)   [not built yet]
+      |-- Google Maps, Places browser key locked to our domain   [not built yet]
+
+## Rules
+1. The database decides who sees what. The app is never trusted to enforce access.
+2. Schema changes only happen through files in `supabase/migrations`.
+3. Every new table gets row-level security and a break-in test in the same commit.
+4. Secret keys live only in Supabase function secrets. Anything named `VITE_` is public.
+5. Never store passport numbers, payment cards or passwords.
+
+## Who can do what
+| | Owner | Editor | Viewer | Anyone else |
+|---|---|---|---|---|
+| Read the trip and shared bookings | yes | yes | yes | no |
+| Change the itinerary | yes | yes | no | no |
+| Invite, remove, change roles, delete trip | yes | no | no | no |
+| See another person's private booking | no | no | no | no |
+
+"Private" means hidden from other users. Whoever administers the Supabase project
+can still read the database, so it is not end-to-end encryption.
+
+## Decisions
+- **Invites:** random link, works once, expires in 3 days. Only its hash is stored.
+- **Conflicts:** last save wins per row.
+- **Time:** itinerary times are local to the city. Flights store real instants plus both time zones.
+- **Google content:** store the place ID and what the user typed, not Google's details.
+- **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
+  deleted row's random ID, never its contents.
+- **Leaving a trip** erases that person's private bookings. The last owner must hand over or
+  delete the trip first, and that also applies before deleting an account.
