@@ -7,7 +7,7 @@ import { addFirstPhoto } from './places/Destinations'
 import { Credit } from './places/PlacePhoto'
 import { guessZone } from './places/zones'
 import { Sheet } from './Sheet'
-import { countdown, dayCount, shortDay, today } from './time'
+import { countdown, dayCount, dayRange, today } from './time'
 import { supabase, type Trip } from './supabase'
 
 export function Trips() {
@@ -77,7 +77,7 @@ export function Trips() {
               <strong>{t.title}</strong>
               {places.length > 0 && <span className="route">{places.map((c) => c.name).join(', ')}</span>}
               <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
-              {shortDay(t.start_date)} → {shortDay(t.end_date)}
+              {dayRange(t.start_date, t.end_date)}
             </span>
           </Link>{!covers[t.id] && <Credit city={city} />}</li>
         })}

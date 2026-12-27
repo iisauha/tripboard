@@ -285,11 +285,9 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
 
 /* A phone on its side: a short photo, and the sheet uses the full height. */
 @media (max-height: 480px) and (max-width: 999px) {
-  .hero { min-height: 13rem; }
   .hero .cover { object-position: center 40%; }
   .title h1, .signin h1 { font-size: 2rem; }
   .flags { margin-bottom: .375rem; }
-  .quick { padding: 1rem .5rem; }
   .tabbar { padding-top: 0; }
   .tabbar button { flex-direction: row; gap: .5rem; min-height: 2.75rem; }
   .tabbar svg { width: 1.25rem; height: 1.25rem; }
@@ -300,6 +298,15 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
 /* On a phone the photo belongs to the first tab. The others start right at their cards.
    Hidden without display: none, so the photo doesn't settle in again each time. */
 @media (max-width: 999px) {
+  /* A short photo, so the day gets most of the screen. The trip list still shows the flags. */
+  .hero { min-height: calc(var(--top) + 13rem); }
+  .title { padding-top: calc(var(--top) + 3.75rem); }
+  .title h1 { font-size: 2.125rem; }
+  .hero .flags { display: none; }
+  .quick { padding: .75rem .5rem 1rem; }
+  .quick button { gap: .375rem; }
+  .quick .round { width: 2.75rem; height: 2.75rem; }
+  .quick svg { width: 1.375rem; height: 1.375rem; }
   .trip[data-tab] :is(.hero, .quick) { position: absolute; visibility: hidden; }
   .trip[data-tab] .cards { padding-top: calc(var(--top) + 4.5rem); min-height: 100dvh; }
 }
