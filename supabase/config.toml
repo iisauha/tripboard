@@ -5,3 +5,7 @@ project_id = "tripboard"
 # older keys. See supabase/functions/flight-lookup/handler.ts.
 [functions.flight-lookup]
 verify_jwt = false
+
+# Checks the sign-in and the trip's owner itself. See supabase/functions/delete-trip/handler.ts.
+[functions.delete-trip]
+verify_jwt = false

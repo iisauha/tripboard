@@ -93,9 +93,12 @@ untrusted there.
   it has expenses. Someone who leaves stays on the expenses they were part of.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the
   same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
-  not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a trip
-  is deleted or a member leaves, the rows go but the stored bytes stay in the private bucket,
-  where no user can reach them, until someone clears them in the dashboard.
+  not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a
+  member leaves, their private rows go but the stored bytes stay in the private bucket, where no
+  user can reach them, until the trip is deleted.
+- **Deleting a trip** goes through the `delete-trip` function, because an owner can't see, or remove,
+  other people's private files. It confirms the owner with the caller's own rights, clears the
+  trip's folder in both buckets, then deletes the trip as the caller.
 
 - **Reordering a day:** stops trade time slots to shorten the straight-line distance. Flights,
   reservations and stops with no position never move. `reorder_day` saves all of it or nothing, and
