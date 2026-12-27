@@ -61,3 +61,8 @@ untrusted there.
   deleted row's random ID, never its contents.
 - **Leaving a trip** erases that person's private bookings. The last owner must hand over or
   delete the trip first, and that also applies before deleting an account.
+- **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
+  minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
+- **Travel** is stored on the stop you arrive at: how you got there from the stop before.
+- **Cover photos** are shrunk and redrawn on the device, which drops hidden location data, then kept
+  in `trip_covers` under the same access rules as the trip. No outside image host is used.

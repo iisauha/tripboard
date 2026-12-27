@@ -81,6 +81,19 @@ select t.ok(public.save_reservation(tr.id, it.id, me.id, x.v::public.visibility,
   t.v tr, t.v it, t.v me where tr.k='trip' and it.k='item' and me.k='editor';
 select t.denied(format('insert into public.reservations (trip_id,item_id,traveler_id,visibility) select %L, id, (select id from t.v where k=''outsider''), ''shared'' from t.v where k=''item''', id), 'no booking for a non-member') from t.v where k='trip';
 select t.denied(format('insert into public.items (trip_id,title,url) values (%L,''x'',''javascript:alert(1)'')', id), 'script links are refused') from t.v where k='trip';
+-- detailed days, flags and cover photos
+select t.touches($$update public.items set reserved_time='15:00', travel_mode='walk', travel_minutes=20, optional=true,
+  links=array['https://example.com/a','http://example.com/b'] where title='Flight'$$, 1, 'editor adds stop details');
+select t.denied($$update public.items set links=array['https://example.com','javascript:alert(1)']$$, 'script links are refused in the link list');
+select t.denied($$update public.items set links=array[E'https://example.com\njavascript:alert(1)']$$, 'script links cannot hide behind a line break');
+select t.denied($$update public.items set links=array['https://example.com', null]$$, 'empty links are refused');
+select t.denied($$update public.items set travel_mode='teleport'$$, 'unknown travel mode is refused');
+select t.touches($$update public.trips set countries=array['PT','ES']$$, 1, 'editor sets flags');
+select t.denied($$update public.trips set countries=array['<b>']$$, 'flags must be country codes');
+insert into public.trip_covers (trip_id, image) select id, 'data:image/jpeg;base64,AAAA' from t.v where k='trip';
+select t.denied($$update public.trip_covers set image='data:image/svg+xml;base64,AAAA'$$, 'covers must be photos');
+select t.denied($$update public.trip_covers set image='https://example.com/track.jpg'$$, 'covers cannot load from elsewhere');
+select t.denied($$update public.trip_covers set image='data:image/jpeg;base64,' || repeat('A', 600000)$$, 'huge covers are refused');
 select t.touches('delete from public.trips', 0, 'editor cannot delete the trip');
 select t.denied(format('select public.create_invite(%L)', id), 'editor cannot invite') from t.v where k='trip';
 select t.touches('update public.trip_members set role=''owner''', 0, 'editor cannot promote self');
@@ -104,6 +117,8 @@ select t.touches(format('select * from public.trip_reservations(%L)', id), 1, 'v
 select t.denied(format('select public.save_reservation(%L,(select id from t.v where k=''item''),auth.uid(),''shared'',null,''x'',null,null)', id), 'viewer cannot save a booking') from t.v where k='trip';
 select t.touches('update public.items set title=''hacked''', 0, 'viewer cannot edit');
 select t.touches('delete from public.items', 0, 'viewer cannot delete');
+select t.touches('select * from public.trip_covers', 1, 'viewer sees the cover');
+select t.touches('delete from public.trip_covers', 0, 'viewer cannot remove the cover');
 select t.denied(format('insert into public.items (trip_id,title) values (%L,''x'')', id), 'viewer cannot add') from t.v where k='trip';
 
 -- outsider with a trip of their own
@@ -122,6 +137,11 @@ select t.touches('update public.items set title=''hacked''', 0, 'outsider cannot
 select t.denied(format('insert into public.items (trip_id,title) values (%L,''x'')', id), 'outsider cannot add') from t.v where k='trip';
 select t.denied(format('insert into public.trip_members values (%L, auth.uid(), ''owner'')', id), 'outsider cannot add self') from t.v where k='trip';
 select t.denied(format('insert into public.reservations (trip_id,item_id,traveler_id) values (%L,(select id from t.v where k=''item''),auth.uid())', id), 'cannot attach to another trip''s item') from t.v where k='trip2';
+select t.touches('select * from public.trip_covers', 0, 'outsider sees no covers');
+select t.touches('delete from public.trip_covers', 0, 'outsider cannot remove a cover');
+select t.denied(format('insert into public.trip_covers (trip_id,image) values (%L,''data:image/jpeg;base64,AAAA'')', id), 'outsider cannot add a cover') from t.v where k='trip';
+insert into public.trip_covers (trip_id, image) select id, 'data:image/jpeg;base64,BBBB' from t.v where k='trip2';
+select t.denied(format('update public.trip_covers set trip_id=%L', id), 'cannot move a cover to another trip') from t.v where k='trip';
 insert into public.items (trip_id, title) select id, 'mine' from t.v where k='trip2';
 select t.denied(format('update public.items set trip_id=%L', id), 'cannot move a row into another trip') from t.v where k='trip';
 
@@ -146,7 +166,7 @@ reset role;
 set role anon;
 select set_config('request.jwt.claims', '', false);
 select t.denied('select * from public.' || x, 'signed out: no ' || x)
-  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations']) x;
+  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations','trip_covers']) x;
 select t.denied('select public.create_trip(''x'',''2030-01-01'',''2030-01-02'')', 'signed out: cannot create trips');
 select t.denied('select public.accept_invite(''x'')', 'signed out: cannot join');
 select t.denied('select * from public.trip_reservations(gen_random_uuid())', 'signed out: cannot read booking codes');

@@ -1,22 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Cover } from './Cover'
+import { Cover, Flags } from './Cover'
 import { countdown, dayCount, shortDay } from './time'
-import { supabase, TRIP_FIELDS, type Trip } from './supabase'
+import { supabase, type Trip } from './supabase'
 
 export function Trips() {
   const navigate = useNavigate()
   const [trips, setTrips] = useState<Trip[]>()
+  const [covers, setCovers] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [start, setStart] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    void supabase.from('trips').select(TRIP_FIELDS).order('start_date').overrideTypes<Trip[], { merge: false }>()
+    void supabase.from('trips').select('*').order('start_date').overrideTypes<Trip[], { merge: false }>()
       .then(({ data, error }) => {
         if (error) setError("Couldn't load your trips. Reload to try again.")
         else setTrips(data)
       })
+    void supabase.from('trip_covers').select('trip_id, image').overrideTypes<{ trip_id: string; image: string }[], { merge: false }>()
+      .then(({ data }) => setCovers(Object.fromEntries((data ?? []).map((c) => [c.trip_id, c.image]))))
   }, [])
 
   async function create(e: FormEvent<HTMLFormElement>) {
@@ -43,10 +46,13 @@ export function Trips() {
       <ul className="trips">
         {trips?.map((t) => (
           <li key={t.id}><Link to={`/trip/${t.id}`}>
-            <Cover />
-            <span><strong>{t.title}</strong>
-              {shortDay(t.start_date)} to {shortDay(t.end_date)}, {dayCount(t.start_date, t.end_date)} days
-              <em>{countdown(t.start_date, t.end_date)}</em></span>
+            <Cover image={covers[t.id]} />
+            <span>
+              <Flags countries={t.countries ?? []} />
+              <strong>{t.title}</strong>
+              <b>{countdown(t.start_date, t.end_date)} • {dayCount(t.start_date, t.end_date)}-day trip</b>
+              {shortDay(t.start_date)} → {shortDay(t.end_date)}
+            </span>
           </Link></li>
         ))}
       </ul>
