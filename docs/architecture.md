@@ -22,8 +22,24 @@
 | Invite, remove, change roles, delete trip | yes | no | no | no |
 | See another person's private booking | no | no | no | no |
 
-"Private" means hidden from other users. Whoever administers the Supabase project
-can still read the database, so it is not end-to-end encryption.
+"Private" means hidden from other users, including the trip's owner.
+
+## Encryption
+- **Everything** travels over TLS and sits on encrypted disks (Supabase does both).
+- **Booking codes, seats and booking notes** are also encrypted in the database with a
+  random key kept in Supabase Vault. The app reads and writes them only through
+  `trip_reservations` and `save_reservation`. A copied table or database dump does not
+  show them.
+- **Not covered:** trip names, itinerary, addresses and flights are readable by whoever
+  administers the Supabase project, and so are bookings, since an administrator can use
+  the key. This is not end-to-end encryption. That would need a key on each device, and
+  losing it would lose the trip.
+- Moving the data to another project by hand needs the old project's Vault root key.
+
+## Accounts
+A trigger on `auth.users` refuses anyone who does not come through Google, and refuses
+everyone once `private.settings.max_accounts` (2) is reached. It works whatever the
+dashboard says. To add a traveler, raise the number in the Supabase SQL editor.
 
 ## Publishing
 A push to `main` runs every check, then publishes `dist` to GitHub Pages. Pages has no
