@@ -86,6 +86,32 @@ test('one field finds a place, and a pasted link leaves a typed name alone', asy
   expect(db.tables.items![0]).toMatchObject({ title: 'Dinner with friends', url: 'https://www.airbnb.com/rooms/1', lat: 38.7, lng: -9.1 })
 })
 
+test('place search is asked only on Find, and never gets a link', async ({ page }) => {
+  await fake(page)
+  const asked: (string | null)[] = []
+  await page.route(/photon\.komoot\.io|nominatim\.openstreetmap\.org/, (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('q'))
+    return route.fulfill({ headers: cors, json: { features: [] } })
+  })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: 'New activity' }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  const find = page.getByRole('button', { name: 'Find this place' })
+  for (const link of ['https://user:sample@example.com/a', 'www.example.com/stay?code=1', 'example.com/stay/1', 'https://www.google.com/search?q=https%3A%2F%2Fexample.com%2Fa']) {
+    await name.fill(link)
+    await find.click()
+    await expect(page.getByText(/^That looks like a link/)).toBeVisible()
+  }
+  await name.fill('')
+  await name.pressSequentially('tavern')
+  await name.blur()
+  await page.waitForTimeout(500)
+  expect(asked).toEqual([])
+  await find.click()
+  await expect(page.getByText(/^No places found/)).toBeVisible()
+  expect(asked).toEqual(['tavern'])
+})
+
 test('a flight needs only its number and day when the lookup finds it', async ({ page }) => {
   const db = await fake(page)
   await page.route('**/functions/v1/flight-lookup', (route) => (route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors })

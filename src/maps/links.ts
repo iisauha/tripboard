@@ -29,6 +29,10 @@ function position(lat: string | undefined, lng: string | undefined) {
   return lat && lng && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 ? p : undefined
 }
 
+// A web address, whole or missing its https://. It can hold a private code, so it is never
+// sent to place search.
+export const looksLikeLink = (text: string) => /:\/\/|\bwww\.|[a-z0-9-]\.[a-z]{2,}(:\d+)?[/?#]\S/i.test(text)
+
 export function parsePosition(text: string) {
   const m = new RegExp(`^\\s*${NUM}\\s*,\\s*${NUM}\\s*$`).exec(text)
   return m ? position(m[1], m[2]) : undefined
