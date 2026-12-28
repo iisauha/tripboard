@@ -91,6 +91,9 @@ untrusted there.
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`) with at most one status, and everything else is in `EventSheet.tsx`.
+- **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
+  button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
+  open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`.
 - **One day per page** (`src/trip/DayPages.tsx`): up and down the whole screen scrolls, and turning a day
   never moves it. The sideways slide is our own, not browser scroll snapping, which could stop between days on an
   iPhone. A swipe turns one page, and it always ends on a whole day. The date strip and its
