@@ -4,6 +4,7 @@
 // Nominatim forbids suggestions and needs the referrer.
 // https://github.com/komoot/photon
 // https://operations.osmfoundation.org/policies/nominatim/
+import { looksLikeLink } from './links.ts'
 import { hasHouseNumber } from './routes.ts'
 
 export type Place = { title: string; address: string; lat: number; lng: number }
@@ -42,6 +43,8 @@ async function get(url: string, signal: AbortSignal): Promise<unknown> {
 
 export async function searchPlaces(text: string, near: Near, signal: AbortSignal) {
   const q = text.trim()
+  // Checked here too, so no screen can send one, such as the day map with a saved address.
+  if (looksLikeLink(q)) return []
   // A rough area is enough to rank nearby places first.
   const lat = near && Math.round(near.lat * 10) / 10
   const lng = near && Math.round(near.lng * 10) / 10

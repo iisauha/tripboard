@@ -152,3 +152,13 @@ test('an address is looked up near the day, and a far match is refused', async (
   assert.equal(await findStop('4 Main St', { lat: 10, lng: 2 }, on), null)
   assert.deepEqual(await findStop('4 Main St', undefined, on), { lat: 41.5, lng: 2.5 })
 })
+
+test('a saved name or address that holds a web address is never looked up', async (t) => {
+  const asked = t.mock.method(globalThis, 'fetch', async () => Response.json(photon))
+  const on = new AbortController().signal
+  for (const text of ['https://example.com/a?code=1, Sampletown', 'Sample Cafe, www.example.com/a']) {
+    assert.equal(await findStop(text, undefined, on), null)
+    assert.deepEqual(await searchPlaces(text, undefined, on), [])
+  }
+  assert.equal(asked.mock.callCount(), 0)
+})
