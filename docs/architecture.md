@@ -132,6 +132,9 @@ untrusted there.
   decides when to leave for a flight. Another place gets a new guess. Older fares are kept, but no longer asked for. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
   dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
+  "Set alarm for" (`src/trip/alarm.ts`) shows the evening before a check-out or flight, counted back from the first thing
+  that morning, the airport ride included. `alarms` keeps only how long before, so the time moves with the plans. The app cannot
+  set a phone's alarm, and the wording says so.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,

@@ -2,6 +2,7 @@ import { airport } from '../airports.ts'
 import { legEstimate, routeStops } from '../maps/routes.ts'
 import type { Flight, Item, Kind, OptionGroup, TravelMode } from '../supabase'
 import { clock, shortDay } from '../time.ts'
+import { span, toTime } from './alarm.ts'
 import { shortBy } from './order.ts'
 import { curb, departs, isRide, isTravel, layovers, lands, rideStart, shiftDay, type Day, type End } from './schedule.ts'
 
@@ -9,18 +10,18 @@ import { curb, departs, isRide, isTravel, layovers, lands, rideStart, shiftDay, 
 // What airlines and hotels do is only typical, so the wording has to say so.
 export type NewItem = { kind: Kind; title: string; day: string; start_time?: string; notes?: string }
 export type Hint = {
-  id: string; day: string; icon: Kind | 'bag' | 'phone' | 'walk'; title: string; detail: string
+  id: string; day: string; icon: Kind | 'bag' | 'phone' | 'walk' | 'bell'; title: string; detail: string
   // One tap does it: add a plan, or change one that exists.
   add?: NewItem
   change?: { item: Item; to: { day?: string; start_time?: string; bags_time?: string; travel_mode?: TravelMode; travel_minutes?: number } }
   // Or it takes a look first.
   open?: Item
   ride?: { flight: Flight; end: End }
+  // A time to wake up, which people can change. `first` is what it is counted back from, in minutes.
+  alarm?: { day: string; first: number; time: string }
 }
 
 const BAGS = /\b(bags?|baggage|luggage|suitcases?)\b/i
-const toTime = (at: number) => `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(Math.floor(at % 60)).padStart(2, '0')}`
-const span = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`)
 
 export function findGaps({ days, tripDays, items, flights, groups }: {
   days: Day[]; tripDays: string[]; items: Item[]; flights: Flight[]; groups: OptionGroup[]
