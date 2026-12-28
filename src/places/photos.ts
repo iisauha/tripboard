@@ -1,8 +1,10 @@
+import { countriesIn, guessZone, isCountry, key } from './zones.ts'
+
 // Photos of places from Wikimedia Commons: free, no key. Only the search text is sent.
 // Reuse rules: every photo keeps its credit and a link to its page, which states the licence.
 // https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia
 export type Photo = { url: string; page: string; credit: string }
-type Ranked = Photo & { rank: number }
+type Ranked = Photo & { rank: number; sure: boolean }
 
 type Meta = Record<string, { value?: unknown } | undefined>
 type Info = { thumburl?: string; descriptionurl?: string; width?: number; height?: number; mime?: string; extmetadata?: Meta }
@@ -37,13 +39,29 @@ const SIGHTS = /exterior|cityscape|skyline|panoram|aerial|views? (of|from)|lands
 const OTHER = /fauna|flora|animal|species|birds?\b|insect|beetle|butterfl|spider|fish|mammal|horse|plants? |flowers?|fung|underwater|portrait|people|musician|concert|perform|festival|tennis|football|\bsports?\b|race|aircraft|airplane|locomotive|\btrains?\b|\bcars\b|food|dish|relief|painting|manuscript|interiors?\b|ceiling|\([A-Z][a-z]+ [a-z]{4,}\)/gi
 const count = (text: string, words: RegExp) => new Set((text.match(words) ?? []).map((w) => w.toLowerCase())).size
 
+// Some categories are about the photographer or the camera, not the picture.
+const categories = (page: FilePage) => String(page.imageinfo?.[0]?.extmetadata?.Categories?.value ?? '').split('|')
+  .filter((c) => !/user:|missing SDC|^taken with/i.test(c))
+
 export function score(page: FilePage) {
-  // Some categories are about the photographer or the camera, not the picture.
-  const about = String(page.imageinfo?.[0]?.extmetadata?.Categories?.value ?? '').split('|')
-    .filter((c) => !/user:|missing SDC|^taken with/i.test(c)).join('|')
-  const text = `${page.title ?? ''}|${about}`
+  const text = [page.title ?? '', ...categories(page)].join('|')
   return Math.min(count(text, SIGHTS), 4) - 3 * count(text, OTHER)
 }
+
+// Whether a photo is of this very place. Searching "Porto" also finds Porto Alegre in Brazil,
+// but only photos of Porto are filed under names that end there, such as "Bridges in Porto".
+// Places in different countries can share a whole name, so the country counts too.
+export function placeMatch(page: FilePage, place: string, countries: string[]): 'yes' | 'maybe' | 'no' {
+  const filed = categories(page).map(key)
+  const name = key(place)
+  const here = filed.some((c) => { const bare = c.replace(/ \([^)]*\)$/, ''); return bare === name || / (in|of|from|at) /.test(bare) && bare.endsWith(` ${name}`) && / (in|of|from|at)$/.test(bare.slice(0, -name.length - 1)) })
+  const named = filed.flatMap((c) => [/ (?:in|of) (?:the )?([^()]+)$/.exec(c)?.[1], /^(.+) photographs taken on /.exec(c)?.[1]]).filter((c) => c && isCountry(c)) as string[]
+  const right = named.some((c) => countries.includes(c))
+  if (countries.length && named.length && !right) return 'no'
+  return here || right && !isExtended(filed, name) ? 'yes' : 'maybe'
+}
+// Filed under a longer name that starts the same, such as "Porto Covo".
+const isExtended = (filed: string[], name: string) => filed.some((c) => c.startsWith(`${name} `) || / (in|of|from|at) /.test(c) && c.includes(` ${name} `))
 
 async function ask(from: Record<string, string>, signal?: AbortSignal): Promise<FilePage[]> {
   const q = new URLSearchParams({
@@ -64,13 +82,18 @@ const search = (text: string) => ({ generator: 'search', gsrnamespace: '6', gsrl
 const category = (name: string) => ({ generator: 'categorymembers', gcmtitle: `Category:${name}`, gcmtype: 'file', gcmlimit: '50', gcmsort: 'timestamp', gcmdir: 'desc' })
 
 const seen = new Map<string, Ranked[]>()
+const WEIGHT = { yes: 5, maybe: 0, no: -10 }
 
 // Pictures that Commons reviewers picked out as good come first. The categories cover
 // for the search, which is sometimes too busy to answer.
-export async function findPhotos(place: string, signal?: AbortSignal): Promise<Ranked[]> {
+// `zone` is the place's time zone, which tells its country.
+export async function findPhotos(place: string, zone: string | null, signal?: AbortSignal): Promise<Ranked[]> {
   const words = place.replace(/[":|#<>(){}[\]~*?\\]/g, ' ').replace(/\s+/g, ' ').trim()
-  const known = seen.get(words)
+  const memo = `${words}|${zone}`
+  const known = seen.get(memo)
   if (known || !words) return known ?? []
+  const country = zone ?? guessZone(place)
+  const countries = country ? countriesIn(country) : []
   const found = new Map<string, Ranked>()
   let answered = 0
   let tries = 0
@@ -80,23 +103,26 @@ export async function findPhotos(place: string, signal?: AbortSignal): Promise<R
     try {
       for (const page of await ask(from, signal)) {
         const photo = toPhoto(page)
-        if (photo && !found.has(photo.url)) found.set(photo.url, { ...photo, rank: score(page) })
+        if (photo && !found.has(photo.url)) {
+          const match = placeMatch(page, words, countries)
+          found.set(photo.url, { ...photo, rank: score(page) + WEIGHT[match], sure: match === 'yes' })
+        }
       }
       answered++
     } catch { signal?.throwIfAborted() }
-    if ([...found.values()].filter((f) => f.rank > 0).length >= 8) break
+    if ([...found.values()].filter((f) => f.sure && f.rank > 5).length >= 8) break
   }
   if (!found.size && answered < tries) throw new Error('Photo search is busy')
   const all = [...found.values()].sort((a, b) => b.rank - a.rank)
   const sights = all.filter((p) => p.rank > -3)
   const photos = (sights.length ? sights : all).slice(0, 12)
-  if (photos.length) seen.set(words, photos)
+  if (photos.length) seen.set(memo, photos)
   return photos
 }
 
 // The photo to start with. Better none than one that is probably not of the place.
-export const firstPhoto = (place: string): Promise<Photo | null> =>
-  findPhotos(place).then(([p]) => p && p.rank > -2 ? p : null, () => null)
+export const firstPhoto = (place: string, zone: string | null): Promise<Photo | null> =>
+  findPhotos(place, zone).then(([p]) => p?.sure && p.rank > 3 ? p : null, () => null)
 
 export const photoColumns = (p: Photo | null | undefined) =>
   ({ photo_url: p?.url ?? null, photo_page: p?.page ?? null, photo_credit: p?.credit ?? null })
