@@ -39,7 +39,13 @@
 .stophead .name > * { display: block; overflow: hidden; text-overflow: ellipsis; }
 .stophead small { margin-top: .0625rem; }
 .stophead small .icon { display: inline-block; width: .875rem; height: .875rem; margin-right: .25rem; vertical-align: -.125rem; }
-.stophead.done .name > span { text-decoration: line-through; color: var(--quiet); }
+.stophead.done .name > span { text-decoration: line-through; text-decoration-color: var(--danger); color: var(--quiet); }
+.stophead.done .when { color: var(--quiet); }
+/* The icon, and the red X over it once it is done. The whole square around it can be tapped. */
+.rowicon { flex: none; position: relative; display: block; }
+.redx { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--danger); stroke-width: 4.5; stroke-linecap: round; }
+.rowicon:has(.redx) .badge { --c: #9aa5a8; }
+.crossoff, .crossoff:hover:not(:disabled) { flex: none; display: flex; justify-content: flex-start; align-items: center; width: 3.125rem; height: calc(var(--row) - 1px); min-height: 0; padding: 0; border-radius: .5rem; background: none; }
 .stophead .when { max-width: 50%; white-space: nowrap; }
 .when.good { color: var(--good); font-weight: 500; }
 .when.todo { color: var(--accent); font-weight: 500; }
