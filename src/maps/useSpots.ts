@@ -37,8 +37,10 @@ export function useSpots(stops: DayStop[], on: boolean, onFound: (placed: Placed
       const good = new Map<string, Spot>()
       const all = new Map<string, Spot | null>()
       for (const text of texts) {
-        const spot = await findStop(text, lat === undefined || lng === undefined ? undefined : { lat, lng }, ctl.signal).catch(() => null)
+        // Without an answer, such as offline, it is asked for again another time.
+        const spot = await findStop(text, lat === undefined || lng === undefined ? undefined : { lat, lng }, ctl.signal).catch(() => undefined)
         if (ctl.signal.aborted) return
+        if (spot === undefined) break
         all.set(text, spot && { lat: spot.lat, lng: spot.lng })
         if (spot && !spot.rough) good.set(text, { lat: spot.lat, lng: spot.lng })
       }

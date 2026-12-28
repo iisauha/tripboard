@@ -6,7 +6,8 @@ import { findGaps } from '../src/trip/gaps.ts'
 import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl, wayTo } from '../src/trip/schedule.ts'
 import { detailOf, hasFile } from '../src/trip/details.ts'
 import { aftersOn, fromHere, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
-import { daysBetween } from '../src/time.ts'
+import { clockRange, daysBetween } from '../src/time.ts'
+import { wayMinutes, waysOn } from '../src/trip/ways.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: id, notes: null, address: null, url: null, day: '2030-06-02', plan: 'A',
@@ -217,7 +218,7 @@ test('Google Maps gets a real start and end, or starts from where you are', () =
 test('the line under a name says at most two short things', () => {
   const at = (i: Item, added = [] as Parameters<typeof detailOf>[1]) => detailOf({ type: 'item', item: i, key: i.id, day: '2030-06-02', at: 0 }, added)
   const castle = item('castle', { start_time: '11:00:00', end_time: '13:30:00', address: 'Castle gate, Lisbon' })
-  assert.equal(at(castle), 'Until 1:30 PM · Castle gate')
+  assert.equal(at(castle), 'Castle gate')
   assert.equal(at({ ...castle, notes: '\n- Bring water\n- Wear shoes' }), 'Bring water')
   assert.equal(at(castle, [{ item_id: 'castle', kind: 'note', title: 'Cut…', body: 'Meet at the north gate\nAsk for Sam' }]), 'Meet at the north gate')
   assert.equal(at(item('Castle', { address: 'Castle, Street 1, Lisbon' })), 'Street 1')
@@ -261,3 +262,23 @@ test('a picked alarm time has to come before the first thing', () => {
   assert.equal(before(3 * 60, '23:30'), 210)
   assert.equal(before(5 * 60 + 30, '06:00'), undefined)
 })
+
+test('travel between two places is guessed from the distance, and never where someone already said', () => {
+  const at = (id: string, time: string, lng: number, over: Partial<Item> = {}) => item(id, { start_time: time, lat: 38.7, lng, ...over })
+  const ways = (...items: Item[]) => [...waysOn(buildSchedule({ days, items, flights: [] })[1]!)].map(([key, w]) => [key, w.mode, w.minutes])
+  const [cafe, tower] = [at('cafe', '09:00:00', -9.1), at('tower', '12:00:00', -9.2)]
+  assert.deepEqual(ways(cafe, at('museum', '10:00:00', -9.11), tower), [['museum', 'walk', 15], ['tower', 'taxi', 20]])
+  assert.deepEqual(ways(cafe, item('rest', { start_time: '10:00:00' }), tower), [], 'nobody said where you rest')
+  assert.deepEqual(ways(cafe, at('next door', '10:00:00', -9.1005)), [])
+  assert.deepEqual(ways(cafe, at('another city', '20:00:00', -3.7)), [])
+  assert.deepEqual(ways(cafe, { ...tower, travel_mode: 'transit' }), [])
+  const back = at('Walk to tower', '11:00:00', -9.2, { kind: 'transport', travel_mode: 'walk' })
+  assert.deepEqual(ways(cafe, back, tower), [])
+  assert.equal(wayMinutes({ ...tower, travel_mode: 'taxi' }, cafe), 20)
+  assert.equal(wayMinutes({ ...tower, travel_mode: 'taxi', travel_minutes: 35 }, cafe), 35)
+  // Landing leads on by itself for someone who can't add a ride.
+  const s = buildSchedule({ days, items: [outItem, at('lunch', '12:00:00', -9.14)], flights: [out] })
+  assert.deepEqual([...waysOn(s[1]!)].map(([key, w]) => [key, w.mode]), [['lunch', 'taxi']])
+})
+
+test('a time range leaves out AM and PM', () => assert.equal(clockRange('12:30:00', '13:30:00'), '12:30 - 1:30'))

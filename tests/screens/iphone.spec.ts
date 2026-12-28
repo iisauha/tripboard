@@ -241,9 +241,12 @@ test('every event is one row of the same height, shown once, and opens on tap', 
   await expect(page.locator('.page:not([inert])').getByText('Now leaves')).toBeVisible()
   await atRest(page)
   await expect(page.locator('.page:not([inert])').getByText(/^Getting from/).first()).toBeVisible() // rides load after the plan does
-  const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
-  expect(heights.length).toBeGreaterThan(8)
-  expect(new Set(heights.map(Math.round))).toEqual(new Set([56]))
+  const heights = (rows: string) => page.locator(rows).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height)))
+  const events = await heights('.timeline > li:not(.under)')
+  expect(events.length).toBeGreaterThan(8)
+  expect(new Set(events)).toEqual(new Set([56]))
+  // Travel is a smaller line under the event before it.
+  expect(new Set(await heights('.timeline > li.under'))).toEqual(new Set([44]))
   await expect(page.locator('.page:not([inert])').getByText(/Fly to Lisbon/)).toHaveCount(1)
   // Nothing of a flight sits outside its row until it's tapped.
   await expect(page.locator('.flightcard')).toHaveCount(0)

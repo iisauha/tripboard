@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fake, item, TRIP } from './fake.ts'
 
-const row = (page: Page, name: string | RegExp) => page.locator('.itinerary .timeline').getByRole('button', { name })
+const row = (page: Page, name: string | RegExp) => page.locator('.itinerary .timeline').getByRole('button', { name }).and(page.locator('.stophead'))
 const top = (page: Page) => page.getByRole('dialog').last()
 const day = (page: Page) => page.locator('.page:not([inert]) .timeline .stophead .name > span:first-child').allTextContents()
 const plans = () => [
