@@ -137,7 +137,12 @@ untrusted there.
   Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
-  whole trip. Deleting an event keeps them and moves them to the whole trip.
+  whole trip. Deleting an event keeps them and moves them to the whole trip. `src/tools/Attachments.tsx`
+  has the rows and buttons for any sheet about an event. Files start private, because tickets carry names
+  and codes. A link or details added on an event start shared, and the popup says so. Whoever added
+  something can change who sees it later.
+- **Trip settings** (`src/trip/EditTrip.tsx`) save one thing at a time. A trip's countries and home currency
+  are kept in the database but no longer asked for. New trips use USD.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the
   same rule. PDF and photos only, 10 MB each, 60 per trip. The app checks a file's contents,
   not only its name. Files are not encrypted by us beyond Supabase's encrypted disks. When a

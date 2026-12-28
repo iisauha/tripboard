@@ -1,6 +1,5 @@
 /* Voting, expenses, lists, documents, bookings, journal and offline. */
 .badge.heart { --c: #e5325f; }
-.badge.checklist, .badge.phone { --c: #0c8f83; }
 .badge.bag { --c: #8a5cf0; }
 .badge.photo { --c: #0a9cf5; }
 .card > header > .cardicon { margin-left: auto; }
@@ -42,9 +41,13 @@
 .inline input[type=number] { flex: none; width: 8rem; }
 .inline [role=switch] { order: 1; }
 .rows > li > .name { padding: .5rem 0; font-weight: 500; }
+/* A list's entries, with the field for one more always in reach below them. */
+.ticks > li { display: flex; align-items: center; min-height: 3.125rem; }
+.ticks > li + li { border-top: 1px solid var(--line); }
+.ticks .inline { min-height: 3.125rem; padding-block: .25rem; font-weight: 400; }
+.ticks .cardicon svg { width: 1.125rem; height: 1.125rem; }
+.addrow { margin-top: .625rem; }
 .ticked { color: var(--quiet); text-decoration: line-through; text-decoration-color: #aab3b5; }
-.addrow { display: flex; gap: .5rem; }
-.addrow button { min-height: 3rem; }
 .split { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .sheetbody .split { margin: 1.5rem 0 .25rem; }
 .split > h3 { min-width: 0; overflow-wrap: anywhere; }
@@ -97,3 +100,23 @@
 .album { display: grid; gap: .75rem; margin-top: 1rem; }
 .album img { display: block; width: 100%; border-radius: .875rem; }
 .pickphotos { position: relative; justify-content: center; min-height: 3rem; background: var(--field); }
+.button.second { background: var(--field); color: var(--ink); }
+.button.second:only-child { flex: 1; }
+@media (hover: hover) { .button.second:hover { background: var(--press); } }
+/* The fields of a short sheet, one under the other. */
+.stack { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.big + .pick, .preview + .pick, .notebody + .pick, .stack > textarea + .pick { margin-top: .375rem; }
+.card > .lines:not(:only-child) { border-top: 1px solid var(--line); }
+.centered { text-align: center; }
+.last { margin-top: .75rem; }
+/* The file about to be saved: its name can be changed right there. */
+.filename { display: flex; align-items: center; gap: .875rem; min-height: 4rem; cursor: text; }
+.filename > span:not(.plainicon) { flex: 1; min-width: 0; }
+.filename input { min-height: 1.75rem; padding: 0; border: 0; border-radius: .25rem; background: none; font-weight: 500; text-overflow: ellipsis; }
+.filename input:focus-visible { box-shadow: 0 2px 0 var(--focus); }
+.filename > .icon { color: var(--quiet); }
+.filename + .pick { border-top: 1px solid var(--line); }
+.bits:first-child { border-top: 0; padding-top: 0; }
+/* Inside a card these rows keep their own height and lines. */
+.card > .lines > li::before { content: none; }
+.card > .lines > li > button { min-height: 3.5rem; }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Cover, Flags } from '../Cover'
+import { Cover } from '../Cover'
 import { Initial } from '../Form'
 import { Icon } from '../Icon'
 import { Credit } from '../places/PlacePhoto'
@@ -20,7 +20,6 @@ export const Hero = ({ view: { trip, cover, cities, canEdit, members, open } }: 
         {members.length > 3 && <span>+{members.length - 3}</span>}</button>
       <Link to="/" className="round" aria-label="Back to your trips"><Icon name="close" /></Link>
       <div className="title">
-        <Flags countries={trip.countries ?? []} />
         <h1>{trip.title}</h1>
         {(cities.length > 0 || canEdit) && <button className="route" onClick={() => open({ sheet: 'places' })}>
           {cities.map((c) => c.name).join(', ') || 'Add destinations'}</button>}
