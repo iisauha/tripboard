@@ -82,18 +82,18 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
         // A stay's files belong to all its rows: dropping bags, checking in and checking out.
         const id = 'item' in e ? e.item.id : e.type === 'land' ? e.flight.item_id : ''
         const at = crossOf(e)
-        const row: Row = { ...rowOf(e, d), done: done || Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added) }
+        const row: Row = { ...rowOf(e, d), done: done || Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added), priority: view.items.find((i) => i.id === id)?.priority }
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         return <Fragment key={e.key}>
           {split(e.key)}
           {e.type === 'item' && hasLeg(d.entries, n) && <li className={inplan}><EventRow onOpen={() => view.open({ sheet: 'travel', to: e.item })} onCross={crosses({ id: e.item.id, part: 'way' })}
             row={{ done: done || markOf(e.item.id, 'way'), icon: modeIcon(e.item.travel_mode), title: travelTitle(e.item.travel_mode!, e.item.title), route: wayUrl(wayTo(d, e.key).from, e.item, e.item.travel_mode!) }} /></li>}
-          <li className={inplan}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
+          <li className={inplan} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
         </Fragment>
       })}{split('')}</ol>}
       {error && <p role="alert" className="error">{error}</p>}
       {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{spare.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i), detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
+        <ol className="timeline">{spare.map((i) => <li key={i.id} data-priority={i.priority ?? undefined}><EventRow row={{ ...stopRow(i), priority: i.priority, detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
     </>
   )
 }

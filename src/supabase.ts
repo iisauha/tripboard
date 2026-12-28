@@ -35,11 +35,12 @@ export type Status = 'idea' | 'to_book' | 'booked' | 'done'
 export type TravelMode = 'walk' | 'transit' | 'taxi' | 'drive' | 'bike' | 'train' | 'ferry' | 'shuttle'
 // The rows an event can have in the itinerary. `way` is how you get to it.
 export type Crossed = 'event' | 'way' | 'bags' | 'checkout' | 'land' | 'layover'
+export type Priority = 'must' | 'optional'
 export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string; countries?: string[] }
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null }
 export type Item = {
   id: string; city_id: string | null; option_group_id: string | null; backup_reason?: string | null; fork_id?: string | null; fork_branch?: 'A' | 'B' | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
-  url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'; optional: boolean
+  url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'
   start_time: string | null; end_time: string | null; reserved_time: string | null; position: number; updated_at: string
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
   // Set on a stay: the day you check out. end_time is then the time on that day.
@@ -52,6 +53,8 @@ export type Item = {
   after_item_id?: string | null
   // The ones someone crossed off as done.
   crossed?: Crossed[]
+  // Whether it can be skipped. Not whether its time can move.
+  priority?: Priority | null
   // The place's own name, set when the title is something else.
   place_name?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.

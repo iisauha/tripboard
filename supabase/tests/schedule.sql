@@ -83,6 +83,17 @@ select t.login('editor');
 select t.denied(format('update public.crossed_days set trip_id = %L', t.id('trip2')), 'a crossed off day cannot move to another trip');
 select t.touches('delete from public.crossed_days', 1, 'editor brings the day back');
 
+-- must-do or optional
+select t.login('editor');
+select t.touches(format('update public.items set priority = ''must'' where id = %L', t.id('dinner')), 1, 'editor marks a must-do');
+select t.denied(format('update public.items set priority = ''urgent'' where id = %L', t.id('dinner')), 'only must-do or optional');
+select t.login('viewer');
+select t.touches(format('select 1 from public.items where id = %L and priority = ''must''', t.id('dinner')), 1, 'viewer sees a must-do');
+select t.touches(format('update public.items set priority = null where id = %L', t.id('dinner')), 0, 'viewer cannot clear it');
+select t.login('outsider');
+select t.touches('select priority from public.items where priority is not null', 0, 'outsider sees no marks');
+select t.touches(format('update public.items set priority = null where id = %L', t.id('dinner')), 0, 'outsider cannot clear one');
+
 -- ways that follow an event
 select t.login('editor');
 insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;
