@@ -6,8 +6,28 @@ import { useEffect, useRef } from 'react'
 // browsers may skip steps a page adds on its own.
 const sheets: (() => void)[] = []
 const step = () => (window.history.state as { sheet?: number } | null)?.sheet ?? 0
+const addStep = () => { if (step() < sheets.length) window.history.pushState({ ...window.history.state, sheet: sheets.length }, '') }
 
-window.addEventListener('popstate', () => { for (const close of sheets.slice(step()).reverse()) close() })
+// Going back takes a moment. Sheets that close together must share one trip back: if each
+// made its own, they would add up and leave the trip.
+let settling = false
+function settle() {
+  if (settling) return
+  settling = true
+  // One sheet can hand over to the next, so wait and see whether another opened.
+  window.setTimeout(() => {
+    if (step() > sheets.length) window.history.go(sheets.length - step())
+    else settling = false
+  })
+}
+
+window.addEventListener('popstate', () => {
+  if (!settling) { for (const close of sheets.slice(step()).reverse()) close(); return }
+  // Our own trip back is over. Sheets may have opened or closed in the meantime.
+  settling = false
+  addStep()
+  if (step() > sheets.length) settle()
+})
 
 export function useBackToClose(close: () => void) {
   const latest = useRef(close)
@@ -15,11 +35,10 @@ export function useBackToClose(close: () => void) {
   useEffect(() => {
     const own = () => latest.current()
     sheets.push(own)
-    if (step() < sheets.length) window.history.pushState({ ...window.history.state, sheet: sheets.length }, '')
+    addStep()
     return () => {
       sheets.splice(sheets.indexOf(own), 1)
-      // One sheet can hand over to the next, so wait and see whether another opened.
-      window.setTimeout(() => { if (step() > sheets.length) window.history.go(sheets.length - step()) })
+      settle()
     }
   }, [])
 }
