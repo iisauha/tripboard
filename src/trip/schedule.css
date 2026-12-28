@@ -27,7 +27,8 @@
 .under + .lines:not(:empty) { border-top: 1px solid var(--line); }
 .lines:empty { display: none; }
 .sheetbody .notes { white-space: pre-line; }
-.pick + .placepicker { margin-bottom: .75rem; }
+.placepicker { padding-bottom: .75rem; }
+.placepicker + .pick { border-top: 1px solid var(--line); }
 .actions > .wide { flex: 1; }
 .actions > .button.primary { flex: 1.1; }
 .actions > .button.primary ~ button:not(.danger) { flex: 1; }

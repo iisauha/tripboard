@@ -104,7 +104,8 @@ untrusted there.
   stops. Landings, layovers, bag drops and check-outs are never stored as events. "Now" uses the time zone of the last
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
-  same height, one line (`src/trip/Timeline.tsx`), and everything else is in `EventSheet.tsx`. Under the day sit
+  same height (`src/trip/Timeline.tsx`): its name, one short line of details (`details.ts`, at most two things), and
+  its time. Everything else is in `EventSheet.tsx`. Under the day sit
   "Easy to forget" and "No day yet" (`DayExtras.tsx`).
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
