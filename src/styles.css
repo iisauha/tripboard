@@ -120,6 +120,17 @@ dialog:focus { outline: 0; }
 .card > .more:last-child { display: flex; justify-content: flex-start; width: 100%; min-height: 3rem; border-top: 1px solid var(--line); border-radius: 0; }
 .card > .empty + .more:last-child { border-top: 0; margin-top: -.5rem; }
 
+/* An installed app on an iPhone. Since iOS 26 the system blurs the top of the page, unless the page
+   starts under the status bar and something fixed, opaque, as wide as the screen and over 10px tall
+   sits at its top edge. The status bar then takes that color. This strip is only read by the system:
+   it paints nothing and lets taps through. It has to be there from the start and keep one color,
+   because the system stops looking after the first tap. No status bar style in index.html, on
+   purpose: "black-translucent" brings the blur back. */
+.statusband { display: none; }
+@media (display-mode: standalone) {
+  .statusband { display: block; position: fixed; z-index: 2147483647; inset: 0 0 auto; height: 12px; background-color: var(--bar); -webkit-background-clip: text; background-clip: text; pointer-events: none; }
+}
+
 /* Trip page */
 .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--deep); }
 .backdrop img { position: absolute; width: 12.5%; height: 12.5%; object-fit: cover; object-position: bottom; transform-origin: 0 0; transform: scale(8.6) translate(-3%, -3%); filter: blur(5px) saturate(1.25); }
@@ -320,6 +331,9 @@ button.signout { justify-self: center; margin: 0; padding: 0 1rem; color: #d3dee
 /* On a phone the photo belongs to the first tab. The others start right at their cards.
    Hidden without display: none, so the photo doesn't settle in again each time. */
 @media (max-width: 999px) {
+  /* The page starts in the top bar's color, so the bar has no edge until something scrolls under it. */
+  body { background: linear-gradient(var(--bar) calc(var(--top) + 3.5rem), var(--stone) 14rem, var(--deep)) fixed; }
+  .backdrop::after { background: linear-gradient(var(--bar) calc(var(--top) + 3.5rem), rgb(18 48 57 / .62) 14rem, rgb(9 28 34 / .84)); }
   /* A short photo, so the day gets most of the screen. */
   .hero { min-height: min(calc(var(--top) + 20rem), 60dvh); }
   .title { padding-top: calc(var(--top) + 3.75rem); }
@@ -361,3 +375,8 @@ button.signout { justify-self: center; margin: 0; padding: 0 1rem; color: #d3dee
 }
 @media (min-width: 1000px) and (hover: hover) { .tabbar button:hover:not([aria-current]) { background: rgb(255 255 255 / .14); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
+/* Installed on a phone: the photo rises out of the status bar's color. See .statusband. */
+@media (display-mode: standalone) and (max-width: 999px) {
+  .hero .cover { mask-image: linear-gradient(transparent, #000 3rem, #000 calc(var(--top) + 7rem), rgb(0 0 0 / .5) calc(var(--top) + 12rem), transparent 98%); }
+  .signin .cover { mask-image: linear-gradient(transparent, #000 3rem, #000 55%, transparent); }
+}

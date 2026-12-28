@@ -296,3 +296,31 @@ for (const [name, width, height, bottom] of [['iPhone Pro Max', 440, 894, 34], [
     expect(seen.share).toBeLessThanOrEqual(.751)
     expect(seen.taps, 'easy to tap').toBeGreaterThanOrEqual(43.9)
   })
+
+// iOS 26 blurs the top of an installed app unless this strip is there. Only a real iPhone shows
+// the blur, so this checks what the system looks for: 4px down in the middle, in front of everything.
+test('an installed app has the strip that keeps the system from blurring its top', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones only')
+  await page.route(/\.css/, async (r) => { const file = await r.fetch(); await r.fulfill({ response: file, body: (await file.text()).replace(/\(display-mode: ?standalone\)/g, '(min-width:1px)') }) })
+  await fake(page, { items: Array.from({ length: 9 }, (_, i) => item({ title: `Stop ${i}`, start_time: `1${i}:00:00` })) })
+  const strip = () => page.evaluate(() => {
+    const e = document.querySelector<HTMLElement>('.statusband')!
+    const style = getComputedStyle(e), box = e.getBoundingClientRect()
+    e.style.pointerEvents = 'auto' // The system looks past this setting.
+    const front = document.elementFromPoint(innerWidth / 2, 4) === e
+    e.style.pointerEvents = ''
+    return { front, fixed: style.position, color: style.backgroundColor, taps: style.pointerEvents, paints: style.backgroundClip, wide: box.width === innerWidth, tall: box.height > 10, top: box.top }
+  })
+  const good = { front: true, fixed: 'fixed', color: 'rgb(18, 47, 56)', taps: 'none', paints: 'text', wide: true, tall: true, top: 0 }
+  for (const path of ['', `trip/${TRIP}`, `trip/${TRIP}?tab=costs`, `trip/${TRIP}?tab=documents`]) {
+    await page.goto(path)
+    await expect(page.locator('.trip, .home').first()).toBeVisible()
+    expect(await strip(), path).toEqual(good)
+    await expect(page.locator('meta[name=apple-mobile-web-app-status-bar-style]')).toHaveCount(0)
+  }
+  await page.goto(`trip/${TRIP}`)
+  await expect(page.getByRole('button', { name: /^Stop 3/ }).first()).toBeVisible()
+  await page.mouse.wheel(0, 500)
+  await expect(page.locator('.topbar')).toHaveAttribute('data-shown', 'true')
+  expect(await strip(), 'scrolled').toEqual(good)
+})

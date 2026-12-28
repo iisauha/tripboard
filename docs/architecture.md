@@ -134,6 +134,10 @@ untrusted there.
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`. Each kind has one name, in `src/kinds.ts`, for every screen.
+- **Top of an installed iPhone app:** since iOS 26 the system blurs whatever is under its status bar. It stops when the
+  page starts below the bar (so no `apple-mobile-web-app-status-bar-style` in `index.html`) and a fixed, opaque strip
+  sits at the top edge (`.statusband`). iOS reads the first part when the app is added to the Home Screen, so an older
+  icon keeps the blur until it is added again.
 - **One day per page** (`src/trip/DayPages.tsx`): up and down the whole screen scrolls, and turning a day
   never moves it. The sideways slide is our own, not browser scroll snapping, which could stop between days on an
   iPhone. A swipe turns one page, and it always ends on a whole day. The date strip and its
