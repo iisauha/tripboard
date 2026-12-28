@@ -22,7 +22,7 @@ const swapIn = (id: string) => supabase.rpc('swap_backup', { p_item: id })
 
 export const HeldWarning = ({ why, what, busy, go, onGo, stay, onStay }: { why: string; what: string; busy: boolean; go: string; onGo: () => void; stay: string; onStay: () => void }) => (
   <div className="swapask" role="alert">
-    <p><b>{why}</b> {what} doesn't cancel it. If you won't go, cancel it with them yourself.</p>
+    <p><b>{why}</b> {what} doesn't cancel bookings. If you won't go, cancel with them yourself.</p>
     <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onGo}>{go}</button>
       <button type="button" disabled={busy} onClick={onStay}>{stay}</button></div>
   </div>
@@ -43,7 +43,7 @@ export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { even
   // Nothing here cancels a booking, so say so before leaving one behind.
   async function ask(to: Item) {
     let why = ''
-    await save(async () => { why = await heldWhy([event], view.trip.id); return { error: null } })
+    await save(async () => { why = await heldWhy([event], view); return { error: null } })
     if (why) setAsking({ to, why })
     else await swap(to)
   }

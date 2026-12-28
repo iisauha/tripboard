@@ -27,7 +27,7 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
   await sheet(page).getByRole('button', { name: 'Backups: Tapas' }).click()
   await expect(top(page)).toContainText("If it's full")
   await page.getByRole('button', { name: 'Use Tapas' }).click()
-  await expect(page.getByRole('alert')).toContainText('Dinner by the harbor is booked for 7:00 PM. Swapping doesn\'t cancel it.')
+  await expect(page.getByRole('alert')).toContainText('Dinner by the harbor is booked for 7:00 PM. Swapping doesn\'t cancel bookings.')
   expect(b.day).toBeNull()
   await page.getByRole('button', { name: 'Swap anyway' }).click()
   await expect(sheet(page)).toHaveCount(1)
@@ -57,6 +57,22 @@ test('a booking kept only under Bookings still warns', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('has a booking')
   await page.getByRole('button', { name: "Don't swap" }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('a ticket kept as a file warns, a note does not', async ({ page }) => {
+  const [a, b] = [dinner({ status: 'idea', reserved_time: null }), tapas()]
+  const doc = (over: object) => ({ id: 'd', trip_id: TRIP, item_id: a.id, kind: 'file', title: 'dinner.pdf', mime_type: 'application/pdf', visibility: 'shared', path: 'x', created_by: ME, created_at: '2030-01-01T00:00:00Z', ...over })
+  await fake(page, { items: [a, b], option_groups: [group({ chosen_item_id: a.id })], documents: [doc({}), doc({ id: 'n', item_id: b.id, kind: 'note', body: 'x' })] })
+  await page.goto(`trip/${TRIP}`)
+  await row(page, 'Dinner by the harbor').click()
+  await page.getByRole('button', { name: 'Backup: Tapas' }).click()
+  await page.getByRole('button', { name: 'Use Tapas' }).click()
+  await expect(page.getByRole('alert')).toContainText('has a file attached')
+  await page.getByRole('button', { name: 'Swap anyway' }).click()
+  await page.getByRole('button', { name: 'Backup: Dinner' }).click()
+  await page.getByRole('button', { name: 'Use Dinner by the harbor' }).click()
+  await expect(sheet(page)).toHaveCount(1)
+  await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Dinner by the harbor')
 })
 
 test('adding a backup, new or saved', async ({ page }) => {

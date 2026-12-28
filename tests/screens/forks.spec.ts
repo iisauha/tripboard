@@ -35,7 +35,7 @@ test('a plan B for part of a day, on and back off', async ({ page }) => {
   expect(await day(page), 'looking and planning change nothing on the day').toEqual(['Breakfast at the bakery', 'Plan B if it rains', 'Tower with a long view over the river', 'Lunch at the market', 'Dinner by the harbor'])
 
   await page.getByRole('button', { name: 'Switch to plan B' }).click()
-  await expect(page.getByRole('alert')).toContainText("Tower with a long view over the river is booked for 10:30 AM. Switching doesn't cancel it.")
+  await expect(page.getByRole('alert')).toContainText("Tower with a long view over the river is booked for 10:30 AM. Switching doesn't cancel bookings.")
   await page.getByRole('button', { name: 'Switch anyway' }).click()
   await expect(row(page, 'Museum of tiles')).toBeVisible()
   expect(await day(page)).toEqual(['Breakfast at the bakery', 'Plan B is on', 'Museum of tiles', 'Riverside cafe', 'Dinner by the harbor'])
