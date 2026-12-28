@@ -553,7 +553,7 @@ test('a ride from the airport asks a few things, and Google Maps gets the real p
   await page.route(/option_groups/, async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.fallback() })
   await to.selectOption('Other flat')
   await how.selectOption('transit')
-  const link = sheet(page).getByRole('link', { name: 'Open Google Maps' })
+  const link = sheet(page).getByRole('link', { name: 'Route', exact: true })
   await expect(link).toHaveAttribute('href', /origin=LIS\+airport&destination=38.7%2C-9.1&travelmode=transit/)
   // The length starts as a guess from the distance, and moves the arrival.
   const time = sheet(page).getByRole('combobox', { name: 'Est. travel time' })
@@ -604,7 +604,7 @@ test('the way to an event is a row of its own, and minutes from another way are 
   await shownDay(page).getByRole('button', { name: 'Walk to Museum' }).click()
   await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('taxi')
   await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to Museum' })).toBeVisible()
-  await expect(sheet(page).getByRole('link', { name: 'Open Google Maps' })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=driving/)
+  await expect(sheet(page).getByRole('link', { name: 'Route', exact: true })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=driving/)
   expect(saved()).toMatchObject({ travel_mode: 'taxi', travel_minutes: null })
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
   await sheet(page).getByRole('button', { name: 'Really delete?' }).click()

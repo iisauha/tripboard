@@ -11,7 +11,7 @@ import { ItemBits, ItemLines } from './ItemExtras'
 import { addMode, modeOptions, placeIn, travelTitle } from './modes'
 import { addRide } from './rides'
 import { buildSchedule, ridePlace, wayTo } from './schedule'
-import { aftersOn, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, type Spot } from './travel'
+import { aftersOn, fromHere, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, type Spot } from './travel'
 import type { TripView } from './view'
 
 const OTHER = 'other'
@@ -108,7 +108,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   const title = own ? item.title : travelTitle(mode, item.title)
   // A way saved on an event has no author of its own.
   const by = own && addedBy(view, item)
-  const maps = wayUrl(from, item, mode)
+  const maps = wayUrl(from, item, mode), here = fromHere(item, mode)
 
   // Saved right away, and busy until the new state is here.
   const change = (work: () => PromiseLike<{ error: unknown }>) => save(async () => {
@@ -148,8 +148,9 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
       {error && <p role="alert" className="error">{error}</p>}
       {own && <ItemBits item={item} view={view} />}
       <Actions>
-        {maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Open Google Maps</a>
+        {maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">{maps === here ? 'Directions' : 'Route'}</a>
           : !own && view.canEdit && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: item.kind, item })}>Add address</button>}
+        {here && here !== maps && <a className="button" href={here} target="_blank" rel="noopener noreferrer">From here</a>}
         {view.canEdit && item.travel_mode && <Delete disabled={busy} onDelete={() => void remove()} />}
       </Actions>
     </Sheet>

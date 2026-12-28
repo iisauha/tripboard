@@ -118,3 +118,34 @@ test('a typed address nobody finds still works: saved, sent to Google Maps, and 
   await expect(page.locator('.mappin')).toHaveCount(2)
   await expect(hint).toHaveCount(0)
 })
+
+test('every item gives directions from where you are, without the app asking for a location', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = navigator.geolocation.watchPosition = () => { throw new Error('asked for the location') } })
+  const fly = item({ title: 'Flight to Lisbon', kind: 'flight', start_time: '20:00:00' })
+  const ride = item({ title: 'Taxi', kind: 'transport', travel_mode: 'taxi', option_group_id: 'g', start_time: '17:00:00' })
+  await fake(page, { items: [
+    item({ title: 'Museum', start_time: '09:00:00', address: '1 Sample St, Sampletown' }),
+    item({ title: 'Walk to Sample Cafe', kind: 'transport', travel_mode: 'walk', start_time: '10:00:00', address: '2 Sample St, Sampletown' }),
+    item({ title: 'Free time', start_time: '11:00:00' }), ride, fly],
+  flights: [{ ...flight(fly.id), departs_at: '2030-06-03T20:00:00Z', arrives_at: '2030-06-04T06:00:00Z' }], option_groups: [{ id: 'g', trip_id: TRIP, title: 'Ride', day: '2030-06-03', flight_item_id: fly.id, leg: 'to_airport', chosen_item_id: ride.id, place_title: 'Flat', place_address: '3 Sample St, Sampletown' }] })
+  await page.goto(`trip/${TRIP}`)
+  const sheet = page.getByRole('dialog')
+  const from = flight(fly.id).from_airport
+  for (const [row, link, to] of [
+    [/Museum/, 'Directions', '1 Sample St, Sampletown'],
+    [/Walk to Sample Cafe/, 'From here', '2 Sample St, Sampletown'],
+    [/Taxi.*to /, 'From here', `${from} airport`],
+    [/to Lisbon|JFK to/, 'Directions', `${from} airport`],
+  ] as const) {
+    await page.locator('.page:not([inert]) .stophead').filter({ hasText: row }).first().click()
+    const q = new URL((await sheet.getByRole('link', { name: link, exact: true }).getAttribute('href'))!).searchParams
+    expect([q.get('origin'), q.get('destination')]).toEqual([null, to])
+    if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/dir-${to.slice(0, 3).trim()}-${test.info().project.name}.png` }) }
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(sheet).toHaveCount(0)
+  }
+  await page.locator('.page:not([inert]) .stophead').filter({ hasText: /^Free time|Free time11/ }).first().click()
+  if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/dir-none-${test.info().project.name}.png` }) }
+  await sheet.getByRole('button', { name: 'Add address' }).click()
+  await expect(sheet.getByRole('textbox').first()).toBeVisible()
+})

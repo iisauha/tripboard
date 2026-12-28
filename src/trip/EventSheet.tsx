@@ -12,7 +12,7 @@ import { FlightCard } from './FlightCard'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { PriorityRow } from './Priority'
 import { isRide } from './schedule'
-import { wayUrl } from './travel'
+import { fromHere } from './travel'
 import type { TripView } from './view'
 
 function when(i: Item) {
@@ -36,7 +36,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const by = addedBy(view, i)
   const spares = backupsOf(i, view.items)
   const backable = view.canEdit && !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && i.kind !== 'note' && !isRide(i)
-  const maps = flight || i.kind === 'note' ? null : wayUrl(undefined, i, i.travel_mode ?? 'transit')
+  const maps = fromHere(flight ? { title: '', address: `${flight.from_airport} airport` } : i.kind === 'note' ? undefined : i, i.travel_mode)
   // Its files stay in Documents, and what it cost stays in Costs.
   const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
@@ -55,7 +55,8 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
       {error && <p role="alert" className="error">{error}</p>}
       <Actions>
         {maps && <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Directions</a>}
-        {view.canEdit && <button className={maps ? undefined : 'wide'} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
+        {!maps && view.canEdit && i.kind !== 'note' && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Add address</button>}
+        {view.canEdit && <button className={i.kind === 'note' ? 'wide' : undefined} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
         {view.canEdit && <Delete sure="Sure?" disabled={busy} onDelete={() => void remove()} />}
       </Actions>
       {backups && <BackupsSheet event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }}

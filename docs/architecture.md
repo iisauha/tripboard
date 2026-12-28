@@ -99,6 +99,8 @@ untrusted there.
   a vague address is a guess, so it is not saved. When only the street is found the pin is dashed and
   not saved either. An editor can put such a stop, or one not found, on the map with a tap. All place searches keep 1.1 seconds apart. Airport positions come from OurAirports (public domain).
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
+- **Directions from here** (`fromHere` in `src/trip/travel.ts`) is a Google Maps link without a start. Google
+  then uses the phone's location, and asks for it itself. This app never asks for, sees or stores it.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.
 - **Leaving a trip** erases that person's private bookings. The last owner must hand over or
