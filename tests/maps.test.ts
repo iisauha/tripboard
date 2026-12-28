@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
-import { fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
-import { directionsUrl, legEstimate, routeParts, routeStops, type Stop } from '../src/maps/routes.ts'
+import { findStop, fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
+import { directionsUrl, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, type Stop } from '../src/maps/routes.ts'
 
 const stop = (title: string, lat: number | null, lng: number | null, more: Partial<Stop> = {}): Stop => ({ title, address: null, lat, lng, ...more })
 const line = (n: number, more: Partial<Stop> = {}) => Array.from({ length: n }, (_, i) => stop(`S${i + 1}`, 10 + i / 100, 20, more))
@@ -75,10 +75,35 @@ test('very long addresses split before the link gets too long, losing no stop', 
   assert.equal(legs.at(-1)!.to, 9)
   legs.slice(1).forEach((l, i) => assert.equal(l.from, legs[i]!.to))
 })
-test('titles never reach Google as a place, and separators are escaped', () => {
-  const url = directionsUrl([stop('Dinner!', 1, 2), stop('b', 3, 4), stop('c', null, null, { address: '1 Main St' })], 'bike')
-  assert.ok(!url.includes('Dinner') && url.includes('waypoints=3%2C4'))
+test('Google gets the address, or the name with it when the address only names the area', () => {
+  const at = (title: string, address: string | null, lat: number | null = 1) => placeText(stop(title, lat, lat && 2, { address }))
+  const full = '12 Example St, 10001 Sampletown'
+  // A full address is never mixed with what someone typed as a title.
+  for (const title of ['Check in', 'My flat', 'Sample Museum']) assert.equal(at(title, full), full)
+  for (const title of ['Sample Museum', 'Lunch @ Sample Museum', 'Walk back to the Sample Museum', 'Visit Sample Museum'])
+    assert.equal(at(title, 'Old Quarter, 10001 Sampletown'), 'Sample Museum, Old Quarter, 10001 Sampletown', title)
+  assert.equal(at('Gaming night', 'Gaming Night, Old Quarter'), 'Gaming Night, Old Quarter')
+  assert.equal(at('Hotel Example', 'Old Quarter'), 'Hotel Example, Old Quarter')
+  assert.equal(at('Cafe', '12 Example St'), '1,2')
+  // Neither is sure to find it: the exact spot if there is one, or else the area.
+  for (const title of ['Dinner!', 'Sunset walk', 'Rest at the hotel']) {
+    assert.equal(at(title, 'Old Quarter, Sampletown'), '1,2', title)
+    assert.equal(at(title, 'Old Quarter, Sampletown', null), 'Old Quarter, Sampletown', title)
+  }
+  assert.equal(at('Sample Museum', null), '1,2')
+  assert.equal(at('Sample Museum', null, null), '')
+  assert.equal(at('S', '48, Example Street, Quarter, District 4e, City, Region, 75004, Nowhere'), '48 Example Street, 75004, Nowhere')
+})
+test('house numbers are told apart from postcodes and ordinals', () => {
+  for (const a of ['12 Example St', 'Carrer Example 401, Sampletown', 'Carrer Example, 401', '5, Avenue Example', 'Cafe, 5b Example Rd', '1600 Example Parkway, Sampletown, USA', '350 5th Ave']) assert.ok(hasHouseNumber(a), a)
+  for (const a of ['75001 Paris, France', 'Rue Example, 75001 Paris', '1010 Wien, Austria', '5th Avenue, New York', 'Rue Example, Paris 7e Arrondissement', 'Old Quarter, Sampletown', 'AAA airport']) assert.ok(!hasHouseNumber(a), a)
+})
+test('separators are escaped, and one stop with and without a position is not repeated', () => {
+  const url = directionsUrl([stop('a', 1, 2), stop('b', null, null, { address: '1|2 Main St' }), stop('c', 3, 4)], 'bike')
+  assert.ok(url.includes('waypoints=1%7C2+Main+St'))
   assert.equal(params(url).get('travelmode'), 'bicycling')
+  const address = '1 Main St'
+  assert.equal(routeStops([stop('a', 1, 2, { address }), stop('b', null, null, { address })]).length, 1)
 })
 test('walking estimate', () => {
   const e = legEstimate(stop('a', 0, 0), stop('b', 0, 0.01))!
@@ -118,4 +143,12 @@ test('Nominatim is only asked when Photon fails, never after a cancel, and answe
 test('a web address is told apart from a place name', () => {
   for (const link of ['https://example.com', 'see http://user:sample@example.com/a', 'www.example.com', 'example.com/a', 'example.com?code=1', 'example.com:8080/a', 'ftp://example.com/a']) assert.ok(looksLikeLink(link), link)
   for (const name of ['Sample Cafe', 'St. Mary / Old Town', 'Bar 24/7', 'Cafe No.5', 'No. 5/7 Main St.', 'What? Wine Bar', '41.5, 2.5', 'Hotel.com']) assert.ok(!looksLikeLink(name), name)
+})
+
+test('an address is looked up near the day, and a far match is refused', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json(photon))
+  const on = new AbortController().signal
+  assert.deepEqual(await findStop('4 Main St', { lat: 41, lng: 2 }, on), { lat: 41.5, lng: 2.5 })
+  assert.equal(await findStop('4 Main St', { lat: 10, lng: 2 }, on), null)
+  assert.deepEqual(await findStop('4 Main St', undefined, on), { lat: 41.5, lng: 2.5 })
 })
