@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 import { DayMap, type Placed } from '../maps/DayMap'
-import { dayRoute } from '../maps/dayRoute.ts'
+import { hasPosition, placeText } from '../maps/routes'
+import { dayRoute, type DayStop } from '../maps/dayRoute.ts'
 import { RouteRow } from '../maps/RouteRow'
 import { supabase, type Flight, type OptionGroup } from '../supabase'
 import { longDay, longWeekday, today } from '../time'
@@ -73,6 +74,18 @@ export function DayCard({ view }: { view: TripView }) {
       .eq('trip_id', trip.id).eq('title', stop.title).eq('address', stop.address ?? '').is('lat', null)))
     void view.reload()
   }
+  // Puts every event at this address on the map by hand. Nothing when no event holds the place.
+  function handPlace(stop: DayStop) {
+    const text = placeText(stop)
+    const ids = items.filter((i) => !hasPosition(i) && i.address && placeText(i) === text).map((i) => i.id)
+    if (!ids.length) return undefined
+    return async (spot: { lat: number; lng: number }) => {
+      const { data, error } = await supabase.from('items').update(spot).eq('trip_id', trip.id).in('id', ids).select('id')
+      if (error || !data.length) return false
+      await view.reload()
+      return true
+    }
+  }
   const show = (d: string) => { setPicked(d); view.pickDay(d); if (view.moved && view.moved.day !== d) view.setMoved(null) }
   return <>
     <section className="card itinerary" aria-label="Itinerary">
@@ -86,7 +99,7 @@ export function DayCard({ view }: { view: TripView }) {
             done={crossing.isDone(id)} onCross={crossing.cross && (() => void crossing.cross!(id))}
             map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
-            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} onFound={canEdit ? savePlaces : undefined} /></Boundary>
+            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} onFound={canEdit ? savePlaces : undefined} handPlace={canEdit ? handPlace : undefined} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
           {canEdit && view.moved?.day === id && <UndoTimes moved={view.moved} view={view} />}

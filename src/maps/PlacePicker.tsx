@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Big, Lines } from '../Form'
 import { Icon } from '../Icon'
 import { looksLikeLink, parseLink, parsePosition } from './links'
-import { searchPlaces, withName, type Place } from './places'
+import { typedAddress } from './near'
+import { searchPlaces, withName, type Near, type Place } from './places'
 import './maps.css'
 
 export type Picked = { title?: string; address?: string; url?: string; lat?: number; lng?: number }
-type Props = { near?: { lat: number; lng: number }; onPick: (p: Picked) => void }
+type Props = { near?: Near; city?: string; onPick: (p: Picked) => void }
 
 // Sits inside a form, so it never submits it. Calls onPick with only what it learned:
 // a link first, then the position once a search result is chosen.
-export function PlacePicker({ near, onPick }: Props) {
+export function PlacePicker({ near, city, onPick }: Props) {
   const [text, setText] = useState('')
   const [results, setResults] = useState<Place[] | null>(null)
   const [note, setNote] = useState('')
@@ -32,9 +33,9 @@ export function PlacePicker({ near, onPick }: Props) {
       const found = await searchPlaces(q, near, ctl.signal)
       if (ctl.signal.aborted) return
       setResults(found)
-      if (!found.length) setNote('No places found. Try adding the city, or paste a Google Maps link.')
+      if (!found.length) setNote('No places found. You can still use what you typed as the address.')
     } catch {
-      if (!ctl.signal.aborted) setNote("Place search isn't answering. Try again, or paste a Google Maps link.")
+      if (!ctl.signal.aborted) setNote("Place search isn't answering. You can still use what you typed as the address.")
     }
     if (!ctl.signal.aborted) setBusy(false)
   }
@@ -67,6 +68,10 @@ export function PlacePicker({ near, onPick }: Props) {
   }
 
   const name = text.trim()
+  // Anything typed can be the address, found or not.
+  const typed = typedAddress(name, city)
+  const address = <Lines><li><button type="button" onClick={() => { running.current?.abort(); onPick({ title: name.slice(0, 200), address: typed }); setText('') }}>
+    <span className="plainicon"><Icon name="pin" /></span><span className="name">Use this address<small>{typed}</small></span></button></li></Lines>
   return (
     <div className="placepicker wide">
       <Big label="Find a place" icon="pin" value={text} enterKeyHint="search" autoCorrect="off" spellCheck={false} maxLength={4000} placeholder="Place, or paste a link"
@@ -79,9 +84,11 @@ export function PlacePicker({ near, onPick }: Props) {
       <p role="status">{busy ? 'Searching…' : note}</p>
       {name && !results?.length && <Lines><li><button type="button" disabled={busy} onClick={() => use(text)}>
         <span className="plainicon"><Icon name="search" /></span><span className="name">Find “{name}”</span></button></li></Lines>}
+      {name && !results?.length && !looksLikeLink(name) && !parsePosition(name) && address}
       {!!results?.length && <>
         <Lines>{results.slice(0, 4).map((p) => <li key={`${p.lat},${p.lng},${p.title}`}><button type="button" onClick={() => choose(p)}>
           <span className="plainicon"><Icon name="pin" /></span><span className="name">{p.title}<small>{p.address}</small></span></button></li>)}</Lines>
+        {address}
         <small className="credits">Places © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
       </>}
     </div>

@@ -18,7 +18,7 @@ export function Sheets({ open, view, onClose }: { open: Open | null; view: TripV
     case 'item': {
       const flight = view.flights.find((f) => f.item_id === open.item?.id)
       if (flight && open.item) return <FlightForm trip={trip} day={day} item={open.item} flight={flight} canEdit={canEdit} onClose={onClose} onSaved={saved} />
-      return <ItemForm trip={trip} items={view.items} days={days} item={open.item} fork={open.fork} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose}
+      return <ItemForm trip={trip} items={view.items} cities={view.cities} days={days} item={open.item} fork={open.fork} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose}
         onSaved={open.fork ? () => { view.open({ sheet: 'fork', id: open.fork!.fork_id }); void view.reload() } : saved} />
     }
     case 'event': return <EventSheet id={open.id} view={view} onClose={onClose} />

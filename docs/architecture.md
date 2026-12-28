@@ -77,8 +77,11 @@ untrusted there.
   terms forbid showing Places results on another map, or keeping coordinates past 30 days.
 - **Place search** never sends a web address, and typing sends nothing. It runs only on the Find row,
   the Search button, Return, or a pasted Google link, which holds a place's name. Photon is tried first,
-  then Nominatim. Photon allows "very occasional searches" and Nominatim bans autocomplete, so no
-  suggestions while typing. Neither promises uptime, and both see the search text and a rough area.
+  then Nominatim when Photon fails or finds nothing within about 50 km. Results near that day's
+  events or city come first, and only a rough area (0.1 degree) or the city's name is sent. Photon
+  allows "very occasional searches" and Nominatim bans autocomplete, so no suggestions while typing.
+  Neither promises uptime, and both see the search text and a rough area. Anything typed can be used
+  as the address without a match, and Google Maps routes send it as typed.
 - **Day route:** `src/maps/dayRoute.ts` works out one route per day from `buildSchedule`'s entries
   each time it draws, so it follows any change of order, time, backup or plan. Nothing is stored.
   A flight splits it. One link holds one way of travelling, so a mixed day opens by car.
@@ -93,7 +96,8 @@ untrusted there.
   the address if it was only in the name (`fullAddress`).
 - **Day map** numbers every stop like the route. Stops with only an address are looked up when the
   map opens, and an editor's app saves the spot on the event, so each is looked up once. A spot for
-  a vague address is a guess, so it is not saved. All place searches keep 1.1 seconds apart. Airport positions come from OurAirports (public domain).
+  a vague address is a guess, so it is not saved. When only the street is found the pin is dashed and
+  not saved either. An editor can put such a stop, or one not found, on the map with a tap. All place searches keep 1.1 seconds apart. Airport positions come from OurAirports (public domain).
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.
