@@ -200,7 +200,7 @@ for (const [width, height] of [[320, 568], [393, 852]] as const) {
       await page.waitForFunction(() => !(history.state as { sheet?: boolean } | null)?.sheet)
     }
     await page.goto(`trip/${TRIP}`)
-    for (const path of [[/^Cover photo/], [/^Name/], [/^Dates/], [/^Delete trip/], [/^Places/], [/^Places/, 'Add a place'], [/^Places/, /Barcelona/], [/^People/], [/^People/, 'Invite someone']]) await visit('Edit trip', path)
+    for (const path of [[/^Cover photo/], [/^Name/], [/^Dates/], [/^Delete trip/], [/^Places/], [/^Places/, 'Add place'], [/^Places/, /Barcelona/], [/^People/], [/^People/, 'Invite someone']]) await visit('Edit trip', path)
     await page.goto(`trip/${TRIP}?tab=documents`)
     await visit('Add document', ['Link'])
     await visit('Add document', ['Note'])

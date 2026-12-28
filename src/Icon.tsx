@@ -6,7 +6,6 @@ const paths = {
   lodging: 'M19,7H11V14H3V5H1V20H3V17H21V20H23V11A4,4 0 0,0 19,7M7,13A3,3 0 0,0 10,10A3,3 0 0,0 7,7A3,3 0 0,0 4,10A3,3 0 0,0 7,13Z',
   food: 'M11,9H9V2H7V9H5V2H3V9C3,11.12 4.66,12.84 6.75,12.97V22H9.25V12.97C11.34,12.84 13,11.12 13,9V2H11V9M16,6V14H18.5V22H21V2C18.24,2 16,4.24 16,6Z',
   activity: 'M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z',
-  transport: 'M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z',
   note: 'M14,10H19.5L14,4.5V10M5,3H15L21,9V19A2,2 0 0,1 19,21H5C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3M5,12V14H19V12H5M5,16V18H14V16H5Z',
   plus: 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',
   people: 'M16 17V19H2V17S2 13 9 13 16 17 16 17M12.5 7.5A3.5 3.5 0 1 0 9 11A3.5 3.5 0 0 0 12.5 7.5M15.94 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13M15 4A3.39 3.39 0 0 0 13.07 4.59A5 5 0 0 1 13.07 10.41A3.39 3.39 0 0 0 15 11A3.5 3.5 0 0 0 15 4Z',
@@ -44,13 +43,15 @@ const paths = {
 }
 // How far a shape sits off the middle of its 24 by 24 box, so each one can be centered.
 const offset: Partial<Record<keyof typeof paths, [x: number, y: number]>> = {
-  flight: [.47, 0], lodging: [0, .5], transport: [0, 1], drive: [0, 1], people: [0, -.5], calendar: [0, -1], wallet: [.5, 0],
+  flight: [.47, 0], lodging: [0, .5], drive: [0, 1], people: [0, -.5], calendar: [0, -1], wallet: [.5, 0],
   bell: [0, .5], walk: [.5, -.9], transit: [0, -.5], train: [0, -.5], bike: [0, -.4], check: [.25, .65], lock: [0, -.5],
   bag: [0, -.5], checklist: [-.75, .5], right: [.3, 0], down: [0, .3],
 }
 export type IconName = keyof typeof paths | Kind
+// Travel of no particular kind is someone walking, like its button.
+const shape = (name: IconName) => (name === 'transport' ? 'walk' : name)
 
 export const Icon = ({ name }: { name: IconName }) => (
-  <svg viewBox={`${(offset[name] ?? [0, 0]).join(' ')} 24 24`} width="20" height="20" aria-hidden="true" className="icon"><path d={paths[name]} /></svg>
+  <svg viewBox={`${(offset[shape(name)] ?? [0, 0]).join(' ')} 24 24`} width="20" height="20" aria-hidden="true" className="icon"><path d={paths[shape(name)]} /></svg>
 )
 export const Badge = ({ name }: { name: IconName }) => <span className={`badge ${name}`}><Icon name={name} /></span>

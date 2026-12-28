@@ -28,6 +28,7 @@ input.pill.typed { max-width: 60%; text-align: center; }
 .chosenplace .more { flex: none; font-size: .9375rem; }
 
 .lines { grid-column: 1 / -1; }
+.lines .when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lines > li + li { border-top: 1px solid var(--line); }
 .lines > li > * { display: flex; align-items: center; justify-content: flex-start; gap: .875rem; width: 100%; min-height: 3.5rem; padding: .375rem 0; border-radius: .5rem; background: none; text-align: left; text-decoration: none; font-weight: 500; }
 .lines > li > :is(button, a):active { transform: none; opacity: .6; }

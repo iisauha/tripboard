@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Badge, Icon, type IconName } from '../Icon'
 import { Fold } from '../Fold'
+import { kindNames } from '../kinds'
 import { Sheet } from '../Sheet'
 import { Actions, Initial } from '../Form'
 import { dayAndDate, shortDay, today } from '../time'
@@ -13,8 +14,8 @@ import './tools.css'
 import './costs.css'
 
 export const CATEGORIES: [string, string, IconName][] = [
-  ['flight', 'Flights', 'flight'], ['lodging', 'Stays', 'lodging'], ['food', 'Food', 'food'], ['activity', 'Activities', 'activity'],
-  ['transport', 'Transport', 'transport'], ['shopping', 'Shopping', 'bag'], ['other', 'Other', 'note'],
+  ...(['flight', 'lodging', 'food', 'activity', 'transport'] as const).map((k): [string, string, IconName] => [k, kindNames[k], k]),
+  ['shopping', 'Shopping', 'bag'], ['other', 'Other', 'note'],
 ]
 const iconOf = (category: string) => CATEGORIES.find(([c]) => c === category)?.[2] ?? 'wallet'
 export const COLUMNS = 'id, item_id, title, category, amount, currency, home_rate, spent_on, charged, settled, split_by, note, created_at, updated_at, expense_shares(user_id, amount, paid, weight)'
@@ -87,7 +88,7 @@ export function ExpensesCard({ view }: { view: TripView }) {
       <section className="card costs">
         <header><Badge name="wallet" /><h2>Costs</h2>
           <button className="costtotal" aria-label={`Total ${show(total)}`} onClick={() => setPanel('total')}>{show(total)}</button>
-          {canEdit && <button className="cardicon add" aria-label="Add a cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
+          {canEdit && <button className="cardicon add" aria-label="Add cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
         {costs.length ? <ul>{costs.map((e) => {
           const { text, tone } = standing(view, e, words)
           return <li key={e.id}><button onClick={() => setPanel({ cost: e.id })}><Badge name={iconOf(e.category)} />

@@ -254,7 +254,7 @@ test('a cost takes an amount and an event, and splits to the cent', async ({ pag
   const dinner = item({ kind: 'food', title: 'Harbor dinner' })
   const db = await fake(page, { items: [dinner] })
   await open(page, 'costs')
-  await page.getByRole('button', { name: 'Add a cost' }).click()
+  await page.getByRole('button', { name: 'Add cost' }).click()
   await expect(page.getByLabel('Amount', { exact: true })).toBeFocused()
   await page.keyboard.type('10.01')
   await sheet(page).getByRole('button', { name: 'Add cost' }).click()
@@ -271,7 +271,7 @@ test('a cost takes an amount and an event, and splits to the cent', async ({ pag
 test('two people pay, the split is 70 to 30, and one payment settles it', async ({ page }) => {
   const db = await fake(page, { expenses: [cost('Rail pass', 40, [share(ME, 20), share(FRIEND, 20)], { charged: false })] })
   await open(page, 'costs')
-  await page.getByRole('button', { name: 'Add a cost' }).click()
+  await page.getByRole('button', { name: 'Add cost' }).click()
   const add = sheet(page).getByRole('button', { name: 'Add cost' })
   await page.getByLabel('Name', { exact: true }).fill('Hotel')
   await page.getByLabel('Amount', { exact: true }).fill('200')
@@ -325,7 +325,7 @@ test('a planned cost is paid in one tap, then settled, then opened again', async
 test('every costs popup fits in three quarters of the screen', async ({ page }) => {
   await fake(page, { trip_budgets: [{ trip_id: TRIP, amount: 2000 }], expenses: [cost('Hotel', 100, [share(ME, 40, 100, 40), share(FRIEND, 60, 0, 60)], { split_by: 'percent' })] })
   await open(page, 'costs')
-  for (const name of [/^Add a cost/, /^Hotel/, /^Total/, /^Sam owes you/]) {
+  for (const name of [/^Add cost/, /^Hotel/, /^Total/, /^Sam owes you/]) {
     await page.getByRole('button', { name }).click()
     await expect(sheet(page)).toBeVisible()
     // Adding a cost opens the keypad, which has its own room. This looks at the sheet without it.
@@ -342,7 +342,7 @@ test('every costs popup fits in three quarters of the screen', async ({ page }) 
 test('a viewer can look at a cost but not change it', async ({ page }) => {
   await fake(page, { expenses: [cost('Hotel', 100, [share(ME, 50), share(FRIEND, 50, 100)])] }, { role: 'viewer' })
   await open(page, 'costs')
-  await expect(page.getByRole('button', { name: 'Add a cost' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add cost' })).toHaveCount(0)
   await page.getByRole('button', { name: /^Hotel/ }).click()
   await expect(sheet(page)).toContainText('You owe Sam $50.00')
   await expect(sheet(page).getByRole('button')).toHaveCount(1)
