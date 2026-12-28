@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Actions, Big, Line, Lines, Pick, TextButton } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { Sheet } from '../Sheet'
@@ -87,11 +87,16 @@ function OpenList({ list, tripId, entries, canChange, onChanged, onClose }: {
   // Shows a tick straight away, before the server answers.
   const [ticks, setTicks] = useState<Record<string, boolean>>({})
 
+  // Its button is never disabled, because Return does nothing then, such as while a tick is saving.
+  const adding = useRef(false)
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
     const label = field(new FormData(form), 'label')
-    if (label && await save(() => supabase.from('list_items').insert({ trip_id: tripId, list_id: list.id, label }))) { form.reset(); onChanged() }
+    if (!label || adding.current) return
+    adding.current = true
+    if (await save(() => supabase.from('list_items').insert({ trip_id: tripId, list_id: list.id, label }))) { form.reset(); onChanged() }
+    adding.current = false
   }
   async function tick(entry: Entry, done: boolean) {
     setTicks((t) => ({ ...t, [entry.id]: done }))
@@ -116,7 +121,7 @@ function OpenList({ list, tripId, entries, canChange, onChanged, onClose }: {
       {!canChange && !entries.length && <p className="empty">Nothing here yet.</p>}
       {canChange && <form className="addrow" onSubmit={(e) => void add(e)}>
         <Big label="Add something" icon="plus" name="label" required maxLength={200} pattern=".*\S.*" title="Something to add" enterKeyHint="done" />
-        <button className="hidden" disabled={busy}>Add</button></form>}
+        <button className="hidden">Add</button></form>}
       {error && <p role="alert" className="error">{error}</p>}
       {canChange && <div className="last">{editing
         ? <TextButton danger disabled={busy} onClick={() => void removeList()}>{confirming ? 'Tap again to delete the list' : 'Delete list'}</TextButton>
