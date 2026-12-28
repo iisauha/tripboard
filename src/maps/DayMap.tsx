@@ -1,15 +1,15 @@
 import { lazy, Suspense } from 'react'
-import { hasPosition, routeStops, type Stop } from './routes'
+import type { DayStop } from './dayRoute.ts'
+import { hasPosition } from './routes'
 import './maps.css'
 
 // The map library is large, so it only loads on a day that has pins.
 const MapCanvas = lazy(() => import('./MapCanvas'))
 
-// Pass the day's Plan A items in order. Pins are numbered like the stops in DayRoute.
-export function DayMap({ items }: { items: Stop[] }) {
-  const stops = routeStops(items)
+// Pass dayRoute's stops, so the pins are numbered like the route. Airports have no pin.
+export function DayMap({ stops }: { stops: DayStop[] }) {
   const pins = stops.flatMap((s, i) => hasPosition(s) ? [{ label: String(i + 1), title: s.title, lat: s.lat, lng: s.lng }] : [])
-  const missing = stops.length - pins.length
+  const missing = stops.filter((s) => !s.airport && !hasPosition(s)).length
   if (!stops.length) return null
   return <>
     {pins.length > 0 && <Suspense fallback={<div className="daymap" />}><MapCanvas pins={pins} /></Suspense>}
