@@ -180,6 +180,26 @@ test('a new list starts filled in, and shared', async ({ page }) => {
   expect(db.tables.trip_lists).toMatchObject([{ title: 'Packing', visibility: 'shared' }])
 })
 
+test('a new list opens without stepping back in the history, which could close it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const steps: number[] = []
+    Object.assign(window, { steps })
+    const go = history.go.bind(history)
+    history.go = (n) => { steps.push(n ?? 0); go(n) }
+  })
+  const db = await fake(page)
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  await btn(page, 'New list').click()
+  db.delay = 150
+  await btn(page, 'Create list').click()
+  const list = page.getByRole('dialog', { name: 'Packing' })
+  await expect(list.getByLabel('Water bottle')).toBeAttached()
+  expect(await page.evaluate(() => (window as unknown as { steps: number[] }).steps)).toEqual([])
+  await page.goBack()
+  await expect(list).toHaveCount(0)
+  await expect(btn(page, 'New list')).toBeVisible()
+})
+
 test('an invite is made once for the chosen role, and copied', async ({ page, isMobile }) => {
   await page.addInitScript(() => {
     const copied: string[] = []

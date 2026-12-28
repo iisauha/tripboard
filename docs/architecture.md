@@ -141,10 +141,12 @@ untrusted there.
   what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
   they put in, `amount` is their share, `weight` is the percentage or shares typed in. Only the charged and settled
   ticks can be changed directly.
-  A cost that is not charged yet counts in the total but nobody owes for it. A settled one is left out of who owes whom.
+  A cost that is not charged yet ("Not paid yet" on screen) counts in the total but nobody owes for it. A settled one is left out of who owes whom.
   Spending per person is their share of everything charged, whoever paid.
   `record_payment` saves a payback only if no open cost changed since the person saw it. The payment that leaves
   everyone even also settles every open cost, and deleting it opens them again (`settled_with`).
+  Adding one asks only how much, what for and who paid. An event gives the cost its name and type. The split,
+  the day, the rate and a note wait behind More. Notes about money live on the cost (`expenses.note`), not the event.
   Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the

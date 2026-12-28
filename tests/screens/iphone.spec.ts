@@ -86,6 +86,8 @@ async function steady(page: Page, where: string) {
   const sheet = page.getByRole('dialog').last()
   const { height } = page.viewportSize()!
   const tall = () => sheet.evaluate((e) => e.getBoundingClientRect().height / window.innerHeight)
+  // A sheet that opens with the keypad up is measured with it put away. Typing is measured below.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await expect.poll(tall, `${where} leaves a quarter of the screen`).toBeLessThanOrEqual(.751)
   const fields = sheet.locator(TYPABLE).filter({ visible: true })
   for (let n = 0; n < await fields.count(); n++) {

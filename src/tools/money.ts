@@ -4,7 +4,7 @@ export type SplitBy = 'equal' | 'percent' | 'shares' | 'amount' | 'none'
 export type Share = { user_id: string | null; amount: number; paid: number; weight: number | null }
 export type Expense = {
   id: string; item_id: string | null; title: string; category: string; amount: number; currency: string
-  home_rate: number; spent_on: string; charged: boolean; settled: boolean; split_by: SplitBy
+  home_rate: number; spent_on: string; charged: boolean; settled: boolean; split_by: SplitBy; note?: string | null
   created_at: string; updated_at: string; expense_shares: Share[]
 }
 export type Debt = { from: string; to: string; amount: number }

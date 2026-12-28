@@ -51,6 +51,19 @@ const slideFrom = (e: Element, by: number) => {
   if (by && !calm.matches) e.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.32, .72, 0, 1)' })
 }
 
+// For a sheet that opens ready to type in. Call it in an effect, once the sheet is open. The sheet
+// goes to its final place first, so the field is in view when it is focused, and then slides in.
+export function startTyping(field: HTMLInputElement) {
+  const sheet = field.closest('dialog')!
+  const lift = typesIn(field)
+  if (lift) {
+    sheet.getAnimations().forEach((a) => a.finish())
+    prepare(field)
+  }
+  field.focus({ preventScroll: true })
+  if (lift) slideFrom(sheet, sheet.getBoundingClientRect().height)
+}
+
 let tap: { x: number; y: number; at: number } | null = null
 document.addEventListener('touchstart', (e) => {
   const t = e.touches[0]!
