@@ -78,7 +78,8 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
   return (
     <>
       {(d.entries.length > 0 || spots.size > 0) && <ol className="timeline">{d.entries.map((e, n) => {
-        const id = e.type === 'item' ? e.item.id : e.type === 'land' ? e.flight.item_id : ''
+        // A stay's files belong to all its rows: dropping bags, checking in and checking out.
+        const id = 'item' in e ? e.item.id : e.type === 'land' ? e.flight.item_id : ''
         const at = crossOf(e)
         const row: Row = { ...rowOf(e, d), done: Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added) }
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined

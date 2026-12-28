@@ -676,3 +676,21 @@ test('details show on one short line under the name, and a waiting ticket has it
   expect((await line.boundingBox())!.height, 'one line').toBeLessThan(22)
   await fits(page)
 })
+
+test('the files of a stay show on its bag drop, check-in and check-out', async ({ page }) => {
+  const stay = item({ title: 'Harbor hotel', kind: 'lodging', start_time: '15:00:00', bags_time: '10:30:00', end_day: '2030-06-04', end_time: '11:00:00', address: '1 Sample Street' })
+  await fake(page, { items: [stay], documents: [{ id: 'f', trip_id: TRIP, item_id: stay.id, visibility: 'shared', created_at: '2030-01-01T00:00:00Z', kind: 'file', title: 'Reservation', mime_type: 'application/pdf' }] })
+  await open(page)
+  const check = async (name: RegExp) => {
+    const row = shownDay(page).getByRole('button', { name })
+    await expect(row.locator('small svg')).toBeVisible()
+    await row.click()
+    await expect(page.getByRole('dialog').getByText('Reservation')).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await check(/^Drop bags at/)
+  await check(/^Check in at/)
+  await page.locator('.days').getByRole('button', { name: 'Tuesday, Jun 4' }).click()
+  await check(/^Check out of/)
+})
