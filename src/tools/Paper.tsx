@@ -52,7 +52,7 @@ export function ItineraryPaper({ view, groups, broken }: { view: TripView } & It
     }
     if (e.type !== 'item') return null
     const i = e.item
-    // Details added to the event for everyone. Private ones stay off a page that gets passed around.
+    // Notes added to the event for everyone. Private ones stay off a page that gets passed around.
     const added = (view.documents.rows ?? []).filter((d) => d.item_id === i.id && d.kind === 'note' && d.visibility === 'shared')
     const line = list([
       i.kind === 'lodging' ? i.end_day && `until ${dayAndDate(i.end_day)}` : i.end_time && `until ${clock(i.end_time)}`,

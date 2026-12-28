@@ -11,8 +11,8 @@ import { asLink, midSentence, nameOf, useSave } from './live'
 
 // An installed app has no tabs to open a PDF in. Its share button does that job.
 const installed = () => window.matchMedia('(display-mode: standalone)').matches
-const seenBy = [['private', 'Only me'], ['shared', 'Everyone']] as const
-type Visibility = Doc['visibility']
+export const seenBy = [['private', 'Only me'], ['shared', 'Everyone']] as const
+export type Visibility = Doc['visibility']
 // With `itemId` it is for that event. Without, the person picks, or leaves it on the whole trip.
 type Adding = { view: TripView; itemId?: string; onClose: () => void; onSaved: () => void }
 
@@ -118,31 +118,33 @@ export function AddLink(p: Adding) {
   )
 }
 
+// A note has no name of its own, so its first line is its name.
+export function noteTitle(body: string) {
+  const first = body.split('\n')[0]!.trim()
+  return first.length > 80 ? `${first.slice(0, 79).trim()}…` : first
+}
+
+// A note for the whole trip. An event's own notes are written on the event (src/trip/EventNotes.tsx).
 export function AddNote(p: Adding) {
   const { busy, error, save } = useSave()
   const [text, setText] = useState('')
-  const { row, what, who, told } = useFor(p, p.itemId ? 'shared' : 'private')
-  const word = p.itemId ? 'details' : 'note'
+  const { row, who } = useFor(p, 'private')
   async function submit(e: FormEvent) {
     e.preventDefault()
     const body = text.trim()
     if (!body) return
-    // Its first line is its name.
-    const first = body.split('\n')[0]!.trim()
-    const title = first.length > 80 ? `${first.slice(0, 79).trim()}…` : first
-    if (await save(() => supabase.from('documents').insert({ ...row, id: crypto.randomUUID(), kind: 'note', title, body, url: null, mime_type: null }))) p.onSaved()
+    if (await save(() => supabase.from('documents').insert({ ...row, id: crypto.randomUUID(), kind: 'note', title: noteTitle(body), body, url: null, mime_type: null }))) p.onSaved()
   }
   return (
-    <Sheet title={`Add ${word}`} onClose={p.onClose}>
+    <Sheet title="Add note" onClose={p.onClose}>
       <form onSubmit={(e) => void submit(e)}>
         <fieldset disabled={busy} className="stack">
-          <textarea className="wide" name="body" aria-label={p.itemId ? 'Details' : 'Note'} rows={3} required maxLength={5000}
-            placeholder={p.itemId ? 'Meet at the north gate' : 'House wifi, door code, anything'} value={text} onChange={(e) => setText(e.target.value)} />
-          {what}{!p.itemId && who}
+          <textarea className="wide" name="body" aria-label="Note" rows={3} required maxLength={5000}
+            placeholder="House wifi, door code, anything" value={text} onChange={(e) => setText(e.target.value)} />
+          {who}
         </fieldset>
-        {told}
         {error && <p role="alert" className="error">{error}</p>}
-        <Actions><button className="primary" disabled={busy}>{busy ? 'Saving…' : `Save ${word}`}</button></Actions>
+        <Actions><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save note'}</button></Actions>
       </form>
     </Sheet>
   )

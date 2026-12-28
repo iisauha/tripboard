@@ -116,6 +116,14 @@
 .filename input:focus-visible { box-shadow: 0 2px 0 var(--focus); }
 .filename > .icon { color: var(--quiet); }
 .filename + .pick { border-top: 1px solid var(--line); }
+/* An event's files, kept apart from its details and links. */
+.attached { grid-column: 1 / -1; padding-top: .875rem; border-top: 1px solid var(--line); }
+.attached h3 { color: var(--quiet); font-size: .875rem; font-weight: 600; }
+.eventnotes { padding-bottom: .875rem; }
+.eventnotes button { display: grid; justify-content: stretch; justify-items: start; gap: .25rem; width: 100%; min-height: 2.75rem; margin-top: .5rem; padding: .75rem 1rem; border-radius: .875rem; background: var(--field); color: inherit; font-weight: 400; text-align: left; }
+.eventnotes span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.4; }
+.eventnotes small { color: var(--quiet); font-size: .8125rem; }
+.eventnotes .blank { grid-template-columns: 1fr auto; align-items: center; color: var(--quiet); }
 .bits:first-child { border-top: 0; padding-top: 0; }
 /* Inside a card these rows keep their own height and lines. */
 .card > .lines > li::before { content: none; }

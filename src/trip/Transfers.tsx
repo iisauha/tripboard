@@ -107,7 +107,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
         onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />}
       {chosen && <ItemLines item={chosen} view={view} />}
       {error && <p role="alert" className="error">{error}</p>}
-      {chosen && <ItemBits item={chosen} view={view} details={false} />}
+      {chosen && <ItemBits item={chosen} view={view} />}
       <Actions>
         {!chosen && view.canEdit ? <button className="primary" disabled={busy} onClick={() => void use(mode, minutes)}>{busy ? 'Saving…' : addMode(mode)}</button>
           : maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Open Google Maps</a>
