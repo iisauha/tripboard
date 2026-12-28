@@ -5,7 +5,6 @@ import { inOrder, type City } from '../places/cities'
 import { forgetTrip, savedTrip, updateSaved } from '../tools/offline'
 import type { useRows } from '../tools/live'
 import type { Fork } from './forks'
-import type { Moved } from './late'
 import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
 
 // The plan something new is added to, on a day with a fork in it.
@@ -19,8 +18,6 @@ export type Open =
   | { sheet: 'event'; id: string }
   // A new way to get somewhere, a saved one, or how to reach an event.
   | { sheet: 'travel'; item?: Item; to?: Item }
-  // An event that started or ended at another time than planned.
-  | { sheet: 'late'; id: string }
   // Both plans for part of a day.
   | { sheet: 'fork'; id: string }
   | { sheet: 'flight' }
@@ -41,9 +38,6 @@ export type TripView = TripData & {
   day: string
   pickDay: (day: string) => void
   open: (sheet: Open) => void
-  // Times that were just moved on one day, so they can be put back.
-  moved: Moved | null
-  setMoved: (moved: Moved | null) => void
   reload: () => Promise<void>
 }
 
