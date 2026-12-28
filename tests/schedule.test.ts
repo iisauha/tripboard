@@ -5,7 +5,7 @@ import { before, findAlarms, type Alarm } from '../src/trip/alarm.ts'
 import { findGaps } from '../src/trip/gaps.ts'
 import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl, wayTo } from '../src/trip/schedule.ts'
 import { detailOf, hasFile } from '../src/trip/details.ts'
-import { aftersOn, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
+import { aftersOn, fromHere, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
 import { daysBetween } from '../src/time.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
@@ -208,6 +208,10 @@ test('Google Maps gets a real start and end, or starts from where you are', () =
   assert.match(wayUrl(from, to, 'walk')!, /origin=1%2C2&destination=3%2C4/)
   assert.doesNotMatch(wayUrl(item('no place'), to, 'walk')!, /origin/)
   assert.equal(wayUrl(from, item('no place'), 'walk'), null)
+  // Google starts at the phone's own location when a link names no start.
+  assert.deepEqual([...new URL(fromHere(to)!).searchParams], [['api', '1'], ['destination', '3,4']])
+  assert.equal(new URL(fromHere(to, 'taxi')!).searchParams.get('travelmode'), 'driving')
+  assert.equal(fromHere(item('no place')), null)
 })
 
 test('the line under a name says at most two short things', () => {

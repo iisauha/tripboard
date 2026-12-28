@@ -13,6 +13,7 @@ import { addRide, ensureGroup, pickRide, rideGuess, saveRidePlace, setLength, ty
 import { bufferOf, curb, rideAirport, rideArrives, ridePlace, rideStart, rideTitle, rideUrl, type End, type Place } from './schedule'
 import { length } from './Timeline'
 import { addMode, modeOptions } from './modes'
+import { fromHere } from './travel'
 import { Finder } from './TravelSheet'
 import type { TripView } from './view'
 
@@ -55,6 +56,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const stays = view.items.filter((i) => i.kind === 'lodging' && i.id !== usual?.stay?.id && (i.address || hasPosition(i)))
   const picked = group?.place_title ? stays.find((s) => (s.place_name ? [s.title, s.place_name].includes(group.place_title!) : s.title === group.place_title && s.address === (group.place_address ?? null)))?.id ?? 'picked' : 'stay'
   const maps = rideUrl(flight, end, place, chosen?.travel_mode ?? mode)
+  const here = maps && fromHere(end === 'to_airport' ? { title: '', address: `${code} airport` } : place, chosen?.travel_mode ?? mode)
   const spot = useSpot(place, code)
   const guess = (m: TravelMode) => rideGuess(flight, end, spot, m)
   // The saved or picked length, or else about how long it takes.
@@ -117,8 +119,9 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
       {chosen && <ItemBits item={chosen} view={view} />}
       <Actions>
         {!chosen && view.canEdit ? <button className="primary" disabled={busy} onClick={() => void use(mode, minutes)}>{busy ? 'Saving…' : addMode(mode)}</button>
-          : maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Open Google Maps</a>
+          : maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Route</a>
           : place?.stay && view.canEdit && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: 'lodging', item: place.stay! })}>Add address to {place.title}</button>}
+        {here && (chosen || !view.canEdit) && <a className="button" href={here} target="_blank" rel="noopener noreferrer">From here</a>}
         {chosen && view.canEdit && <Delete disabled={busy} onDelete={() => void save(() => supabase.from('items').delete().eq('id', chosen.id)).then((ok) => ok && onClose())} />}
       </Actions>
     </Sheet>

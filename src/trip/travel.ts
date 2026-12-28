@@ -4,11 +4,17 @@ import type { Flight, Item, TravelMode } from '../supabase'
 import { departs, isRide, isTravel, type Day, type Entry } from './schedule.ts'
 
 // Ways to get somewhere: where they can go, and what they follow. Their names are in modes.ts.
-// Google starts from where you are when nobody knows where you'll be coming from.
-export function wayUrl(from: Stop | undefined, to: Stop, mode: TravelMode) {
-  if (!routeStops([to]).length) return null
-  if (from && routeStops([from, to]).length === 2) return directionsUrl([from, to], mode)
-  return directionsUrl([{ title: '', address: null }, to], mode).replace('origin=&', '')
+export const wayUrl = (from: Stop | undefined, to: Stop, mode: TravelMode) =>
+  from && routeStops([from, to]).length === 2 ? directionsUrl([from, to], mode) : fromHere(to, mode)
+
+// A link without a start begins at the phone's own location, and Google Maps asks for it. So this
+// app never sees where anyone is. Without a mode, Google picks the one that fits the distance.
+export function fromHere(to: Stop | undefined, mode?: TravelMode | null) {
+  if (!to || !routeStops([to]).length) return null
+  const url = new URL(directionsUrl([{ title: '', address: null }, to], mode ?? 'walk'))
+  url.searchParams.delete('origin')
+  if (!mode) url.searchParams.delete('travelmode')
+  return url.href
 }
 
 export type Spot = { key: string; title: string; place_name?: string | null; note?: string; address: string | null; lat: number | null; lng: number | null; item?: Item; flight?: Flight }
