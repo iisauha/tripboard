@@ -38,22 +38,36 @@ export default function MapCanvas({ pins }: { pins: Pin[] }) {
         paint: { 'line-color': '#c2410c', 'line-width': 3, 'line-dasharray': [0.1, 2] } })
     })
 
-    // Coming back to the hotel is the same spot twice: one pin that shows both numbers.
-    const spots = new Map<string, Pin[]>()
-    for (const p of pins) {
-      const at = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`
-      spots.set(at, [...spots.get(at) ?? [], p])
+    // Pins that would cover each other at this zoom share one that shows every number, such
+    // as the hotel in the morning and at night. Zooming in pulls neighbours apart.
+    let markers: Marker[] = []
+    let drawn = ''
+    const draw = () => {
+      const groups: { x: number; y: number; pins: Pin[] }[] = []
+      for (const p of pins) {
+        const { x, y } = map.project([p.lng, p.lat])
+        const near = groups.find((g) => Math.abs(g.x - x) < 15 + g.pins.length * 13 && Math.abs(g.y - y) < 28)
+        if (near) near.pins.push(p)
+        else groups.push({ x, y, pins: [p] })
+      }
+      const now = groups.map((g) => g.pins.map((p) => p.label).join(' · '))
+      if (now.join() === drawn) return
+      drawn = now.join()
+      markers.forEach((m) => m.remove())
+      markers = groups.map(({ pins: here }, i) => {
+        const pin = document.createElement('button')
+        pin.type = 'button'
+        pin.className = 'mappin'
+        pin.textContent = now[i]!
+        const names = here.map((p) => `${p.label}. ${p.title}`).join('\n')
+        pin.setAttribute('aria-label', names)
+        return new Marker({ element: pin }).setLngLat([here[0]!.lng, here[0]!.lat])
+          .setPopup(new Popup({ offset: 20, className: 'mapname' }).setText(names)).addTo(map)
+      })
     }
-    for (const here of spots.values()) {
-      const pin = document.createElement('button')
-      pin.type = 'button'
-      pin.className = 'mappin'
-      pin.textContent = here.map((p) => p.label).join(' · ')
-      const names = here.map((p) => `${p.label}. ${p.title}`).join('\n')
-      pin.setAttribute('aria-label', names)
-      new Marker({ element: pin }).setLngLat([here[0]!.lng, here[0]!.lat])
-        .setPopup(new Popup({ offset: 20, className: 'mapname' }).setText(names)).addTo(map)
-    }
+    draw()
+    map.on('zoomend', draw)
+    map.on('resize', draw)
     return () => map.remove()
   }, [key])
 

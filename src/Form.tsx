@@ -66,8 +66,9 @@ export const Big = ({ label, icon, ...input }: { label: string; icon: IconName }
 )
 
 // The place that was picked, with a way back to the search.
+// An address that starts with the place's own name doesn't show it twice.
 export const Chosen = ({ icon, title, note, onChange }: { icon: IconName; title: string; note?: string | null; onChange?: () => void }) => (
-  <div className="chosenplace"><Badge name={icon} /><p className="name">{title}{note && <small>{note}</small>}</p>
+  <div className="chosenplace"><Badge name={icon} /><p className="name">{title}{note && note !== title && <small>{note.startsWith(`${title}, `) ? note.slice(title.length + 2) : note}</small>}</p>
     {onChange && <button type="button" className="more" onClick={onChange}>Change</button>}</div>
 )
 

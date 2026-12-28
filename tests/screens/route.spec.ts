@@ -42,3 +42,23 @@ test('a long day says how it opens and loses no stop', async ({ page, isMobile }
   const height = (await sheet.boundingBox())!.height
   expect(height).toBeLessThanOrEqual(page.viewportSize()!.height * .75)
 })
+
+test('the link carries addresses, and the open map looks up the stops that only have one', async ({ page }) => {
+  await fake(page, { items: [
+    item({ title: 'Check in', start_time: '09:00:00', address: '12 Example St, Sampletown', lat: 41, lng: 2 }),
+    item({ title: 'Lunch @ Sample Cafe', start_time: '10:00:00', address: 'Old Quarter, Sampletown' }),
+    item({ title: 'Museum', start_time: '11:00:00', address: '9 Lost St, Sampletown' })] })
+  const asked: string[] = []
+  await page.route('https://photon.komoot.io/**', (r) => {
+    const q = new URL(r.request().url()).searchParams.get('q')!
+    asked.push(q)
+    return r.fulfill({ json: { features: q.startsWith('Sample Cafe') ? [{ geometry: { coordinates: [2.02, 41.01] }, properties: { name: 'Sample Cafe' } }] : [] } })
+  })
+  await page.goto(`trip/${TRIP}`)
+  const q = new URL((await page.getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
+  expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual(['12 Example St, Sampletown', 'Sample Cafe, Old Quarter, Sampletown', '9 Lost St, Sampletown'])
+  expect(asked).toEqual([])
+  await page.getByRole('button', { name: /map/i }).first().click()
+  await expect(page.locator('.maphint')).toHaveText(/^Not on the map: 3\. Museum\./)
+  expect(asked).toEqual(['Sample Cafe, Old Quarter, Sampletown', '9 Lost St, Sampletown'])
+})

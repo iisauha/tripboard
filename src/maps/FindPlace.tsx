@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Big, Lines } from '../Form'
 import { Icon, type IconName } from '../Icon'
 import { looksLikeLink, parseLink, parsePosition } from './links'
-import { searchPlaces, type Place } from './places'
+import { searchPlaces, withName, type Place } from './places'
 import './maps.css'
 
 // What was chosen. No address or position means only a name was typed.
@@ -97,7 +97,7 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
           }} />
       <p role="status">{busy ? 'Searching…' : note}</p>
       {name && <Lines>
-        {results.slice(0, 4).map((p) => <li key={`${p.lat},${p.lng},${p.title}`}><button type="button" onClick={() => use(p)}>
+        {results.slice(0, 4).map((p) => <li key={`${p.lat},${p.lng},${p.title}`}><button type="button" onClick={() => use(withName(p))}>
           <span className="plainicon"><Icon name="pin" /></span><span className="name">{p.title}<small>{p.address}</small></span></button></li>)}
         {keep && link.lat === undefined && name !== start.trim() && !looksLikeLink(name) && <li><button type="button" onClick={() => use({ title: name }, true)}>
           <span className="plainicon"><Icon name="edit" /></span><span className="name">Rename to “{name}”<small>Stays at {keep}</small></span></button></li>}

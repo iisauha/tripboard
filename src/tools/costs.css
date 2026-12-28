@@ -1,10 +1,38 @@
 /* Costs: every row is one line of name and at most one line under it. */
-.costs .name, .costs .name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.costs > ul > li:not(:has(button)) { display: flex; align-items: center; gap: .875rem; min-height: var(--row); font-weight: 500; }
-.costs b { flex: none; max-width: 60%; font-variant-numeric: tabular-nums; }
-.costs .open, .costline .open { color: var(--accent); }
-.costs .good, .costline .good { color: var(--good); }
-.costline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
-.costline b { font-size: 1.75rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.costline + .rows { margin-top: .5rem; }
-.sheetbody .splitway { margin-top: 1rem; }
+.costs .name, .costs .name small, .debt .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.costs .open { color: var(--accent); }
+.costs .good, .facts .good { color: var(--good); }
+.card.debt { display: flex; justify-content: flex-start; gap: .75rem; width: 100%; min-height: 4.125rem; padding: .5rem var(--pad); text-align: left; }
+.debt b { flex: none; color: var(--accent); font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.debt .icon { flex: none; color: var(--quiet); }
+.costtotal { flex: 0 1 auto; min-width: 0; margin-left: auto; padding: 0 .25rem; background: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.costtotal:hover:not(:disabled) { background: none; }
+.card.costs > header > .costtotal + .cardicon { margin-left: 0; }
+
+.bigcost { font-size: 2.125rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.facts { margin-top: .125rem; color: var(--quiet); font-size: .9375rem; }
+.sharers { margin-top: .5rem; }
+.sharers > li:first-child::before { content: none; }
+.sharers .when { max-width: 60%; }
+.costnote { margin-top: .5rem; padding: .75rem 1rem; border-radius: .875rem; background: var(--field); white-space: pre-wrap; user-select: text; max-height: 6rem; overflow-y: auto; }
+
+/* The amount is the one big thing to type. */
+.bigamount { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .625rem; min-height: 5.5rem; }
+.bigamount .pill { flex: none; }
+.bigamount > input { flex: 0 1 auto; min-height: 3.25rem; padding: 0; border: 0; background: none; caret-color: var(--accent); font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bigamount > input:focus-visible { background: none; box-shadow: none; }
+.costform fieldset { row-gap: 0; }
+.costform .pick + .wide, .costform .askmore + .wide { margin-bottom: .5rem; }
+.costform textarea { min-height: 3.25rem; margin-top: .25rem; padding: .8125rem 1rem; resize: none; field-sizing: content; max-height: 8rem; }
+.costform .askmore + .pick, .costform .wide + .pick { border-top: 1px solid var(--line); }
+.askmore { grid-column: 1 / -1; margin-bottom: .5rem; padding: 0 .875rem; border-radius: .875rem; background: var(--field); }
+.askmore li, .askmore label { display: flex; align-items: center; gap: .75rem; min-height: 3rem; color: var(--ink); font-size: 1rem; font-weight: 500; }
+.askmore label { flex: 1; cursor: pointer; }
+.askmore li + li { border-top: 1px solid var(--press); }
+.askmore input[type=number] { flex: none; width: 7rem; min-height: 2.5rem; background: #fff; text-align: right; }
+
+/* The total, and what little is set from there. */
+.slim { --row: 2.75rem; }
+.sheetbody .budget { border: 0; padding: .5rem 0; }
+.sumlinks { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.sumlinks button { flex: 1 0 auto; padding: .5rem .75rem; font-size: .9375rem; }

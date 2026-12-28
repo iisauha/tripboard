@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { looksLikeLink, parseLink, parsePosition } from './links'
-import { searchPlaces, type Place } from './places'
+import { searchPlaces, withName, type Place } from './places'
 import './maps.css'
 
 export type Picked = { title?: string; address?: string; url?: string; lat?: number; lng?: number }
@@ -56,8 +56,9 @@ export function PlacePicker({ near, onPick }: Props) {
     setNote("Link added. It doesn't say where the place is, so type its name or address to put it on the map.")
   }
 
-  function choose(p: Place) {
+  function choose(place: Place) {
     setResults(null)
+    const p = withName(place)
     onPick(p)
     setText('')
     setNote(`${p.title} added.`)

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
+import { airportCities } from '../src/airports.ts'
+import { airportSpots } from '../src/maps/airportSpots.ts'
 import { dayRoute } from '../src/maps/dayRoute.ts'
 import { buildSchedule } from '../src/trip/schedule.ts'
 
@@ -77,4 +79,8 @@ test('an airport ride goes to the picked place', () => {
   const r = route([f, item('Ride', '15:00', null, { kind: 'transport', option_group_id: 'g', travel_mode: 'taxi' })], [flight('Fly')], [group])
   assert.deepEqual(names(r), ['BBB airport', 'Flat'])
   assert.equal(mode(r.whole), 'driving')
+})
+
+test('every airport the app knows has a spot for its number on the map', () => {
+  assert.equal(Object.keys(airportSpots).length, airportCities.length)
 })

@@ -4,6 +4,8 @@
 // suggestions and needs the referrer, so it is asked only when someone presses search.
 // https://github.com/komoot/photon
 // https://operations.osmfoundation.org/policies/nominatim/
+import { hasHouseNumber } from './routes.ts'
+
 export type Place = { title: string; address: string; lat: number; lng: number }
 type Feature = { geometry?: { coordinates?: unknown }; properties?: Record<string, unknown> }
 
@@ -67,3 +69,17 @@ export async function searchPlaces(text: string, near: Near, signal: AbortSignal
   seen.set(key, found)
   return found
 }
+
+// Where a stop that only has an address is, for the day map. Null when nothing fits.
+// A match far from the rest of the day is a different place with the same name.
+const FAR = 2 // degrees
+export async function findStop(text: string, near: Near, signal: AbortSignal) {
+  const [found] = await searchPlaces(text, near, signal)
+  if (!found || (near && (Math.abs(found.lat - near.lat) > FAR || Math.abs(found.lng - near.lng) > FAR))) return null
+  return { lat: found.lat, lng: found.lng }
+}
+
+// Without a house number the address only names the area, so it keeps the place's name,
+// whatever the event is called later.
+export const withName = (p: Place): Place => (hasHouseNumber(p.address) ? p
+  : { ...p, address: [p.title, p.address].filter(Boolean).join(', ').slice(0, 300) })

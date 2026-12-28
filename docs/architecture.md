@@ -82,6 +82,12 @@ untrusted there.
 - **Day route:** `src/maps/dayRoute.ts` works out one route per day from `buildSchedule`'s entries
   each time it draws, so it follows any change of order, time, backup or plan. Nothing is stored.
   A flight splits it. One link holds one way of travelling, so a mixed day opens by car.
+- **What Google gets per stop** (`placeText` in `src/maps/routes.ts`): the address when it has a
+  house number, or the place's name with it when it only names the area, so stops show as real
+  places. Coordinates are the fallback when neither would surely find the right spot. Typed titles
+  stay out where possible: "Check in" plus a full address opened the shop next door when tried.
+- **Day map** numbers every stop like the route. Stops with only an address are looked up when the
+  map opens, one a second, and not saved. Airport positions come from OurAirports (public domain).
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.
@@ -105,7 +111,7 @@ untrusted there.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. How and where to are plain `select` lists, the same between events (`src/trip/Choice.tsx`). The other end is that day's
-  stay, or the place saved in `place_*`. Google Maps gets its position or address, never just a name.
+  stay, or the place saved in `place_*`. Google Maps gets its address or position, never just a name.
   Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
   dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
@@ -138,10 +144,12 @@ untrusted there.
   what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what
   they put in, `amount` is their share, `weight` is the percentage or shares typed in. Only the charged and settled
   ticks can be changed directly.
-  A cost that is not charged yet counts in the total but nobody owes for it. A settled one is left out of who owes whom.
+  A cost that is not charged yet ("Not paid yet" on screen) counts in the total but nobody owes for it. A settled one is left out of who owes whom.
   Spending per person is their share of everything charged, whoever paid.
   `record_payment` saves a payback only if no open cost changed since the person saw it. The payment that leaves
   everyone even also settles every open cost, and deleting it opens them again (`settled_with`).
+  Adding one asks only how much, what for and who paid. An event gives the cost its name and type. The split,
+  the day, the rate and a note wait behind More. Notes about money live on the cost (`expenses.note`), not the event.
   Each cost keeps the exchange rate typed in when it was saved. A trip's home currency is fixed once
   it has costs. Someone who leaves stays on the costs they were part of.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
