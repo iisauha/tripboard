@@ -158,7 +158,7 @@ test('a saved name or address that holds a web address is never looked up', asyn
   const on = new AbortController().signal
   for (const text of ['https://example.com/a?code=1, Sampletown', 'Sample Cafe, www.example.com/a']) {
     assert.equal(await findStop(text, undefined, on), null)
-    assert.deepEqual(await searchPlaces(text, undefined, on, true), [])
+    assert.deepEqual(await searchPlaces(text, undefined, on), [])
   }
   assert.equal(asked.mock.callCount(), 0)
 })
