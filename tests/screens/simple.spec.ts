@@ -40,6 +40,20 @@ test('only the next trip counts down, and finished trips wait behind a row', asy
   await expect(page.getByRole('link', { name: /Lake weekend/ })).toBeVisible()
 })
 
+test('a trip name sits in the middle of its photo, short or long, with no flags', async ({ page }) => {
+  const names = ['Rome', 'Sample trip', 'A long summer holiday through many towns and villages by the sea with everyone we know']
+  await fake(page, { trips: names.map((title, n) => trip({ id: `t${n}`, title, countries: ['PT', 'IT'] })) })
+  await page.goto('')
+  await expect(page.locator('.trips a')).toHaveCount(3)
+  const off = await page.locator('.trips a').evaluateAll((all) => all.map((card) => {
+    const words = card.querySelector('strong')!.parentElement!, a = card.getBoundingClientRect()
+    const top = words.firstElementChild!.getBoundingClientRect(), end = words.lastElementChild!.getBoundingClientRect()
+    return [top.left + top.width / 2 - a.left - a.width / 2, (top.top + end.bottom) / 2 - a.top - a.height / 2]
+  }))
+  for (const [x, y] of off) { expect(Math.abs(x!)).toBeLessThanOrEqual(1); expect(Math.abs(y!)).toBeLessThanOrEqual(1) }
+  await expect(page.getByRole('img', { name: /Portugal|Italy/ })).toHaveCount(0)
+})
+
 test('trip settings change one thing at a time and leave the rest alone', async ({ page }) => {
   const db = await fake(page, { trips: [trip({ countries: ['PT'] })], items: [item({ day: '2030-06-06' })] })
   await page.goto(`trip/${TRIP}`)
@@ -143,11 +157,13 @@ test('a list shows what is left, keeps what is done at the end, and is edited on
   await page.goto(`trip/${TRIP}?tab=documents`)
   await page.getByRole('button', { name: 'Bag 1 left' }).click()
   await expect(sheet(page).getByRole('listitem')).toHaveText(['Shoes', 'Coat'])
+  db.delay = 300 // the tick is still saving when Return is pressed
   await page.getByLabel('Shoes').click()
   await expect(page.getByLabel('Shoes')).toBeChecked()
   await page.getByLabel('Add something').fill('Hat')
   await page.getByLabel('Add something').press('Enter')
   await expect(page.getByLabel('Hat')).toBeVisible()
+  db.delay = 0
   await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0)
   await btn(page, 'Edit list').click()
   await btn(page, 'Remove Coat').click()
