@@ -17,7 +17,7 @@ function when(i: Item) {
   if (!i.day) return isBackup(i) ? i.backup_reason ?? 'A backup' : 'No day yet'
   const hours = i.start_time && `${clock(i.start_time)}${i.end_time ? ` to ${clock(i.end_time)}` : ''}`
   // An older reservation can have a time of its own.
-  const held = i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `reserved for ${clock(i.reserved_time)}`
+  const held = i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `booked for ${clock(i.reserved_time)}`
   return `${dayAndDate(i.day)}${hours ? ` at ${hours}` : ''}${held ? `, ${held}` : ''}`
 }
 

@@ -94,7 +94,7 @@ test('reminds about bags after check-out and about moving between stays', () => 
   assert.deepEqual(ids(gaps([first, second, item('train', { kind: 'transport', start_time: '12:00:00' })])), [])
 })
 
-test('reminds about missing or tight travel between stops', () => {
+test('reminds about tight travel between stops', () => {
   const a = item('a', { start_time: '10:00:00', end_time: '11:00:00', lat: 38.71, lng: -9.14 })
   const b = item('b', { start_time: '11:10:00', lat: 38.72, lng: -9.14 })
   const [walk] = gaps([a, b])
@@ -102,7 +102,7 @@ test('reminds about missing or tight travel between stops', () => {
   assert.match(gaps([a, { ...b, travel_mode: 'walk', travel_minutes: 25 }])[0]!.detail, /25 min and you have 10 min/)
   assert.deepEqual(gaps([a, { ...b, travel_mode: 'walk', travel_minutes: 5 }]), [])
   assert.deepEqual(gaps([a, { ...b, start_time: '12:00:00' }]), []) // the estimate fits
-  assert.deepEqual(ids(gaps([a, { ...b, start_time: '12:00:00', lat: 38.9 }])), ['travel:a:b'])
+  assert.deepEqual(gaps([a, { ...b, start_time: '12:00:00', lat: 38.9 }]), []) // nobody has to say how they get there
 })
 
 test('a picked ride that no longer fits the flight is pointed out', () => {

@@ -60,7 +60,6 @@ function Hints({ hints, view, onRide, onDone }: { hints: Hint[]; view: TripView;
         <p className="name">{h.title}<small>{h.detail}</small></p>
         <div>
           {(h.add || h.change) && <button disabled={busy} aria-label={`${h.add ? 'Add' : 'Update'}: ${h.title}`} onClick={() => void accept(h)}>{busy && working === h.id ? 'Saving…' : h.add ? 'Add' : h.change!.to.travel_minutes ? 'Add the walk' : 'Update'}</button>}
-          {h.travel && <button aria-label={`Pick the way: ${h.title}`} onClick={() => view.open({ sheet: 'travel', to: h.travel })}>Pick the way</button>}
           {h.open && <button aria-label={`Edit: ${h.title}`} onClick={() => view.open({ sheet: 'item', kind: h.open!.kind, item: h.open })}>Edit</button>}
           {h.ride && <button aria-label={`Pick a ride: ${h.title}`} onClick={() => onRide(h.ride!)}>Pick a ride</button>}
           <button className="dismiss" disabled={busy} aria-label={`Dismiss: ${h.title}`} onClick={() => void run(h, () => hide(h))}>Dismiss</button>

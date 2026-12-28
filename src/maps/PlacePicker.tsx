@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { looksLikeLink, parseLink, parsePosition } from './links'
 import { searchPlaces, type Place } from './places'
+import { hasHouseNumber } from './routes'
 import './maps.css'
 
 export type Picked = { title?: string; address?: string; url?: string; lat?: number; lng?: number }
@@ -68,8 +69,11 @@ export function PlacePicker({ near, onPick, name }: Props) {
     setNote("Link added. It doesn't say where the place is, so type its name or address to put it on the map.")
   }
 
-  function choose(p: Place) {
+  function choose(place: Place) {
     setResults(null)
+    // Without a house number the address only names the area, so it keeps the place's name,
+    // whatever the event is called later.
+    const p = hasHouseNumber(place.address) ? place : { ...place, address: [place.title, place.address].filter(Boolean).join(', ').slice(0, 300) }
     if (!name) { onPick(p); setText(''); return setNote(`${p.title} added.`) }
     onPick({ ...p, title: undefined })
     if (!text.trim() || text.trim() === searched) setText(p.title.slice(0, 200))
