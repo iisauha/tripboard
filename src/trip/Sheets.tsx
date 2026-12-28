@@ -11,8 +11,12 @@ export function Sheets({ open, view, onClose }: { open: Open | null; view: TripV
   const saved = () => { onClose(); view.reload() }
   switch (open?.sheet) {
     case 'add': return <AddSheet view={view} onClose={onClose} />
-    case 'item': return <ItemForm view={view} trip={trip} items={view.items} days={days} item={open.item} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose} onSaved={saved} />
-    case 'flight': return <FlightForm trip={trip} day={day} onClose={onClose} onSaved={saved} />
+    case 'item': {
+      const flight = view.flights.find((f) => f.item_id === open.item?.id)
+      if (flight && open.item) return <FlightForm trip={trip} day={day} item={open.item} flight={flight} canEdit={canEdit} onClose={onClose} onSaved={saved} />
+      return <ItemForm trip={trip} items={view.items} days={days} item={open.item} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose} onSaved={saved} />
+    }
+    case 'flight': return <FlightForm trip={trip} day={day} canEdit={canEdit} onClose={onClose} onSaved={saved} />
     case 'people': return <People tripId={trip.id} members={members} owner={role === 'owner'} onClose={onClose} />
     case 'trip': return <EditTrip view={view} onClose={onClose} onSaved={saved} />
     case 'places': return <Destinations view={view} onClose={onClose} />

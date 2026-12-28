@@ -5,145 +5,197 @@ const sheet = (page: Page) => page.getByRole('dialog')
 const save = (page: Page) => sheet(page).getByRole('button', { name: 'Save', exact: true })
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
 
-test('each type asks only for its essentials, without scrolling', async ({ page, isMobile }) => {
+const suggest = (page: Page, asked: string[] = []) => page.route('https://photon.komoot.io/**', (route) => {
+  asked.push(new URL(route.request().url()).searchParams.get('q')!)
+  return route.fulfill({ headers: cors, json: { features: [
+    { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample Tavern', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } })
+})
+const start = async (page: Page, what: string) => {
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: `Add ${what}`, exact: true }).click()
+}
+
+test('each type asks for its place first, then only the day and time, in three quarters of the screen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Phone sizes only')
   await page.setViewportSize({ width: 393, height: 790 })
   await fake(page)
-  await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add activity' }).click()
-  for (const [type, fields] of [['Activity', ['Day', 'Starts']], ['Food', ['Day', 'Starts']], ['Transport', ['Day', 'Starts']],
-    ['Stay', ['Check in', 'Check out']]] as const) {
-    await sheet(page).getByText(type, { exact: true }).click()
-    const shown = sheet(page).locator('fieldset label:not(.kinds label, .placepicker label)').filter({ visible: true })
-    await expect(sheet(page).getByLabel('Name', { exact: true })).toBeInViewport({ ratio: 1 })
-    await expect(shown).toHaveCount(fields.length)
-    for (const label of fields) await expect(shown.filter({ hasText: new RegExp(`^${label}`) }).locator('input, select')).toBeInViewport({ ratio: 1 })
-    await expect(sheet(page).getByText('More details')).toBeInViewport({ ratio: 1 })
-    await expect(save(page)).toBeInViewport({ ratio: 1 })
-    expect(await sheet(page).evaluate((e) => e.scrollHeight - e.clientHeight), `${type} needs no scrolling`).toBeLessThanOrEqual(1)
+  for (const [what, fields] of [['activity', ['Day', 'Time']], ['food', ['Day', 'Time']], ['stay', ['Check in', 'Check-in time', 'Check out', 'Check-out time']]] as const) {
+    await start(page, what)
+    await expect(sheet(page).locator('input, select, textarea')).toHaveCount(1)
+    await sheet(page).getByLabel('Name').fill('Sample place')
+    await sheet(page).getByRole('button', { name: 'Just use “Sample place”' }).click()
+    await expect(sheet(page).locator('input, select, textarea')).toHaveCount(fields.length)
+    for (const label of fields) await expect(sheet(page).getByLabel(label, { exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(sheet(page).getByRole('button', { name: `Add ${what}` })).toBeInViewport({ ratio: 1 })
+    // Once the room for the keyboard is gone.
+    await expect.poll(() => sheet(page).evaluate((e) => e.scrollHeight - e.clientHeight), `${what} needs no scrolling`).toBeLessThanOrEqual(1)
+    expect(await sheet(page).evaluate((e) => e.clientHeight / innerHeight)).toBeLessThanOrEqual(.75)
   }
-  await sheet(page).getByText('Note', { exact: true }).click()
-  await expect(sheet(page).getByLabel('Notes')).toBeVisible()
 })
 
-test('the day comes from the page you are on, and a stay keeps its nights', async ({ page }) => {
+test('a stay keeps its days and its check-in and check-out times', async ({ page }) => {
   const db = await fake(page)
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
   await page.getByRole('button', { name: 'Add stay', exact: true }).click()
-  await expect(sheet(page).getByRole('combobox', { name: 'Check in' })).toHaveValue('2030-06-04')
-  await page.getByLabel('Name', { exact: true }).fill('Harbor hotel')
-  await sheet(page).getByRole('combobox', { name: 'Check out' }).selectOption('2030-06-05')
-  await save(page).click()
+  await sheet(page).getByLabel('Name').fill('Harbor hotel')
+  await sheet(page).getByRole('button', { name: /^Just use/ }).click()
+  await expect(sheet(page).getByLabel('Check in', { exact: true })).toHaveValue('2030-06-04')
+  await expect(sheet(page).getByLabel('Check-out time')).toBeDisabled()
+  await sheet(page).getByLabel('Check-in time').fill('15:00')
+  await sheet(page).getByLabel('Check out', { exact: true }).selectOption('2030-06-05')
+  await sheet(page).getByLabel('Check-out time').fill('11:00')
+  await sheet(page).getByRole('button', { name: 'Add stay' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  expect(db.tables.items![0]).toMatchObject({ kind: 'lodging', title: 'Harbor hotel', day: '2030-06-04', end_day: '2030-06-05', start_time: null })
+  expect(db.tables.items![0]).toMatchObject({ kind: 'lodging', title: 'Harbor hotel', day: '2030-06-04', end_day: '2030-06-05', start_time: '15:00', end_time: '11:00' })
+  // The itinerary says both.
+  await expect(page.getByRole('button', { name: /Harbor hotel.*3:00 PM/s }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Wednesday, Jun 5', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Harbor hotel.*11:00 AM/s }).first()).toBeVisible()
 })
 
-test('editing opens the details that are filled in, and saving keeps every one', async ({ page }) => {
-  const full = { title: 'Castle', day: '2030-06-03', start_time: '10:00:00', end_time: '12:00:00', status: 'booked', reserved_time: '10:15:00', address: '1 Sample Street', notes: 'Bring water',
+test('editing changes the day and time, and leaves everything it does not show alone', async ({ page }) => {
+  const full = { title: 'Castle', day: '2030-06-03', start_time: '10:00:00', end_time: '12:00:00', status: 'booked', reserved_time: '10:15:00', address: '1 Sample Street', lat: 38.7, lng: -9.1, notes: 'Bring water',
     url: 'https://example.com/a', links: ['https://example.com/b'], cost_per_person: 12.5, currency: 'EUR', cost_estimated: true, travel_mode: 'walk', travel_minutes: 15, travel_note: 'Uphill', optional: true }
   const db = await fake(page, { items: [item(full)] })
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: /Castle/ }).first().click()
   await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(page.getByLabel('Address')).toBeVisible()
-  // Folding it and changing the type must not drop anything either.
-  await sheet(page).getByText('Food', { exact: true }).click()
-  await page.getByText('More details').click()
-  await expect(page.getByLabel('Address')).toBeHidden()
+  await sheet(page).last().getByLabel('Day', { exact: true }).selectOption('2030-06-04')
+  await sheet(page).last().getByLabel('Starts').fill('09:30')
+  // A new name for the same place keeps the place.
+  await sheet(page).last().getByRole('button', { name: 'Change' }).click()
+  await sheet(page).last().getByLabel('Name').fill('Old castle')
+  await sheet(page).last().getByRole('button', { name: /^Rename to “Old castle”/ }).click()
   await save(page).click()
   await expect.poll(() => db.writes.filter((w) => w.table === 'items').length).toBe(1)
-  const same = (t: unknown) => String(t).slice(0, 5)
-  const now = db.tables.items![0]!
-  const { start_time, end_time, reserved_time, ...rest } = full
-  expect(now).toMatchObject({ ...rest, kind: 'food' })
-  expect([now.start_time, now.end_time, now.reserved_time].map(same)).toEqual([start_time, end_time, reserved_time].map(same))
+  expect(db.tables.items![0]).toMatchObject({ ...full, title: 'Old castle', day: '2030-06-04', start_time: '09:30', end_time: '12:00' })
 })
 
-test('one field finds a place, and a pasted link leaves a typed name alone', async ({ page }) => {
-  const db = await fake(page)
-  await page.route('https://photon.komoot.io/**', (route) => route.fulfill({ headers: cors, json: { features: [
-    { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample Tavern', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } }))
+test('an event without a time can be put after another one', async ({ page }) => {
+  const [a, b, c] = [item({ title: 'First', position: 1 }), item({ title: 'Second', position: 2 }), item({ title: 'Third', position: 3 })]
+  const db = await fake(page, { items: [a, b, c] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add activity' }).click()
-  const name = page.getByLabel('Name', { exact: true })
-  await name.fill('tavern')
-  await page.getByRole('button', { name: 'Find this place' }).click()
-  await page.getByRole('button', { name: /^Sample Tavern/ }).click()
-  await expect(name).toHaveValue('Sample Tavern')
-  await name.fill('Dinner with friends')
+  await page.getByRole('button', { name: /Third/ }).first().click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(sheet(page).last().getByLabel('After')).toHaveValue(b.id)
+  await sheet(page).last().getByLabel('After').selectOption(a.id)
+  await save(page).click()
+  await expect.poll(() => Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeGreaterThan(1)
+  expect(Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeLessThan(2)
+})
+
+test('places are suggested after a pause, and picking one puts it on the map', async ({ page }) => {
+  const db = await fake(page)
+  const asked: string[] = []
+  await suggest(page, asked)
+  await start(page, 'food')
+  await sheet(page).getByLabel('Name').pressSequentially('tavern', { delay: 40 })
+  await sheet(page).getByRole('button', { name: /^Sample Tavern/ }).click()
+  expect(asked, 'one request, not one for each letter').toEqual(['tavern'])
+  await expect(sheet(page).getByText('Sample Street 4, Sampletown')).toBeVisible()
+  await sheet(page).getByRole('button', { name: 'Add food' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.items![0]).toMatchObject({ kind: 'food', title: 'Sample Tavern', address: 'Sample Street 4, Sampletown', lat: 38.7, lng: -9.1 })
+})
+
+test('a pasted link is kept and never sent to the place search', async ({ page }) => {
+  const db = await fake(page)
+  const asked: string[] = []
+  await suggest(page, asked)
+  await start(page, 'stay')
+  const name = sheet(page).getByLabel('Name')
+  // Typed ones are not searched for or saved as the name either, with a pause or with Return.
+  for (const link of ['www.example.com/stay?code=1', 'example.com/stay/1', 'https://www.google.com/search?q=https%3A%2F%2Fexample.com%2Fa']) {
+    await name.fill(link)
+    await page.waitForTimeout(700)
+    await name.press('Enter')
+    await expect(name).toBeVisible()
+  }
+  expect(asked).toEqual([])
+  await name.fill('')
   await name.evaluate((e) => {
     const data = new DataTransfer()
     data.setData('text', 'https://www.airbnb.com/rooms/1')
     e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   })
-  await expect(page.getByText(/^Link added/)).toBeVisible()
-  await expect(name).toHaveValue('Dinner with friends')
-  await save(page).click()
+  await expect(sheet(page).getByText('Link added. Now give it a name.')).toBeVisible()
+  await name.fill('http://user:sample@example.com/a')
+  await page.waitForTimeout(800)
+  await sheet(page).getByRole('button', { name: 'Use this link' }).click()
+  await expect(sheet(page).getByRole('button', { name: 'Add stay' })).toHaveCount(0)
+  await name.fill('Harbor flat')
+  await sheet(page).getByRole('button', { name: 'Just use “Harbor flat”' }).click()
+  await sheet(page).getByRole('button', { name: 'Add stay' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  expect(db.tables.items![0]).toMatchObject({ title: 'Dinner with friends', url: 'https://www.airbnb.com/rooms/1', lat: 38.7, lng: -9.1 })
+  expect(db.tables.items![0]).toMatchObject({ title: 'Harbor flat', url: 'https://www.airbnb.com/rooms/1' })
+  expect(asked.filter((q) => /[/@?]/.test(q))).toEqual([])
 })
 
-test('place search is asked only on Find, and never gets a link', async ({ page }) => {
-  await fake(page)
-  const asked: (string | null)[] = []
-  await page.route(/photon\.komoot\.io|nominatim\.openstreetmap\.org/, (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get('q'))
-    return route.fulfill({ headers: cors, json: { features: [] } })
-  })
-  await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add activity' }).click()
-  const name = page.getByLabel('Name', { exact: true })
-  const find = page.getByRole('button', { name: 'Find this place' })
-  for (const link of ['https://user:sample@example.com/a', 'www.example.com/stay?code=1', 'example.com/stay/1', 'https://www.google.com/search?q=https%3A%2F%2Fexample.com%2Fa']) {
-    await name.fill(link)
-    await find.click()
-    await expect(page.getByText(/^That looks like a link/)).toBeVisible()
-  }
-  await name.fill('')
-  await name.pressSequentially('tavern')
-  await name.blur()
-  await page.waitForTimeout(500)
-  expect(asked).toEqual([])
-  await find.click()
-  await expect(page.getByText(/^No places found/)).toBeVisible()
-  expect(asked).toEqual(['tavern'])
-})
+const lookup = (page: Page, legs: unknown[]) => page.route('**/functions/v1/flight-lookup', (route) => (route.request().method() === 'OPTIONS'
+  ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ headers: cors, json: { state: 'ok', legs } })))
+const leg = { from: 'JFK', to: 'LIS', fromZone: 'America/New_York', toZone: 'Europe/Lisbon', departsAt: '2030-06-04T00:30:00Z', arrivesAt: '2030-06-04T07:30:00Z', fromTerminal: '4', toTerminal: null }
 
 test('a flight needs only its number and day when the lookup finds it', async ({ page }) => {
   const db = await fake(page)
-  await page.route('**/functions/v1/flight-lookup', (route) => (route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors })
-    : route.fulfill({ headers: cors, json: { state: 'ok', legs: [{ from: 'JFK', to: 'LIS', fromZone: 'America/New_York', toZone: 'Europe/Lisbon', departsAt: '2030-06-04T00:30:00Z', arrivesAt: '2030-06-04T07:30:00Z', fromTerminal: '4', toTerminal: null }] } })))
-  await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
-  await page.getByLabel('Flight number').fill('XX 123')
-  await sheet(page).getByRole('button', { name: 'Look up flight' }).click()
-  await expect(sheet(page).getByText('Leaves Mon, Jun 3, 8:30 PM, terminal 4')).toBeVisible()
-  await expect(sheet(page).getByLabel('Departs (local time)')).toBeHidden()
-  await sheet(page).getByRole('button', { name: 'Save flight' }).click()
+  await lookup(page, [leg])
+  await start(page, 'flight')
+  await sheet(page).getByLabel('Flight number').fill('XX 123')
+  await sheet(page).getByRole('button', { name: 'Find flight' }).click()
+  await expect(sheet(page).getByText('8:30 PM')).toBeVisible()
+  await expect(sheet(page).getByText('Mon, Jun 3. Lands Tue, Jun 4. Times are local.')).toBeVisible()
+  // Someone else's flight goes away, and the number stays.
+  await sheet(page).getByRole('button', { name: 'Not mine' }).click()
+  await expect(sheet(page).getByLabel('Flight number')).toHaveValue('XX 123')
+  await sheet(page).getByRole('button', { name: 'Find flight' }).click()
+  await sheet(page).getByRole('button', { name: 'Add flight' }).click()
   await expect(sheet(page)).toHaveCount(0)
   expect(db.tables.flights![0]).toMatchObject({ flight_number: 'XX123', from_airport: 'JFK', to_airport: 'LIS', from_terminal: '4' })
+  expect(db.tables.items![0]).toMatchObject({ kind: 'flight', day: '2030-06-03', start_time: '20:30' })
 })
 
-test('a flight the lookup cannot find opens the fields to type it in', async ({ page }) => {
-  await fake(page)
-  await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
-  await page.getByLabel('Flight number').fill('XX 123')
-  await sheet(page).getByRole('button', { name: 'Look up flight' }).click()
-  await expect(sheet(page).getByLabel('Departs (local time)')).toBeVisible()
-  await expect(sheet(page).getByText(/You can fill in the details below/)).toBeVisible()
-  await expect(sheet(page).getByRole('button', { name: 'Save flight' })).toBeVisible()
+test('a number with more than one flight that day asks which', async ({ page }) => {
+  const db = await fake(page)
+  await lookup(page, [leg, { ...leg, from: 'LIS', to: 'OPO', fromZone: 'Europe/Lisbon', departsAt: '2030-06-04T09:00:00Z', arrivesAt: '2030-06-04T10:00:00Z' }])
+  await start(page, 'flight')
+  await sheet(page).getByLabel('Flight number').fill('XX 123')
+  await sheet(page).getByRole('button', { name: 'Find flight' }).click()
+  await sheet(page).getByRole('button', { name: /^LIS to OPO/ }).click()
+  await sheet(page).getByRole('button', { name: 'Add flight' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.flights![0]).toMatchObject({ from_airport: 'LIS', to_airport: 'OPO' })
 })
 
-test('typing keeps what was typed, and Return puts the keyboard away instead of saving', async ({ page, isMobile }) => {
+test('a flight the lookup cannot find is typed in, also from an airport the app does not know', async ({ page }) => {
+  const db = await fake(page)
+  await lookup(page, [])
+  await start(page, 'flight')
+  await sheet(page).getByLabel('Flight number').fill('XX 123')
+  await sheet(page).getByRole('button', { name: 'Find flight' }).click()
+  await expect(sheet(page).getByText("We couldn't find XX 123 that day. Add it yourself.")).toBeVisible()
+  const add = sheet(page).getByRole('button', { name: 'Add flight' })
+  await sheet(page).getByLabel('From airport').fill('jfk')
+  await sheet(page).getByLabel('Leaves at').fill('20:30')
+  await sheet(page).getByLabel('To airport').fill('qqq')
+  await sheet(page).getByLabel('Lands at').fill('08:30')
+  await add.click()
+  await expect(sheet(page).getByRole('alert')).toContainText('time zone')
+  await sheet(page).getByLabel('QQQ time zone').selectOption('Europe/Lisbon')
+  await add.click()
+  await expect(sheet(page).getByRole('alert')).toContainText('It lands before it takes off')
+  await sheet(page).getByLabel('Lands', { exact: true }).fill('2030-06-04')
+  await add.click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.flights![0]).toMatchObject({ from_airport: 'JFK', to_airport: 'QQQ', departs_at: '2030-06-04T00:30:00.000Z', arrives_at: '2030-06-04T07:30:00.000Z' })
+})
+
+test('typing keeps what was typed, and Return never saves', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Phones only')
   const db = await fake(page)
-  await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Add activity' }).click()
-  const name = page.getByLabel('Name', { exact: true })
+  await suggest(page)
+  await start(page, 'activity')
+  const name = sheet(page).getByLabel('Name')
   await name.pressSequentially('Tasca do Exmplo')
-  await expect(name).toHaveValue('Tasca do Exmplo')
   await expect(name).toHaveAttribute('autocorrect', 'off')
   // A letter in the middle leaves the cursor there.
   await name.evaluate((e: HTMLInputElement) => e.setSelectionRange(11, 11))
@@ -152,26 +204,7 @@ test('typing keeps what was typed, and Return puts the keyboard away instead of 
   expect(await name.evaluate((e: HTMLInputElement) => e.selectionStart)).toBe(12)
   expect(await name.evaluate((e) => getComputedStyle(e).userSelect)).toBe('text')
   await page.keyboard.press('Enter')
-  await expect(name).not.toBeFocused()
-  await expect(sheet(page)).toBeVisible()
+  await expect(sheet(page).getByRole('button', { name: /^Sample Tavern/ })).toBeVisible()
+  await expect(name).toHaveValue('Tasca do Exemplo')
   expect(db.writes).toHaveLength(0)
-  await save(page).click()
-  await expect(sheet(page)).toHaveCount(0)
-  expect(db.tables.items![0]).toMatchObject({ title: 'Tasca do Exemplo' })
-})
-
-test('everything can be added from the end of a day, to that day', async ({ page }) => {
-  const db = await fake(page)
-  await page.goto(`trip/${TRIP}`)
-  await expect(page.getByRole('navigation', { name: 'Add', exact: true }).getByRole('button')).toHaveText(['Activity', 'Food', 'Travel', 'Stay', 'Flight'])
-  await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
-  await page.getByRole('button', { name: 'Add to Tuesday, Jun 4', exact: true }).click()
-  await expect(sheet(page).getByRole('heading', { name: 'Add to Tuesday' })).toBeVisible()
-  const rows = sheet(page).getByRole('listitem').getByRole('button')
-  await expect(rows).toHaveText(['Activity', 'Food', 'Walk, train or taxi', 'Stay', 'Flight'])
-  await rows.filter({ hasText: 'Food' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Sample lunch')
-  await sheet(page).last().getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(db.tables.items!.map((i) => [i.title, i.kind, i.day])).toEqual([['Sample lunch', 'food', '2030-06-04']])
 })

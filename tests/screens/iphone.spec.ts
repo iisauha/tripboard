@@ -113,7 +113,9 @@ async function steady(page: Page, where: string) {
       return { places: [...places], top: box.top - sheet.querySelector('header')!.getBoundingClientRect().bottom, bottom: visualViewport!.height - box.bottom, reach: sheet.getBoundingClientRect().bottom - window.innerHeight, scrolled: window.scrollY }
     })
     expect(seen.places, `${where}, ${name} stays put`).toHaveLength(1)
-    expect(seen.top, `${where}, ${name} is below the title, with its label`).toBeGreaterThanOrEqual(15)
+    // The big field has an icon instead of a label above it.
+    const label = await field.evaluate((e) => !e.closest('.big'))
+    expect(seen.top, `${where}, ${name} is below the title, with its label`).toBeGreaterThanOrEqual(label ? 15 : 0)
     if ((await field.boundingBox())!.height < 60) expect(seen.bottom, `${where}, ${name} is above the keyboard`).toBeGreaterThanOrEqual(0)
     expect(Math.abs(seen.reach), `${where} reaches behind the keyboard`).toBeLessThanOrEqual(1)
     if (height > 600) expect(await tall(), `${where} while typing`).toBeLessThanOrEqual(.751)

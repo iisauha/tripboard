@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Icon, type IconName } from './Icon'
 import { clock, dayAndDate } from './time'
 import './form.css'
@@ -94,6 +94,14 @@ export const AddBits = ({ bits }: { bits: { label: string; onClick: () => void }
 export const TextButton = ({ danger, children, onClick, disabled }: { danger?: boolean; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
   <button type="button" className={danger ? 'textbutton danger' : 'textbutton'} disabled={disabled} onClick={onClick}>{children}</button>
 )
+
+// For a form's onKeyDown. On a phone the return key puts the keyboard away, and saving takes a
+// tap on the main button. It would otherwise save a form that is only half filled in.
+export function doneOnReturn(e: KeyboardEvent) {
+  if (e.key !== 'Enter' || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || !matchMedia('(pointer: coarse)').matches) return
+  e.preventDefault()
+  e.target.blur()
+}
 
 // The bottom of a sheet: the main button first, then at most one other.
 export const Actions = ({ children }: { children: ReactNode }) => <div className="actions">{children}</div>
