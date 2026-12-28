@@ -12,10 +12,11 @@ import type { OpenRide } from './ScheduleDay'
 import type { TripView } from './view'
 
 const Extra = ({ icon, title, count, children }: { icon: IconName; title: string; count: number; children: ReactNode }) => (
-  <details><summary><span className="plainicon"><Icon name={icon} /></span><span className="name">{title}</span><span className="when">{count}</span><Icon name="down" /></summary>{children}</details>
+  <details><summary><span className="plainicon"><Icon name={icon} /></span><span className="name">{title}</span>{count > 0 && <span className="when">{count}</span>}<Icon name="down" /></summary>{children}</details>
 )
 
-// Under the day, folded away: what is easy to forget that day, and what has no day yet.
+// Under the day, folded away: what is easy to forget that day, then Extras, the ideas for the
+// whole trip that are on no day. Extras stay out of the schedule and the day's route.
 export function DayExtras({ view, hints, groups, onRide, onHidden, onAlarm, onGroups }: {
   view: TripView; hints: Hint[]; groups: OptionGroup[]; onRide: OpenRide; onHidden: () => void; onAlarm: () => Promise<void>; onGroups: () => void
 }) {
@@ -24,13 +25,14 @@ export function DayExtras({ view, hints, groups, onRide, onHidden, onAlarm, onGr
   const items = view.items.filter((i) => !i.day && i.kind !== 'flight' && !i.option_group_id)
   const choices = undecided(groups, view.items)
   const loose = items.length + choices.length
-  if (!hints.length && !loose) return null
+  if (!hints.length && !loose && !view.canEdit) return null
   const city = (id: string | null) => view.cities.find((c) => c.id === id)?.name
   return (
     <section className="card extras">
       {hints.length > 0 && <Extra icon="bulb" title="Easy to forget" count={hints.length}><Hints view={view} hints={hints} onRide={onRide} onDone={onHidden} onAlarm={onAlarm} /></Extra>}
-      {loose > 0 && <Extra icon="pin" title="No day yet" count={loose}>
-        <ul className="rows"><UndecidedRows view={view} choices={choices} onChanged={onGroups} />{items.map((i) => <ItemRow key={i.id} item={i} when={city(i.city_id) ?? ''} view={view} />)}</ul></Extra>}
+      {(loose > 0 || view.canEdit) && <Extra icon="pin" title="Extras" count={loose}>
+        <ul className="rows"><UndecidedRows view={view} choices={choices} onChanged={onGroups} />{items.map((i) => <ItemRow key={i.id} item={i} note={i.address ?? city(i.city_id)} view={view} />)}</ul>
+        {view.canEdit && <button className="addtoday" onClick={() => view.open({ sheet: 'add', extra: true })}><span className="badge"><Icon name="plus" /></span>Add to Extras</button>}</Extra>}
     </section>
   )
 }
