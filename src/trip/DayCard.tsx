@@ -32,6 +32,7 @@ function useNow() {
 export function DayCard({ view }: { view: TripView }) {
   const { trip, items, flights, cities, days: tripDays, canEdit } = view
   const groups = useRows<OptionGroup>(trip.id, 'option_groups', '*', 'title')
+  const forks = useRows<Fork>(trip.id, 'forks', '*', 'created_at')
   const hidden = useRows<{ hint: string }>(trip.id, 'hidden_hints', 'hint', 'hint')
   // One map at a time, since each is heavy on a phone.
   const [mapOf, setMapOf] = useState<string | null>(null)
