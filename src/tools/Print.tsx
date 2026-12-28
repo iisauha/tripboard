@@ -1,91 +1,128 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Line, Lines } from '../Form'
+import { photoOf } from '../places/PlacePhoto'
 import { Sheet } from '../Sheet'
-import { supabase } from '../supabase'
-import { clock, clockIn, dayCount, longDay, shortDay } from '../time'
-import { buildSchedule, isTravel } from '../trip/schedule'
-import { length } from '../trip/Timeline'
-import { modeName } from '../trip/modes'
+import { supabase, type OptionGroup } from '../supabase'
 import type { TripView } from '../trip/view'
-import { money } from './ExpensesCard'
-import { nameOf, useSave } from './live'
+import { byDay } from './DocumentsCard'
+import { COLUMNS } from './ExpensesCard'
+import type { Expense } from './money'
+import { CostsPaper, FilesPaper, ItineraryPaper } from './Paper'
+import { loadFiles } from './printFiles'
 import './print.css'
 
-type Booking = { id: string; item_id: string; traveler_id: string; provider: string | null; confirmation_code: string | null; seat: string | null }
-type Options = { notes: boolean; costs: boolean; planB: boolean; bookings: Booking[] }
+type What = 'itinerary' | 'costs' | 'documents'
+type Ready = { what: What; paper: ReactNode; note?: string }
 
-// Builds a plain page that only shows on paper, then opens the print dialog.
+const loads = (url: string) => new Promise<boolean>((done) => {
+  const image = new Image()
+  image.onload = () => done(true)
+  image.onerror = () => done(false)
+  window.setTimeout(() => done(false), 10_000)
+  image.src = url
+})
+
+// Builds pages that only show on paper, then opens the print window. They hold what the
+// person can already see in the app, because the database decides what they can load.
+// Booking codes are always left out, since anyone who finds the paper could use them.
 export function PrintTrip({ view, onClose }: { view: TripView; onClose: () => void }) {
-  const { busy, error, save } = useSave()
-  const [page, setPage] = useState<Options | null>(null)
+  const { trip, cities, cover, userId } = view
+  const [working, setWorking] = useState<{ what: What; text: string } | null>(null)
+  const [ready, setReady] = useState<Ready | null>(null)
+  const [message, setMessage] = useState('')
+  const pages = useRef<HTMLDivElement>(null)
+  const closed = useRef(false)
+  const free = useRef<(() => void) | null>(null)
+  // An event's shared details print with the itinerary instead.
+  const docs = byDay(view).filter((d) => !(d.kind === 'note' && d.item_id && d.visibility === 'shared'))
+  const ownOnly = docs.some((d) => d.visibility === 'private' && d.created_by === userId)
 
   useEffect(() => {
-    if (!page) return
-    const done = () => setPage(null)
-    window.addEventListener('afterprint', done)
+    closed.current = false
+    return () => { closed.current = true; free.current?.() }
+  }, [])
+  useEffect(() => {
+    if (!ready) return
+    let gone = false
+    const images = [...pages.current!.querySelectorAll('img')].filter((i) => !i.complete)
+    void Promise.all(images.map((i) => new Promise((done) => { i.onload = i.onerror = done }))).then(() => {
+      if (gone) return
+      setWorking(null)
+      openWindow(ready)
+    })
+    return () => { gone = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
+
+  function openWindow({ what, note }: Ready) {
+    setMessage(note ?? '')
+    let opened = false
+    const before = () => { opened = true }
+    // A saved PDF is named after the page.
+    const name = document.title
+    document.title = `${trip.title} ${what}`
+    window.addEventListener('beforeprint', before)
     window.print()
-    return () => window.removeEventListener('afterprint', done)
-  }, [page])
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    let bookings: Booking[] = []
-    if (f.has('codes') && !await save(async () => {
-      const { data, error } = await supabase.rpc('trip_reservations', { p_trip: view.trip.id })
-      bookings = (data ?? []) as Booking[]
-      return { error }
-    }, "Couldn't load the booking codes. Try again, or print without them.")) return
-    setPage({ notes: f.has('notes'), costs: f.has('costs'), planB: f.has('planB'), bookings })
+    window.setTimeout(() => {
+      window.removeEventListener('beforeprint', before)
+      document.title = name
+      // An app installed on an iPhone ignored printing until late 2026, without an error.
+      if (!opened && !closed.current) setMessage("The print window didn't open. Tap again, or open Trip Board in Safari or Chrome and print there.")
+    }, 3000)
   }
-  return (
-    <Sheet title="Print the trip" onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)}>
-        <ul className="rows">{([['notes', 'Notes', true], ['planB', 'Plan B', true], ['costs', 'Costs', false], ['codes', 'Booking codes you can see', false]] as const).map(([name, label, on]) => (
-          <li key={name}><label className="inline"><input type="checkbox" name={name} defaultChecked={on} /><span className="name">{label}
-            {name === 'codes' && <small>Anyone who finds the paper could use them to change a booking.</small>}</span></label></li>))}</ul>
-        <p className="hint">To save a PDF, choose it in the print window.</p>
-        {error && <p role="alert" className="error">{error}</p>}
-        <div className="actions"><button className="primary" disabled={busy}>Print</button></div>
-      </form>
-      {page && createPortal(<Paper view={view} options={page} />, document.body)}
-    </Sheet>
-  )
-}
 
-function Paper({ view, options }: { view: TripView; options: Options }) {
-  const { trip, items, flights } = view
-  const days = buildSchedule({ days: view.days, items, flights })
+  async function itinerary(): Promise<Ready> {
+    const photos = cities.flatMap((c) => photoOf(c)?.url ?? [])
+    const [groups, ...shown] = await Promise.all([
+      supabase.from('option_groups').select('*').eq('trip_id', trip.id).overrideTypes<OptionGroup[], { merge: false }>(), ...photos.map(loads)])
+    if (groups.error) throw groups.error
+    const broken = new Set(photos.filter((_, n) => !shown[n]))
+    return { what: 'itinerary', paper: <ItineraryPaper view={view} groups={groups.data} broken={broken} />,
+      note: broken.size && !cover ? "Some city photos wouldn't load, so drawings took their place." : undefined }
+  }
+  async function costs(): Promise<Ready | string> {
+    const { data, error } = await supabase.from('expenses').select(COLUMNS).eq('trip_id', trip.id).overrideTypes<Expense[], { merge: false }>()
+    if (error) throw error
+    return data.length ? { what: 'costs', paper: <CostsPaper view={view} rows={data} /> } : 'There are no costs to print yet.'
+  }
+  async function documents(): Promise<Ready | string> {
+    if (!view.documents.rows) throw new Error('Documents are not loaded')
+    if (!docs.length) return 'There are no documents to print yet.'
+    const saved = docs.filter((d) => d.kind === 'file')
+    const files = await loadFiles(saved, (n) => setWorking({ what: 'documents', text: `${n} of ${saved.length}` }), () => closed.current)
+    if (closed.current) { files.free(); return '' }
+    free.current?.()
+    free.current = files.free
+    const rest = docs.filter((d) => d.kind !== 'file')
+    const note = files.missing.length ? `Couldn't include ${files.missing.join(', ')}. Open it from Documents to print it.` : undefined
+    return files.pages.length || rest.length ? { what: 'documents', paper: <FilesPaper files={files} rest={rest} />, note } : note!
+  }
+
+  async function print(what: What, make: () => Promise<Ready | string>) {
+    if (working) return
+    // Already prepared: straight to the print window.
+    if (ready?.what === what) return openWindow(ready)
+    setMessage('')
+    setWorking({ what, text: 'Getting ready…' })
+    try {
+      const made = await make()
+      if (closed.current) return
+      if (typeof made !== 'string') return setReady(made)
+      setMessage(made)
+    } catch { if (!closed.current) setMessage("Couldn't load everything. Check your connection and try again.") }
+    setWorking(null)
+  }
+  const value = (what: What) => (working?.what === what ? working.text : undefined)
   return (
-    <div className="paper">
-      <h1>{trip.title}</h1>
-      <p>{longDay(trip.start_date)} to {longDay(trip.end_date)}, {dayCount(trip.start_date, trip.end_date)} days</p>
-      {days.map(({ day: d, entries, planB }) => {
-        const stops = [...entries, ...(options.planB ? planB : []).map((item) => ({ type: 'item' as const, item, ride: undefined }))]
-        if (!stops.length) return null
-        return <section key={d}><h2>{longDay(d)}</h2>
-          <table><tbody>{stops.map((e) => {
-            if (e.type === 'ride') return null
-            if (e.type === 'land') return <tr key={e.key}><td>{clockIn(e.flight.arrives_at, e.flight.to_time_zone)}</td><td><b>Land at {e.flight.to_airport}</b>, {e.flight.flight_number}{e.flight.to_terminal && `, terminal ${e.flight.to_terminal}`}</td></tr>
-            if (e.type === 'layover') return <tr key={e.key}><td></td><td>{length(e.minutes)} layover at {e.from.to_airport}</td></tr>
-            if (e.type === 'checkout') return <tr key={e.key}><td>{clock(e.item.end_time)}</td><td><b>Check out of {e.item.title}</b></td></tr>
-            const i = e.item
-            // A ride without a length has no start yet, only a time to be there.
-            const noStart = e.ride?.end === 'to_airport' && i.travel_minutes === null
-            const flight = flights.find((f) => f.item_id === i.id)
-            const mode = !isTravel(i) && i.travel_mode ? modeName(i.travel_mode) : null
-            return <tr key={i.id}>
-              <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : noStart ? '' : clock(i.start_time)}{!flight && i.kind !== 'lodging' && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
-              <td><b>{i.kind === 'lodging' ? `Check in: ${i.title}` : i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
-                {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}{flight.from_terminal && `. Leaves from terminal ${flight.from_terminal}`}</p>}
-                {i.reserved_time && <p>Reserved for {clock(i.reserved_time)}</p>}
-                {(mode || i.travel_minutes) && <p>Travel: {[mode, i.travel_minutes && `${i.travel_minutes} min`, i.travel_note].filter(Boolean).join(', ')}</p>}
-                {i.address && <p>{i.address}</p>}
-                {options.costs && i.cost_per_person && i.currency && <p>{money(Number(i.cost_per_person), i.currency)} each</p>}
-                {options.bookings.filter((b) => b.item_id === i.id).map((b) => <p key={b.id}>{nameOf(view, b.traveler_id)}: {[b.provider, b.confirmation_code, b.seat && `seat ${b.seat}`].filter(Boolean).join(', ')}</p>)}
-                {options.notes && i.notes && <p className="papernotes">{i.notes}</p>}</td></tr>
-          })}</tbody></table></section>
-      })}
-    </div>
+    <Sheet title="Print" onClose={onClose}>
+      <Lines>
+        <Line icon="calendar" title="Itinerary" value={value('itinerary')} onClick={() => void print('itinerary', itinerary)} />
+        <Line icon="wallet" title="Costs" value={value('costs')} onClick={() => void print('costs', costs)} />
+        <Line icon="folder" title="Saved documents" value={value('documents')} onClick={() => void print('documents', documents)} />
+      </Lines>
+      <p role="status" className="hint">{message || `To save a PDF, choose it in the print window.${ownOnly ? ' Saved documents include the ones only you can see.' : ''}`}</p>
+      {ready && createPortal(<div className="paper" ref={pages}>{ready.paper}</div>, document.body)}
+    </Sheet>
   )
 }

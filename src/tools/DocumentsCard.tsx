@@ -19,16 +19,21 @@ export type Documents = ReturnType<typeof useDocuments>
 export const useDocuments = (tripId: string) => useRows<Doc>(tripId, 'documents', COLUMNS, 'created_at')
 export const iconOf = (d: Doc): IconName => (d.kind === 'link' ? 'link' : d.kind === 'note' ? 'note' : d.mime_type === 'application/pdf' ? 'ticket' : 'photo')
 
+const dayIn = (view: TripView, d: Doc) => view.items.find((i) => i.id === d.item_id)?.day ?? ''
+// What's coming up first, then what's for the whole trip, then what's over.
+export function byDay(view: TripView) {
+  const place = (d: Doc) => { const day = dayIn(view, d); return !day ? '1' : day >= today() ? `0${day}` : `2${day}` }
+  return [...(view.documents.rows ?? [])].sort((a, b) => place(a).localeCompare(place(b)))
+}
+
 const FEW = 6
 export function DocumentsCard({ view }: { view: TripView }) {
   const { rows, failed, reload } = view.documents
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   if (!rows) return failed ? <Unavailable title="Documents" icon="folder" retry={reload} /> : null
-  const dayOf = (d: Doc) => view.items.find((i) => i.id === d.item_id)?.day ?? ''
-  // What's coming up first, then what's for the whole trip, then what's over.
-  const place = (d: Doc) => { const day = dayOf(d); return !day ? '1' : day >= today() ? `0${day}` : `2${day}` }
-  const sorted = [...rows].sort((a, b) => place(a).localeCompare(place(b)))
+  const dayOf = (d: Doc) => dayIn(view, d)
+  const sorted = byDay(view)
   const current = rows.find((d) => d.id === open)
   const close = () => setOpen(null)
   const changed = () => { close(); void reload() }
