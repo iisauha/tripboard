@@ -1,15 +1,14 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react'
 import type { DayStop } from './dayRoute.ts'
 import { findStop } from './places'
-import { hasPosition, placeText, type Stop } from './routes'
+import { hasPosition, placeText } from './routes'
+import { worthSaving, type Placed, type Spot } from './useSpots'
 import './maps.css'
 
 // The map library is large, so it only loads once someone opens the map.
 const MapCanvas = lazy(() => import('./MapCanvas'))
 
-type Spot = { lat: number; lng: number }
 type Found = Spot & { rough: boolean }
-export type Placed = { stop: Stop; spot: Spot }[]
 
 // Pass dayRoute's stops, so the pins are numbered like the route. A stop that only has an
 // address is looked up when the map opens. onFound gets the ones worth saving, all at once,
@@ -32,13 +31,9 @@ export function DayMap({ stops, onFound, handPlace }: {
   const near = stops.find((s) => !s.airport && hasPosition(s)) ?? stops.find(hasPosition)
   const lat = near?.lat ?? undefined, lng = near?.lng ?? undefined
 
-  // A spot found for a vague address, such as only a street or a part of town, is a guess. It
-  // would replace the address in Google Maps links, so it only goes on this map.
+  // The rest only go on this map.
   const keep = useEffectEvent((spots: Map<string, Spot>) => {
-    const placed = stops.flatMap((stop) => {
-      const text = placeText(stop), spot = hasPosition(stop) ? undefined : spots.get(text)
-      return spot && !stop.airport && placeText({ ...stop, ...spot }) === text ? [{ stop, spot }] : []
-    })
+    const placed = worthSaving(stops, spots)
     if (placed.length) onFound?.(placed)
   })
 

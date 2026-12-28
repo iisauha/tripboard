@@ -25,6 +25,9 @@ export type Row = {
   when?: ReactNode; tone?: 'good' | 'todo' | 'bad'
   // A way to get somewhere has its route there instead, one tap from Google Maps.
   route?: string | null
+  // Travel: a small line with a bent arrow, under the event before it. `to` is only read aloud, since the
+  // next event already says where.
+  way?: { to?: string; minutes: number | null }
 }
 
 export const RedX = () => <svg className="redx" viewBox="0 0 36 36" aria-hidden="true"><path d="M6 6 30 30M30 6 6 30" /></svg>
@@ -34,9 +37,25 @@ export const CrossOff = ({ icon, done, title, onCross }: { icon: IconName; done?
   <button className="crossoff" role="checkbox" aria-checked={Boolean(done)} aria-label={`Done: ${title}`} onClick={onCross}><CrossIcon icon={icon} done={done} /></button>
 )
 
+// Travel between two events. Without onOpen there is nothing more to see than its route.
+function WayRow({ row: r, way, onOpen, onCross }: { row: Row; way: NonNullable<Row['way']>; onOpen?: () => void; onCross?: () => void }) {
+  const icon = <span className="rowicon"><svg className="bend" viewBox="0 0 36 36" aria-hidden="true"><path d="M13 7v9.5a3 3 0 0 0 3 3h12M23.5 14.5l5 5-5 5" /></svg>{r.done && <RedX />}</span>
+  const text = <><span className="waytitle">{r.title}{way.to && <span className="hidden"> to {way.to}</span>}{r.done && !onCross && <span className="hidden"> (done)</span>}</span>
+    {way.minutes !== null && <span className="about">{'\u00a0'}(approx {length(way.minutes)})</span>}{r.file && <Icon name="ticket" />}{r.when && <span className={r.tone ? `when ${r.tone}` : 'when'}>{r.when}</span>}</>
+  const look = r.done ? 'wayhead done' : 'wayhead'
+  return (
+    <div className="stop way">
+      {onCross ? <button className="waycross" role="checkbox" aria-checked={Boolean(r.done)} aria-label={`Done: ${r.title}${way.to ? ` to ${way.to}` : ''}`} onClick={onCross}>{icon}</button> : <span className="waycross">{icon}</span>}
+      {onOpen ? <button className={look} onClick={onOpen}>{text}</button> : <span className={look}>{text}</span>}
+      {r.route && !r.when && <a className="routelink" href={r.route} target="_blank" rel="noopener noreferrer" aria-label={`Route: ${r.title}${way.to ? ` to ${way.to}` : ''}, in Google Maps`}><Icon name="directions" /><span>Route</span></a>}
+    </div>
+  )
+}
+
 // Every event looks like this, whatever it is, and is always as tall. The rest is a tap away.
 // Its icon is also its checkbox, for anyone who can change the trip.
-export const EventRow = ({ row: r, onOpen, onCross }: { row: Row; onOpen: () => void; onCross?: () => void }) => {
+export const EventRow = ({ row: r, onOpen, onCross }: { row: Row; onOpen?: () => void; onCross?: () => void }) => {
+  if (r.way) return <WayRow row={r} way={r.way} onOpen={onOpen} onCross={onCross} />
   const icon = <CrossIcon icon={r.icon} done={r.done} />
   return (
     <div className="stop">

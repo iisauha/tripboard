@@ -42,10 +42,9 @@ export function itemDetail(i: Item, added: Added[] = []) {
   // Someone's own words get the whole line.
   const note = written(i, added)
   if (note) return note
-  const until = i.start_time && i.end_time && `Until ${clock(i.end_time)}`
-  if (i.kind === 'transport') return join(until)
+  if (i.kind === 'transport') return undefined // its name says where
   if (i.kind === 'lodging') return join(nights(i) > 0 && `${nights(i)} ${nights(i) === 1 ? 'night' : 'nights'}`, street(i))
-  return join(until, street(i))
+  return street(i)
 }
 // A ticket or photo is waiting inside.
 export const hasFile = (id: string, added: Added[] = []) => added.some((d) => d.item_id === id && d.kind === 'file')
