@@ -1,19 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Actions, Delete, Pick } from '../Form'
-import { hasPosition } from '../maps/routes'
+import { airportSpots } from '../maps/airportSpots'
+import { findStop } from '../maps/places'
+import { hasPosition, placeText, routeStops } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Flight, type OptionGroup, type TravelMode } from '../supabase'
 import { clock, dayAndDate } from '../time'
 import { useSave } from '../tools/live'
 import { ItemBits, ItemLines } from './ItemExtras'
-import { addRide, ensureGroup, pickRide, saveRidePlace, type RideOf } from './rides'
-import { bufferOf, curb, rideAirport, ridePlace, rideTitle, rideUrl, type End, type Place } from './schedule'
+import { addRide, ensureGroup, pickRide, rideGuess, saveRidePlace, setLength, type RideOf } from './rides'
+import { bufferOf, curb, rideAirport, rideArrives, ridePlace, rideStart, rideTitle, rideUrl, type End, type Place } from './schedule'
 import { length } from './Timeline'
-import { modeName, modeOptions } from './modes'
+import { addMode, modeOptions } from './modes'
 import { Finder } from './TravelSheet'
 import type { TripView } from './view'
 
 const steps = [15, 30, 45, 60, 90, 120, 150, 180, 240]
+const lengths = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240]
+const choices = (list: number[], now: number | null) => [...new Set(now === null ? list : [...list, now])].sort((a, b) => a - b)
+
+// Where the other end is. One with only an address is looked up, like on the day's map.
+function useSpot(place: Place | undefined, code: string) {
+  const text = place && !hasPosition(place) && routeStops([place]).length ? placeText(place) : ''
+  const [found, setFound] = useState<{ text: string; lat: number; lng: number }>()
+  useEffect(() => {
+    const [lat, lng] = airportSpots[code.toUpperCase()] ?? []
+    if (!text || lat === undefined || lng === undefined) return
+    const ctl = new AbortController()
+    findStop(text, { lat, lng }, ctl.signal).then((spot) => { if (spot && !ctl.signal.aborted) setFound({ text, ...spot }) }, () => {})
+    return () => ctl.abort()
+  }, [text, code])
+  return place && found?.text === text && text ? { ...place, lat: found.lat, lng: found.lng } : place
+}
 
 // How to get to or from one flight's airport. It asks the same things as any other travel, only
 // the flight already says where one end is and when to be there.
@@ -22,6 +40,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
 }) {
   const { busy, error, save: write } = useSave()
   const [mode, setMode] = useState<TravelMode>('taxi')
+  const [typed, setTyped] = useState<number | null>(null)
   const [finding, setFinding] = useState(false)
   const ride: RideOf = { view, flight, end, group }
   const toAirport = end === 'to_airport'
@@ -35,6 +54,12 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const stays = view.items.filter((i) => i.kind === 'lodging' && i.id !== usual?.stay?.id && (i.address || hasPosition(i)))
   const picked = group?.place_title ? stays.find((s) => s.title === group.place_title && s.address === (group.place_address ?? null))?.id ?? 'picked' : 'stay'
   const maps = rideUrl(flight, end, place, chosen?.travel_mode ?? mode)
+  const spot = useSpot(place, code)
+  const guess = (m: TravelMode) => rideGuess(flight, end, spot, m)
+  // The saved or picked length, or else about how long it takes.
+  const known = chosen ? chosen.travel_minutes : typed
+  const minutes = known ?? guess(chosen?.travel_mode ?? mode)
+  const start = rideStart(flight, end, minutes ?? 0, group)
   const locked = busy || !view.canEdit
 
   // Busy until the new state is here. A second choice made on the old one would add things twice.
@@ -45,13 +70,14 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   })
   // One saved earlier for the same way of going keeps its files.
   function choose(m: TravelMode) {
-    if (!chosen) return setMode(m)
-    const old = options.find((o) => o.travel_mode === m)
-    void save(() => (old ? pickRide(ride, group!.id, old) : addRide({ ...ride, mode: m, place })))
+    if (chosen) return void use(m, options.find((o) => o.travel_mode === m)?.travel_minutes ?? guess(m))
+    setMode(m)
+    setTyped(null)
   }
-  const add = () => {
-    const old = options.find((o) => o.travel_mode === mode)
-    return save(() => (old ? pickRide(ride, group!.id, old) : addRide({ ...ride, mode, place })))
+  function use(m: TravelMode, long: number | null) {
+    const old = options.find((o) => o.travel_mode === m)
+    if (!old) return save(() => addRide({ ...ride, mode: m, place, minutes: long }))
+    return save(() => (long === null || long === old.travel_minutes ? pickRide(ride, group!.id, old) : setLength(ride, group!.id, old, long)))
   }
   async function goTo(p: Place | null) {
     if (await save(() => saveRidePlace(ride, p, usual))) setFinding(false)
@@ -59,11 +85,13 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   function go(key: string) {
     if (key === 'other') return setFinding(true)
     setFinding(false)
+    setTyped(null)
     if (key !== picked) void goTo(key === 'stay' ? null : stays.find((s) => s.id === key)!)
   }
   return (
     <Sheet title={chosen && group ? rideTitle(chosen, { flight, end, group, place }) : toAirport ? `Getting to ${code}` : `Getting from ${code}`} onClose={onClose}>
-      <p className="under">{toAirport ? `Be there by ${clock(at.time)}, ${dayAndDate(at.day)}` : `Out around ${clock(at.time)}, ${dayAndDate(at.day)}`}</p>
+      <p className="under">{dayAndDate(start.day)}. {toAirport ? `${minutes === null ? 'Be' : `Leave by ${clock(start.time)} to be`} there by ${clock(at.time)}.`
+        : `Out around ${clock(at.time)}${minutes === null ? '' : `, there around ${clock(rideArrives(flight, minutes, group).time)}`}.`}</p>
       {view.canEdit || chosen ? <Pick label="How" value={chosen ? chosen.travel_mode ?? '' : mode} disabled={locked} options={modeOptions(chosen?.travel_mode)} onChange={(m) => choose(m as TravelMode)} /> : null}
       <Pick label={toAirport ? 'From' : 'Where to'} value={finding ? 'other' : picked} disabled={locked} onChange={go} options={[
         ['stay', usual ? `${usual.title}, your stay` : "That day's stay, none yet", usual?.title ?? 'Your stay'],
@@ -71,14 +99,17 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
         ...stays.map((s) => [s.id, s.title] as const), ['other', 'Another place'],
       ]} />
       {finding && <Finder view={view} onFound={(s) => void goTo(s)} />}
-      <Pick label={toAirport ? 'Be there' : 'Leave'} value={String(buffer)} disabled={locked}
-        options={[...new Set([...steps, buffer])].sort((a, b) => a - b).map((m) => [String(m), `${length(m)} ${toAirport ? 'before' : 'after landing'}`] as const)}
-        onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />
+      <Pick label="Est. travel time" value={known === null ? '' : String(known)} disabled={locked}
+        options={[...(known === null ? [['', minutes === null ? 'Not set' : `About ${length(minutes)}`] as const] : []), ...choices(lengths, minutes).map((m) => [String(m), length(m)] as const)]}
+        onChange={(m) => { if (!m) return; if (group && chosen) void save(() => setLength(ride, group.id, chosen, Number(m))); else setTyped(Number(m)) }} />
+      {toAirport && <Pick label="Be there" value={String(buffer)} disabled={locked}
+        options={choices(steps, buffer).map((m) => [String(m), `${length(m)} before`] as const)}
+        onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />}
       {chosen && <ItemLines item={chosen} view={view} />}
       {error && <p role="alert" className="error">{error}</p>}
       {chosen && <ItemBits item={chosen} view={view} details={false} />}
       <Actions>
-        {!chosen && view.canEdit ? <button className="primary" disabled={busy} onClick={() => void add()}>{busy ? 'Saving…' : `Add ${modeName(mode).toLowerCase()}`}</button>
+        {!chosen && view.canEdit ? <button className="primary" disabled={busy} onClick={() => void use(mode, minutes)}>{busy ? 'Saving…' : addMode(mode)}</button>
           : maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Open Google Maps</a>
           : place?.stay && view.canEdit && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: 'lodging', item: place.stay! })}>Add address to {place.title}</button>}
         {chosen && view.canEdit && <Delete disabled={busy} onDelete={() => void save(() => supabase.from('items').delete().eq('id', chosen.id)).then((ok) => ok && onClose())} />}

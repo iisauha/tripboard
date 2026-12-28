@@ -109,3 +109,15 @@ export function legEstimate(a: Stop, b: Stop) {
   const km = 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.3
   return { km, walkMinutes: Math.round(km / 4.8 * 60) }
 }
+
+// A rough length from the distance alone: the time to get going, then a usual speed. It knows no
+// traffic or timetables, so it is a starting point someone can change.
+const PACE: Record<TravelMode, [start: number, kmPerHour: number]> = {
+  walk: [0, 4.8], bike: [0, 14], taxi: [5, 45], drive: [5, 45], shuttle: [10, 35], transit: [10, 25], train: [10, 40], ferry: [15, 25],
+}
+export function travelMinutes(a: Stop, b: Stop, mode: TravelMode) {
+  const far = legEstimate(a, b)
+  if (!far) return null
+  const [start, speed] = PACE[mode]
+  return Math.max(5, Math.round((start + far.km / speed * 60) / 5) * 5)
+}
