@@ -36,10 +36,10 @@ export function AddDocument(p: Adding) {
 // Who and what a new document is for. Files start private, because tickets carry names and codes.
 function useFor({ view, itemId }: Adding, start: Visibility) {
   const [visibility, setVisibility] = useState<Visibility>(view.canEdit ? start : 'private')
-  const [forItem, setForItem] = useState(itemId ?? '')
+  const [forItem, setForItem] = useState(itemId ?? 'trip')
   return {
-    row: { trip_id: view.trip.id, item_id: forItem || null, visibility },
-    what: !itemId && <Pick label="For" value={forItem} onChange={setForItem} options={[['', 'Whole trip'], ...view.items.map((i) => [i.id, i.title] as const)]} />,
+    row: { trip_id: view.trip.id, item_id: forItem === 'trip' ? null : forItem, visibility },
+    what: !itemId && <Pick label="For" value={forItem} onChange={setForItem} options={[['trip', 'Whole trip'], ...view.items.map((i) => [i.id, i.title] as const)]} />,
     who: view.canEdit && <Pick label="Who sees it" value={visibility} options={seenBy} onChange={(v) => setVisibility(v as Visibility)} />,
     // For an event, a link or note is one step, so this says who sees it instead of asking.
     told: itemId && <p className="hint">{view.canEdit ? 'Everyone on the trip sees it.' : 'Only you see it.'}</p>,

@@ -1,6 +1,5 @@
 /* Voting, expenses, lists, documents, bookings, journal and offline. */
 .badge.heart { --c: #e5325f; }
-.badge.checklist, .badge.phone { --c: #0c8f83; }
 .badge.bag { --c: #8a5cf0; }
 .badge.photo { --c: #0a9cf5; }
 .card > header > .cardicon { margin-left: auto; }
@@ -118,3 +117,6 @@
 .filename > .icon { color: var(--quiet); }
 .filename + .pick { border-top: 1px solid var(--line); }
 .bits:first-child { border-top: 0; padding-top: 0; }
+/* Inside a card these rows keep their own height and lines. */
+.card > .lines > li::before { content: none; }
+.card > .lines > li > button { min-height: 3.5rem; }
