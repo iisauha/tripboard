@@ -25,3 +25,17 @@ export async function download(path: string, type: string, title: string, bucket
   const ending = type === 'application/pdf' ? 'pdf' : type === 'image/jpeg' ? 'jpg' : type.slice(6)
   return new File([data], `${title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim() || 'file'}.${ending}`, { type })
 }
+
+// Opens the phone's own photo and file picker straight from a tap, with no form around it.
+export function pickFile(accept: string, onPick: (file: File) => void) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = accept
+  input.hidden = true
+  // Safari can lose a field that isn't on the page before the person has chosen.
+  input.onchange = () => { input.remove(); if (input.files?.[0]) onPick(input.files[0]) }
+  input.oncancel = () => input.remove()
+  document.body.append(input)
+  input.click()
+}
+export const PHOTO_OR_PDF = ALLOWED.join()

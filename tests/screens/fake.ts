@@ -141,6 +141,8 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
       if (name !== 'trip_reservations') writes.push({ method, table: name, body: args })
       return send(calls[name] ? calls[name](args) : null)
     }
+    // Takes a file in, but keeps nothing to give back.
+    if (method === 'POST' && path.startsWith('/storage/v1/object/trip-files/')) return send({ Id: randomUUID(), Key: path.slice(19) })
     if (!path.startsWith('/rest/v1/')) return send({ message: 'not here' }, 404)
 
     const table = path.split('/').at(-1)!
