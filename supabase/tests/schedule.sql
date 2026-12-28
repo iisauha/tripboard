@@ -110,6 +110,28 @@ select set_config('request.jwt.claims', '', false);
 select t.denied('select * from public.hidden_hints', 'signed out: no dismissed reminders');
 set role authenticated;
 
+-- wake-up times
+select t.login('editor');
+insert into public.alarms (trip_id, day, minutes_before) values (t.id('trip'), '2030-06-02', 60);
+select t.touches(format('insert into public.alarms (trip_id,day,minutes_before) values (%L,''2030-06-02'',90) on conflict (trip_id,day) do update set trip_id=excluded.trip_id,day=excluded.day,minutes_before=excluded.minutes_before', t.id('trip')), 1, 'editor changes a wake-up time');
+select t.denied(format('insert into public.alarms (trip_id,day,minutes_before) values (%L,''2030-06-03'',721)', t.id('trip')), 'a wake-up time stays within half a day');
+select t.denied(format('insert into public.alarms (trip_id,day,minutes_before) values (%L,''2030-06-03'',60)', t.id('trip2')), 'editor cannot add one to another trip');
+select t.denied(format('update public.alarms set trip_id = %L', t.id('trip2')), 'nor move one there');
+select t.login('viewer');
+select t.touches('select * from public.alarms where minutes_before = 90', 1, 'viewer sees the wake-up time');
+select t.denied(format('insert into public.alarms (trip_id,day,minutes_before) values (%L,''2030-06-03'',60)', t.id('trip')), 'viewer cannot add a wake-up time');
+select t.touches('update public.alarms set minutes_before = 5', 0, 'viewer cannot change a wake-up time');
+select t.touches('delete from public.alarms', 0, 'viewer cannot remove a wake-up time');
+select t.login('outsider');
+select t.touches('select * from public.alarms', 0, 'outsider sees no wake-up times');
+select t.denied(format('insert into public.alarms (trip_id,day,minutes_before) values (%L,''2030-06-03'',60)', t.id('trip')), 'outsider cannot add a wake-up time');
+select t.touches('update public.alarms set minutes_before = 5', 0, 'outsider cannot change a wake-up time');
+select t.touches('delete from public.alarms', 0, 'outsider cannot remove a wake-up time');
+set role anon;
+select set_config('request.jwt.claims', '', false);
+select t.denied('select * from public.alarms', 'signed out: no wake-up times');
+set role authenticated;
+
 -- deleting
 select t.login('editor');
 select t.touches(format('delete from public.items where id = %L', t.id('flight')), 1, 'editor can delete a flight that has rides');
