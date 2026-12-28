@@ -58,7 +58,7 @@ export function Trips() {
     if (rows.length) {
       // The trip exists either way, and destinations can be added on its page.
       const added = await supabase.from('trip_cities').insert(rows)
-      if (!added.error) void (async () => { for (const r of rows) await addFirstPhoto(r.id, r.name) })()
+      if (!added.error) void (async () => { for (const r of rows) await addFirstPhoto(r.id, r.name, r.time_zone) })()
     }
     void navigate(`/trip/${data as string}`)
   }

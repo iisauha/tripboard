@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cityOn, citiesOn, coverCity, inOrder, nextDates, splitNames, type City } from '../src/places/cities.ts'
-import { guessZone } from '../src/places/zones.ts'
-import { score, small, toPhoto, type FilePage } from '../src/places/photos.ts'
+import { countriesIn, guessZone } from '../src/places/zones.ts'
+import { placeMatch, score, small, toPhoto, type FilePage } from '../src/places/photos.ts'
 
 const city = (name: string, arrive_on: string | null, leave_on: string | null, position = 0, photo_url: string | null = null): City =>
   ({ id: name, trip_id: 't', name, arrive_on, leave_on, position, photo_url, time_zone: null })
@@ -62,4 +62,22 @@ test('time zones are guessed only when sure', () => {
   assert.equal(guessZone('Helsinki'), 'Europe/Helsinki')
   assert.equal(guessZone('United States'), null)
   assert.equal(guessZone('Nowhere at all'), null)
+})
+test('a photo has to be of that very place', () => {
+  const page = (...c: string[]): FilePage => ({ title: 'File:Night view.jpg', imageinfo: [{ extmetadata: { Categories: { value: c.join('|') } } }] })
+  const porto = (...c: string[]) => placeMatch(page(...c), 'Porto', ['portugal'])
+  assert.equal(porto('June 2025 in Porto', 'Views of Ribeira'), 'yes')
+  assert.equal(porto('Porto (Portugal)'), 'yes')
+  assert.equal(porto('Night in Porto Alegre', 'Night skylines in Brazil'), 'no')
+  assert.equal(porto('Brazil photographs taken on 2016-05-18'), 'no')
+  assert.equal(porto('Featured pictures of Porto Covo', 'Waves in Portugal'), 'maybe')
+  assert.equal(porto('Bridges in Portugal'), 'yes')
+  // The same whole name in another country.
+  assert.equal(placeMatch(page('Streets in Valencia', 'Buildings in Venezuela'), 'Valencia', ['spain']), 'no')
+  assert.equal(placeMatch(page('Streets in Valencia'), 'Valencia', []), 'yes')
+  assert.equal(placeMatch(page('Castles in Portugal'), 'Portugal', ['portugal']), 'yes')
+})
+test('a time zone gives its country', () => {
+  assert.deepEqual(countriesIn('Europe/Lisbon'), ['portugal'])
+  assert.ok(countriesIn('America/New_York').includes('united states'))
 })
