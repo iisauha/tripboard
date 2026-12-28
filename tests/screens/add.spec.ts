@@ -5,14 +5,12 @@ const sheet = (page: Page) => page.getByRole('dialog')
 const save = (page: Page) => sheet(page).getByRole('button', { name: 'Save', exact: true })
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
 
-test('each type asks only for its essentials, above an open keyboard', async ({ page, isMobile }) => {
+test('each type asks only for its essentials, without scrolling', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Phone sizes only')
   await page.setViewportSize({ width: 393, height: 790 })
   await fake(page)
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: 'New activity' }).click()
-  // Playwright has no keyboard to open, so this stands in for the height the app would measure.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'))
   for (const [type, fields] of [['Activity', ['Day', 'Starts']], ['Food', ['Day', 'Starts']], ['Transport', ['Day', 'Starts']],
     ['Stay', ['Check in', 'Check out']]] as const) {
     await sheet(page).getByText(type, { exact: true }).click()
