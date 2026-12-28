@@ -6,11 +6,11 @@ import { Part, Sheet } from './Sheet'
 import { clock, dayAndDate } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { withScheme } from './trip/links'
-import { ReasonField } from './trip/BackupList'
+import { ReasonPick } from './trip/BackupList'
 import { isBackup } from './trip/backups'
 import { positionAfter, sortDay } from './trip/order'
 import { travelModes } from './trip/Timeline'
-import type { TripView } from './trip/view'
+import type { InFork, TripView } from './trip/view'
 import { AttachmentsSection } from './tools/Attachments'
 import { Bookings } from './tools/Bookings'
 import { ItemCity } from './tools/IdeasCard'
@@ -18,11 +18,11 @@ import { ItemCity } from './tools/IdeasCard'
 const kinds: [Kind, string][] = [['activity', 'Activity'], ['food', 'Food'], ['lodging', 'Stay'], ['transport', 'Transport'], ['note', 'Note']]
 const names: Partial<Record<Kind, string>> = { activity: 'an activity', food: 'food', lodging: 'a stay', transport: 'transport', note: 'a note' }
 const MAX_LINKS = 11 // One main link plus ten more.
-type Props = { view: TripView; trip: Trip; items: Item[]; days: string[]; item?: Item; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { view: TripView; trip: Trip; items: Item[]; days: string[]; item?: Item; fork?: InFork; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
 
-export function ItemForm({ view, trip, items, days, item, kind, day: openDay, canEdit, onClose, onSaved }: Props) {
+export function ItemForm({ view, trip, items, days, item, fork, kind, day: openDay, canEdit, onClose, onSaved }: Props) {
   const isFlight = item?.kind === 'flight'
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -96,7 +96,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     setError('')
     const { error } = item
       ? await supabase.from('items').update(row).eq('id', item.id)
-      : await supabase.from('items').insert({ ...row, trip_id: trip.id })
+      : await supabase.from('items').insert({ ...row, ...(day === openDay ? fork : {}), trip_id: trip.id })
     setBusy(false)
     if (error) return setError("Couldn't save. Check the details and your connection, then try again.")
     onSaved()
@@ -143,7 +143,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             <option value="">Not set</option>{choices.filter((d) => d > day || d === endDay).map((d) => <option key={d} value={d}>{dayAndDate(d)}</option>)}</select></label>}
           {timed && !isFlight && starts}
           {type === 'note' && notes}
-          {backup && <ReasonField value={reason} onChange={setReason} />}
+          {backup && <ReasonPick label="Use it" value={reason} onChange={setReason} />}
 
           <Part title="More details" open={filled}>
             {item && !isFlight && typePicker}
@@ -174,7 +174,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
               <option value="">Not set</option>{travelModes.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
             <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="2880" step="1" defaultValue={item?.travel_minutes ?? ''} /></label>
             <label className="wide">Travel note<input name="travelNote" maxLength={200} placeholder="Leave time to explore on the way" defaultValue={item?.travel_note ?? ''} /></label>
-            {item?.plan === 'B' && <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>
+            {item?.plan === 'B' && !item.fork_id && <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>
               <option value="A">Plan A: what we intend to do</option><option value="B">Plan B: if we're tired or it rains</option></select></label>}
             <label className="wide check"><input type="checkbox" name="optional" defaultChecked={item?.optional} />Optional, only if there's time</label>
           </Part>
