@@ -5,6 +5,7 @@ import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
 import { clock, dayAndDate } from '../time'
 import { useSave } from '../tools/live'
+import { addedBy } from './addedBy'
 import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
@@ -31,6 +32,8 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   if (!i) return null
   const flight = view.flights.find((f) => f.item_id === i.id)
   const stay = i.kind === 'lodging'
+  // A stay's popup is the fullest, so there it shares the address's lines.
+  const by = addedBy(view, i)
   const spares = backupsOf(i, view.items)
   const backable = view.canEdit && !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && i.kind !== 'note' && !isRide(i)
   const maps = flight || i.kind === 'note' ? null : wayUrl(undefined, i, i.travel_mode ?? 'transit')
@@ -38,8 +41,8 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
-      {flight ? <FlightCard f={flight} view={view} />
-        : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>}
+      {flight ? <><FlightCard f={flight} view={view} />{by && <p className="under">{by}</p>}</>
+        : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}{stay && by && <> · <span className="together">{by}</span></>}</span>}{by && !(stay && i.address) && <span>{by}</span>}</p>}
       <ItemLines item={i} view={view} addNotes before={<>{stay && i.day && <>
         {i.bags_time && <Line icon="bag" title={`Drop bags ${dayAndDate(i.day)}`} value={clock(i.bags_time)} />}
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />

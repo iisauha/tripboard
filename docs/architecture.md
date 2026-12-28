@@ -116,6 +116,8 @@ untrusted there.
   same height (`src/trip/Timeline.tsx`): its name, one short line of details (`details.ts`, at most two things), and
   its time. Everything else is in `EventSheet.tsx`. Under the day sit
   "Easy to forget" and "No day yet" (`DayExtras.tsx`).
+- **Added by:** an event's popup says who added it (`src/trip/addedBy.ts`), from `items.created_by`. The database sets that
+  on insert and `keep_creator` stops anyone changing it. It is hidden on a trip with one person, and says "a former traveler" for someone who left.
 - **Crossing off:** a row's icon is its checkbox, and the red X shows for everyone on the trip. `items.crossed` lists which
   of an event's rows are done (`src/trip/crossed.ts`), since a stay or flight has several. It changes nothing else: costs, the
   day's route and the order stay. Editors only, and not on the offline copy. `status` 'done' is older and unused.

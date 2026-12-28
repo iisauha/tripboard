@@ -6,6 +6,7 @@ import { hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup, type TravelMode } from '../supabase'
 import { useRows, useSave } from '../tools/live'
+import { addedBy } from './addedBy'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { addMode, modeOptions, placeIn, travelTitle } from './modes'
 import { addRide } from './rides'
@@ -105,6 +106,8 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   const name = own ? placeIn(item.title) : item.title
   const current = own ? spots.find((s) => !s.flight && (samePlace(s, item) || (s.title === name && !item.address && !hasPosition(item)))) : spots[0]
   const title = own ? item.title : travelTitle(mode, item.title)
+  // A way saved on an event has no author of its own.
+  const by = own && addedBy(view, item)
   const maps = wayUrl(from, item, mode)
 
   // Saved right away, and busy until the new state is here.
@@ -135,6 +138,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   const where = finding ? OTHER : current?.key ?? 'saved'
   return (
     <Sheet title={title} onClose={onClose}>
+      {by && <p className="under">{by}</p>}
       <Pick label="How" value={item.travel_mode ?? ''} disabled={busy || !view.canEdit} options={modeOptions(item.travel_mode)} onChange={(m) => void pickMode(m as TravelMode)} />
       <Pick label="Where to" value={where} disabled={busy || !view.canEdit} options={[...(current ? [] : [['saved', name ?? item.address ?? 'Not set'] as const]), ...whereOptions(spots.filter((s) => !s.flight))]}
         onChange={(key) => { const spot = spots.find((s) => s.key === key); if (key === OTHER) setFinding(true); else if (spot && key !== where) void go(spot); else setFinding(false) }} />

@@ -53,6 +53,14 @@ export function useSave() {
 export const nameOf = (view: Pick<TripView, 'members' | 'userId'>, id: string | null) =>
   id === view.userId ? 'You' : view.members.find((m) => m.user_id === id)?.profiles?.display_name ?? 'Former traveler'
 
+// Rows have room for a first name. Two people who share one keep their full names.
+export function shortName(view: Pick<TripView, 'members' | 'userId'>, id: string | null) {
+  const full = nameOf(view, id || null)
+  if (id === view.userId || !view.members.some((m) => m.user_id === id)) return full
+  const first = full.split(' ')[0]!
+  return view.members.filter((m) => m.profiles?.display_name.split(' ')[0] === first).length > 1 ? full : first
+}
+
 // The same name inside a sentence: "paid by you".
 export const midSentence = (name: string) => (name === 'You' ? 'you' : name)
 

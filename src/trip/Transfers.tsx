@@ -7,6 +7,7 @@ import { Sheet } from '../Sheet'
 import { supabase, type Flight, type OptionGroup, type TravelMode } from '../supabase'
 import { clock, dayAndDate } from '../time'
 import { useSave } from '../tools/live'
+import { addedBy } from './addedBy'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { addRide, ensureGroup, pickRide, rideGuess, saveRidePlace, setLength, type RideOf } from './rides'
 import { bufferOf, curb, rideAirport, rideArrives, ridePlace, rideStart, rideTitle, rideUrl, type End, type Place } from './schedule'
@@ -60,6 +61,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const known = chosen ? chosen.travel_minutes : typed
   const minutes = known ?? guess(chosen?.travel_mode ?? mode)
   const start = rideStart(flight, end, minutes ?? 0, group)
+  const by = chosen && addedBy(view, chosen)
   const locked = busy || !view.canEdit
 
   // Busy until the new state is here. A second choice made on the old one would add things twice.
@@ -97,7 +99,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
     onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />
   return (
     <Sheet title={chosen && group ? rideTitle(chosen, { flight, end, group, place }) : toAirport ? `Getting to ${code}` : `Getting from ${code}`} onClose={onClose}>
-      <p className="under">{dayAndDate(start.day)}{minutes !== null && `. ${toAirport ? `Leave by ${clock(start.time)}` : `You get there around ${clock(rideArrives(flight, minutes, group).time)}`}.`}</p>
+      <p className="under">{dayAndDate(start.day)}{minutes !== null && `. ${toAirport ? `Leave by ${clock(start.time)}` : `You get there around ${clock(rideArrives(flight, minutes, group).time)}`}.`}{by && <span>{by}</span>}</p>
       {view.canEdit || chosen ? <Pick label="How" value={chosen ? chosen.travel_mode ?? '' : mode} disabled={locked} options={modeOptions(chosen?.travel_mode)} onChange={(m) => choose(m as TravelMode)} /> : null}
       <Pick label={toAirport ? 'From' : 'Where to'} value={finding ? 'other' : picked} disabled={locked} onChange={go} options={[
         ['stay', usual ? `${usual.title}, your stay` : "That day's stay, none yet", usual?.title ?? 'Your stay'],

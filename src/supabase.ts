@@ -42,6 +42,8 @@ export type Item = {
   id: string; city_id: string | null; option_group_id: string | null; backup_reason?: string | null; fork_id?: string | null; fork_branch?: 'A' | 'B' | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
   url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'
   start_time: string | null; end_time: string | null; reserved_time: string | null; position: number; updated_at: string
+  // Set by the database when it is added, and never changed.
+  created_by?: string | null
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
   // Set on a stay: the day you check out. end_time is then the time on that day.
   end_day?: string | null
