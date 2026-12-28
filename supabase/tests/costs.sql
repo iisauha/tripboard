@@ -37,6 +37,16 @@ select t.denied(format('select t.cost(null,100,%L,%L,null,''shares'',%L)', t.id(
 select t.denied(format('select t.cost(null,''NaN'',%L,%L)', t.id('owner'), jsonb_build_object(t.id('owner'), 'NaN')), 'an amount must be a number');
 select t.denied('update public.' || x, 'cannot change directly: ' || x) from unnest(array['expense_shares set paid = 1', 'expenses set settled_with = null', 'expenses set amount = 1']) x;
 
+-- notes
+insert into t.v (k, id) values ('noted', public.save_expense(t.id('trip'), null, 'Taxi', 'transport', 20, 'USD', 1, '2030-06-02', t.id('owner'), null, jsonb_build_object(t.id('owner'), 20), p_note => ' Cash only '));
+select t.ok((select note = 'Cash only' from public.expenses where id = t.id('noted')), 'a cost can have a note');
+select t.cost(t.id('noted'), 21, t.id('owner'), jsonb_build_object(t.id('owner'), 21));
+select t.ok((select note = 'Cash only' and amount = 21 from public.expenses where id = t.id('noted')), 'the older app keeps the note when it edits a cost');
+select public.save_expense(t.id('trip'), t.id('noted'), 'Taxi', 'transport', 20, 'USD', 1, '2030-06-02', t.id('owner'), null, jsonb_build_object(t.id('owner'), 20), p_note => '');
+select t.ok((select note is null from public.expenses where id = t.id('noted')), 'an empty note removes it');
+select t.denied('update public.expenses set note = ''x''', 'a note is only changed through save_expense');
+delete from public.expenses where id = t.id('noted');
+
 -- ticks
 select t.denied(format('update public.expenses set settled = true where id = %L', t.id('both')), 'a cost that is not charged cannot be settled');
 select t.touches(format('update public.expenses set charged = true, settled = true where id = %L', t.id('both')), 1, 'an editor can tick charged and settled');
