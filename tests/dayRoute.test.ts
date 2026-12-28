@@ -1,0 +1,80 @@
+// The whole day's route, from the itinerary to the link. Made-up places only.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
+import { dayRoute } from '../src/maps/dayRoute.ts'
+import { buildSchedule } from '../src/trip/schedule.ts'
+
+const D = '2030-06-04'
+const item = (id: string, time: string | null, lat: number | null, over: Partial<Item> = {}) => ({
+  id, title: id, kind: 'activity', plan: 'A', day: D, start_time: time, end_time: null, position: 0, option_group_id: null,
+  address: null, lat, lng: lat === null ? null : 2, travel_mode: null, travel_minutes: null, status: 'idea', ...over,
+}) as Item
+const flight = (id: string, over: Partial<Flight> = {}) => ({
+  item_id: id, flight_number: 'XX1', from_airport: 'AAA', to_airport: 'BBB', from_time_zone: 'UTC', to_time_zone: 'UTC',
+  departs_at: `${D}T12:00:00Z`, arrives_at: `${D}T14:00:00Z`, ...over,
+}) as Flight
+const route = (items: Item[], flights: Flight[] = [], groups: OptionGroup[] = [], day = D) =>
+  dayRoute(buildSchedule({ days: ['2030-06-03', D, '2030-06-05'], items, flights, groups }).find((d) => d.day === day)!)
+const names = (r: ReturnType<typeof route>) => r.stops.map((s) => s.title)
+const mode = (url: string | undefined) => new URL(url!).searchParams.get('travelmode')
+const hotel = item('Hotel', '15:00', 1, { kind: 'lodging', day: '2030-06-03', end_day: '2030-06-05' })
+
+test('starts where you slept and follows the order, a new time, and a removal', () => {
+  const [a, b, c] = [item('A', '09:00', 1.01), item('B', '10:00', 1.02), item('C', '11:00', 1.03)]
+  assert.deepEqual(names(route([hotel, a, b, c])), ['Hotel', 'A', 'B', 'C'])
+  assert.deepEqual(names(route([hotel, a, { ...b, start_time: '12:00' }, c])), ['Hotel', 'A', 'C', 'B'])
+  assert.deepEqual(names(route([hotel, a, c])), ['Hotel', 'A', 'C'])
+})
+test('swapping a backup in changes the route, and waiting plans stay out', () => {
+  const [a, b, spare] = [item('A', '09:00', 1.01), item('B', '10:00', 1.02), item('Spare', '10:00', 1.05)]
+  assert.deepEqual(names(route([a, b, { ...spare, day: null }, item('Rain', '10:00', 1.3, { plan: 'B' })])), ['A', 'B'])
+  assert.deepEqual(names(route([a, { ...b, day: null }, spare])), ['A', 'Spare'])
+})
+test('a travel row and the event it leads to are one stop, and going back is its own', () => {
+  const r = route([hotel, item('Walk to A', '08:50', 1.01, { kind: 'transport', travel_mode: 'walk' }), item('A', '09:00', 1.01),
+    item('Walk back to Hotel', '12:00', 1, { kind: 'transport', travel_mode: 'walk' })])
+  assert.deepEqual(names(r), ['Hotel', 'Walk to A', 'Walk back to Hotel'])
+  assert.equal(mode(r.whole), 'walking')
+})
+test('an event without a place is named, a note is not', () => {
+  const r = route([item('A', '09:00', 1.01), item('Lunch', '10:00', null), item('Rest', '10:30', null, { kind: 'note' }), item('B', '11:00', 1.02)])
+  assert.deepEqual(r.missing, ['Lunch'])
+  assert.deepEqual(names(r), ['A', 'B'])
+})
+test('a mixed or far day opens by car, one transit trip stays transit', () => {
+  const a = item('A', '09:00', 1.01)
+  assert.equal(mode(route([a, item('B', '10:00', 1.02, { travel_mode: 'transit' }), item('C', '11:00', 1.03, { travel_mode: 'walk' })]).whole), 'driving')
+  assert.equal(mode(route([a, item('B', '10:00', 1.5)]).whole), 'driving')
+  assert.equal(mode(route([a, item('B', '10:00', 1.5, { travel_mode: 'train' })]).whole), 'transit')
+})
+test('a long day keeps every stop: one link in the app, joined parts in a browser', () => {
+  const r = route(Array.from({ length: 11 }, (_, i) => item(`S${i}`, `${8 + i}:00`.padStart(5, '0'), 1 + i / 100)))
+  assert.equal(new URL(r.whole!).searchParams.get('waypoints')!.split('|').length, 9)
+  const parts = r.parts(5)
+  assert.deepEqual(parts.map((p) => [p.from, p.to]), [[1, 5], [5, 9], [9, 11]])
+  assert.equal(route(Array.from({ length: 12 }, (_, i) => item(`S${i}`, `${8 + i}:00`.padStart(5, '0'), 1 + i / 100))).whole, undefined)
+})
+test('a flight splits the day at its two airports, and nothing drives across', () => {
+  const f = item('Fly', '12:00', null, { kind: 'flight' })
+  const r = route([hotel, item('A', '09:00', 1.01), f, item('B', '16:00', 9)], [flight('Fly')])
+  assert.deepEqual(names(r), ['Hotel', 'A', 'AAA airport', 'BBB airport', 'B'])
+  assert.deepEqual(r.parts(11).map((p) => [p.from, p.to]), [[1, 3], [4, 5]])
+  assert.equal(r.whole, undefined)
+})
+test('landing the next morning starts that day at the airport, not where you slept', () => {
+  const f = item('Fly', '22:00', null, { kind: 'flight', day: '2030-06-03' })
+  const over = flight('Fly', { departs_at: '2030-06-03T22:00:00Z', arrives_at: `${D}T07:00:00Z` })
+  assert.deepEqual(names(route([f, item('B', '10:00', 9)], [over])), ['BBB airport', 'B'])
+})
+test('a change of planes alone is no route', () => {
+  const fs = [flight('F1'), flight('F2', { from_airport: 'BBB', to_airport: 'CCC', departs_at: `${D}T16:00:00Z`, arrives_at: `${D}T18:00:00Z` })]
+  assert.equal(route([item('F1', '12:00', null, { kind: 'flight' }), item('F2', '16:00', null, { kind: 'flight' })], fs).parts(11).length, 0)
+})
+test('an airport ride goes to the picked place', () => {
+  const f = item('Fly', '12:00', null, { kind: 'flight' })
+  const group = { id: 'g', flight_item_id: 'Fly', leg: 'from_airport', chosen_item_id: 'Ride', place_title: 'Flat', place_address: '1 Sample St', buffer_minutes: null } as unknown as OptionGroup
+  const r = route([f, item('Ride', '15:00', null, { kind: 'transport', option_group_id: 'g', travel_mode: 'taxi' })], [flight('Fly')], [group])
+  assert.deepEqual(names(r), ['BBB airport', 'Flat'])
+  assert.equal(mode(r.whole), 'driving')
+})

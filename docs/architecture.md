@@ -78,6 +78,9 @@ untrusted there.
 - **Place search** runs only when asked, never per keystroke, and never with a web address. Photon is tried first,
   then Nominatim. Both are for occasional use, promise no uptime, and see the search text
   and a rough area.
+- **Day route:** `src/maps/dayRoute.ts` works out one route per day from `buildSchedule`'s entries
+  each time it draws, so it follows any change of order, time, backup or plan. Nothing is stored.
+  A flight splits it. One link holds one way of travelling, so a mixed day opens by car.
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.

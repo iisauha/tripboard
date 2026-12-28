@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
 import { fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
-import { directionsUrl, legEstimate, routeLegs, routeStops, type Stop } from '../src/maps/routes.ts'
+import { directionsUrl, legEstimate, routeParts, routeStops, type Stop } from '../src/maps/routes.ts'
 
 const stop = (title: string, lat: number | null, lng: number | null, more: Partial<Stop> = {}): Stop => ({ title, address: null, lat, lng, ...more })
 const line = (n: number, more: Partial<Stop> = {}) => Array.from({ length: n }, (_, i) => stop(`S${i + 1}`, 10 + i / 100, 20, more))
@@ -60,20 +60,16 @@ test('stops without a place are skipped, repeats in a row merge, a later return 
 })
 test('12 stops split into links that join up and stay inside the limit', () => {
   for (const [max, want] of [[5, [[1, 5], [5, 9], [9, 12]]], [11, [[1, 11], [11, 12]]]] as const) {
-    const legs = routeLegs(line(12), max)
+    const legs = routeParts(line(12), max, 'walk')
     assert.deepEqual(legs.map((l) => [l.from, l.to]), want)
     for (const l of legs) assert.ok((params(l.url).get('waypoints')?.split('|').length ?? 0) <= max - 2)
   }
 })
-test('transit goes two at a time, and a change of travel starts a new link', () => {
-  assert.equal(routeLegs(line(4), 11, 'transit').length, 3)
-  const day = line(5)
-  day[1]!.travel_mode = 'taxi'
-  assert.deepEqual(routeLegs(day, 11).map((l) => [l.mode, l.from, l.to]), [['driving', 1, 2], ['walking', 2, 5]])
-  assert.equal(routeLegs(day, 11, 'walk').length, 1)
+test('transit goes two at a time', () => {
+  assert.equal(routeParts(line(4), 11, 'transit').length, 3)
 })
 test('very long addresses split before the link gets too long, losing no stop', () => {
-  const legs = routeLegs(line(9).map((s, i) => ({ ...s, lat: null, lng: null, address: `${i} ${'é'.repeat(100)}` })), 11)
+  const legs = routeParts(line(9).map((s, i) => ({ ...s, lat: null, lng: null, address: `${i} ${'é'.repeat(100)}` })), 11, 'walk')
   assert.ok(legs.length > 1 && legs.every((l) => l.url.length <= 2048))
   assert.equal(legs[0]!.from, 1)
   assert.equal(legs.at(-1)!.to, 9)
