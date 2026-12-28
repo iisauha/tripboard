@@ -54,7 +54,7 @@ test('tapping Save twice adds one plan', async ({ page }) => {
   const db = await fake(page)
   db.delay = 150
   await open(page)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Castle')
   await save(page).dblclick()
   await expect(sheet(page)).toBeHidden()
@@ -106,7 +106,7 @@ test('tapping Create trip twice makes one trip', async ({ page }) => {
 test('a lost connection keeps what was typed, and saving works afterwards', async ({ page }) => {
   const db = await fake(page)
   await open(page)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Castle')
   db.broken = true
   await save(page).click()
@@ -121,7 +121,7 @@ test('a lost connection keeps what was typed, and saving works afterwards', asyn
 test('a plan can run past midnight', async ({ page }) => {
   const db = await fake(page)
   await open(page)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Late show')
   await page.getByLabel('Starts').fill('22:00')
   await page.getByText('More details').click()
@@ -162,7 +162,7 @@ test('shortening a trip never hides a plan', async ({ page }) => {
 test('changing the day a flight leaves moves its times too', async ({ page }) => {
   await fake(page)
   await open(page)
-  await page.getByRole('button', { name: 'Flight', exact: true }).click()
+  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
   await page.getByLabel('Leaves on').fill('2030-06-05')
   await page.getByRole('button', { name: 'Type it in myself' }).click()
   await expect(page.getByLabel('Departs (local time)')).toHaveValue('2030-06-05T09:00')
@@ -173,7 +173,7 @@ test('the phone back button closes an open sheet and stays on the trip', async (
   await fake(page)
   await page.goto('')
   await page.getByRole('link', { name: /Sample trip/ }).click()
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Castle')
   await page.goBack()
   await expect(sheet(page)).toBeHidden()
@@ -234,7 +234,7 @@ test('a viewer sees the trip and no way to change it', async ({ page }) => {
   await fake(page, { items: [item({ title: 'Castle', start_time: '09:00:00' })] }, { role: 'viewer' })
   await open(page)
   await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
-  for (const name of ['New activity', 'Flight', 'Stay', 'Edit trip', 'Add to Monday, Jun 3']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of ['Add activity', 'Add food', 'Add travel', 'Add stay', 'Add flight', 'Edit trip', 'Add to Monday, Jun 3']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /Castle/ }).click()
   await expect(sheet(page).getByText('9:00 AM')).toBeVisible()
   for (const name of ['Edit', 'Save']) await expect(sheet(page).getByRole('button', { name, exact: true })).toHaveCount(0)

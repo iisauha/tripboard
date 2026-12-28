@@ -10,7 +10,7 @@ test('each type asks only for its essentials, without scrolling', async ({ page,
   await page.setViewportSize({ width: 393, height: 790 })
   await fake(page)
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   for (const [type, fields] of [['Activity', ['Day', 'Starts']], ['Food', ['Day', 'Starts']], ['Transport', ['Day', 'Starts']],
     ['Stay', ['Check in', 'Check out']]] as const) {
     await sheet(page).getByText(type, { exact: true }).click()
@@ -30,7 +30,7 @@ test('the day comes from the page you are on, and a stay keeps its nights', asyn
   const db = await fake(page)
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: 'Tuesday, Jun 4', exact: true }).click()
-  await page.getByRole('button', { name: 'Stay', exact: true }).click()
+  await page.getByRole('button', { name: 'Add stay', exact: true }).click()
   await expect(sheet(page).getByRole('combobox', { name: 'Check in' })).toHaveValue('2030-06-04')
   await page.getByLabel('Name', { exact: true }).fill('Harbor hotel')
   await sheet(page).getByRole('combobox', { name: 'Check out' }).selectOption('2030-06-05')
@@ -65,7 +65,7 @@ test('one field finds a place, and a pasted link leaves a typed name alone', asy
   await page.route('https://photon.komoot.io/**', (route) => route.fulfill({ headers: cors, json: { features: [
     { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample Tavern', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } }))
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   const name = page.getByLabel('Name', { exact: true })
   await name.fill('tavern')
   await page.getByRole('button', { name: 'Find this place' }).click()
@@ -92,7 +92,7 @@ test('place search is asked only on Find, and never gets a link', async ({ page 
     return route.fulfill({ headers: cors, json: { features: [] } })
   })
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   const name = page.getByLabel('Name', { exact: true })
   const find = page.getByRole('button', { name: 'Find this place' })
   for (const link of ['https://user:sample@example.com/a', 'www.example.com/stay?code=1', 'example.com/stay/1', 'https://www.google.com/search?q=https%3A%2F%2Fexample.com%2Fa']) {
@@ -115,7 +115,7 @@ test('a flight needs only its number and day when the lookup finds it', async ({
   await page.route('**/functions/v1/flight-lookup', (route) => (route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors })
     : route.fulfill({ headers: cors, json: { state: 'ok', legs: [{ from: 'JFK', to: 'LIS', fromZone: 'America/New_York', toZone: 'Europe/Lisbon', departsAt: '2030-06-04T00:30:00Z', arrivesAt: '2030-06-04T07:30:00Z', fromTerminal: '4', toTerminal: null }] } })))
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Flight', exact: true }).click()
+  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
   await page.getByLabel('Flight number').fill('XX 123')
   await sheet(page).getByRole('button', { name: 'Look up flight' }).click()
   await expect(sheet(page).getByText('Leaves Mon, Jun 3, 8:30 PM, terminal 4')).toBeVisible()
@@ -128,7 +128,7 @@ test('a flight needs only its number and day when the lookup finds it', async ({
 test('a flight the lookup cannot find opens the fields to type it in', async ({ page }) => {
   await fake(page)
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'Flight', exact: true }).click()
+  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
   await page.getByLabel('Flight number').fill('XX 123')
   await sheet(page).getByRole('button', { name: 'Look up flight' }).click()
   await expect(sheet(page).getByLabel('Departs (local time)')).toBeVisible()
@@ -140,7 +140,7 @@ test('typing keeps what was typed, and Return puts the keyboard away instead of 
   test.skip(!isMobile, 'Phones only')
   const db = await fake(page)
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: 'New activity' }).click()
+  await page.getByRole('button', { name: 'Add activity' }).click()
   const name = page.getByLabel('Name', { exact: true })
   await name.pressSequentially('Tasca do Exmplo')
   await expect(name).toHaveValue('Tasca do Exmplo')

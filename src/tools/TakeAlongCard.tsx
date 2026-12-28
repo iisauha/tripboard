@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Fold } from '../Fold'
+import { Line, Lines } from '../Form'
+import { Sheet } from '../Sheet'
 import type { TripView } from '../trip/view'
 import { calendarFile } from './calendar'
 import { forgetTrip, savedTrip, saveTrip } from './offline'
@@ -9,9 +10,8 @@ import './tools.css'
 export function TakeAlongCard({ view }: { view: TripView }) {
   const { trip, members, items, flights, cover, cities, userId } = view
   const [saved, setSaved] = useState(false)
-  const [printing, setPrinting] = useState(false)
+  const [open, setOpen] = useState<'menu' | 'print' | null>(null)
   const [message, setMessage] = useState('')
-  const [help, setHelp] = useState(false)
   const installed = window.matchMedia('(display-mode: standalone)').matches
   const apple = /iPhone|iPad/.test(navigator.userAgent)
   useEffect(() => { void savedTrip(trip.id).then((s) => setSaved(Boolean(s))) }, [trip.id])
@@ -40,18 +40,18 @@ export function TakeAlongCard({ view }: { view: TripView }) {
   }
   return (
     <section className="card">
-      <Fold badge="phone" title="Offline and print" summary={saved && 'Saved here'} empty="">
-      <ul className="rows">
-        <li><label className="inline"><input type="checkbox" role="switch" checked={saved} onChange={(e) => void toggle(e.target.checked)} />
-          <span className="name">Keep offline<small>Only on your own device</small></span></label></li>
-        <li><span className="name">Add to calendar<small>Won't update later</small></span><button onClick={exportCalendar}>Export</button></li>
-        <li><span className="name">Print or save as PDF</span><button onClick={() => setPrinting(true)}>Print</button></li>
-        {!installed && <li><span className="name">Install the app</span><button aria-expanded={help} onClick={() => setHelp(!help)}>{help ? 'Hide' : 'How'}</button></li>}
-      </ul>
-      {help && <p className="hint">{apple ? 'In Safari, tap Share, then Add to Home Screen.' : "In your browser's menu, tap Install or Add to Home screen."}</p>}
-      {message && <p role="status" className="hint">{message}</p>}
-      </Fold>
-      {printing && <PrintTrip view={view} onClose={() => setPrinting(false)} />}
+      <Lines><Line icon="phone" title="Offline, calendar and print" onClick={() => setOpen('menu')} /></Lines>
+      {open === 'print' && <PrintTrip view={view} onClose={() => setOpen(null)} />}
+      {open === 'menu' && <Sheet title="Take it with you" onClose={() => setOpen(null)}>
+        <Lines>
+          <Line icon="phone" title="Keep offline"><input type="checkbox" role="switch" aria-label="Keep offline" checked={saved} onChange={(e) => void toggle(e.target.checked)} /></Line>
+          <Line icon="calendar" title="Add to calendar" onClick={exportCalendar} />
+          <Line icon="note" title="Print or save as PDF" onClick={() => setOpen('print')} />
+          {!installed && <Line icon="plus" title="Install the app" onClick={() => setMessage(apple
+            ? 'In Safari, tap Share, then Add to Home Screen.' : "In your browser's menu, tap Install or Add to Home screen.")} />}
+        </Lines>
+        <p role="status" className={message ? 'hint' : undefined}>{message}</p>
+      </Sheet>}
     </section>
   )
 }

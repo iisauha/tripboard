@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Fold } from '../Fold'
+import { Actions, Big, Line, Lines, Pick, TextButton } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
@@ -14,7 +14,7 @@ type Entry = { id: string; list_id: string; label: string; done: boolean }
 const STARTERS: Record<string, string[]> = {
   Packing: ['Passport', 'Wallet and cards', 'Phone and charger', 'Plug adapter', 'Power bank', 'Medicines', 'Toothbrush and toiletries',
     'Underwear and socks', 'Comfortable shoes', 'Warm layer', 'Rain jacket', 'Water bottle'],
-  'To do': ['Check passport expiry dates', 'Check entry requirements', 'Tell the bank about the trip', 'Sort out phone data abroad',
+  'Before you go': ['Check passport expiry dates', 'Check entry requirements', 'Tell the bank about the trip', 'Sort out phone data abroad',
     'Buy travel insurance', 'Check in online', 'Download offline maps'],
 }
 
@@ -28,20 +28,14 @@ export function ListsCard({ view }: { view: TripView }) {
 
   const current = lists.rows.find((l) => l.id === open)
   const left = (l: List) => entries.rows!.filter((e) => e.list_id === l.id && !e.done).length
-  const size = (l: List) => entries.rows!.filter((e) => e.list_id === l.id).length
-  const state = (l: List) => (left(l) ? `${left(l)} left` : size(l) ? 'Done' : 'Empty')
-  const summary = lists.rows.length === 1 ? `${lists.rows[0]!.title}, ${state(lists.rows[0]!).toLowerCase()}`
-    : lists.rows.length ? `${lists.rows.length} lists, ${lists.rows.reduce((n, l) => n + left(l), 0)} left` : ''
+  const state = (l: List) => (left(l) ? `${left(l)} left` : entries.rows!.some((e) => e.list_id === l.id) ? 'Done' : 'Empty')
   return (
     <section className="card">
-      <Fold badge="checklist" title="Lists" summary={summary} empty="Packing, to do">
-      <ul className="rows">{lists.rows.map((l) => (
-        <li key={l.id}><button onClick={() => setOpen(l.id)}><Badge name={l.visibility === 'private' ? 'lock' : 'people'} />
-          <span className="name">{l.title}{l.visibility === 'private' && <small>Only you</small>}</span>
-          <span className="when">{state(l)}</span></button></li>
-      ))}</ul>
-      <button className="more" onClick={() => setOpen('new')}>New list</button>
-      </Fold>
+      <header><Badge name="checklist" /><h2>Lists</h2>
+        <button className="cardicon add" aria-label="New list" onClick={() => setOpen('new')}><Icon name="plus" /></button></header>
+      {lists.rows.length > 0 ? <Lines>{lists.rows.map((l) => (
+        <Line key={l.id} arrow={false} icon={/pack|bag|luggage/i.test(l.title) ? 'bag' : 'check'} title={l.title} value={state(l)} onClick={() => setOpen(l.id)} />
+      ))}</Lines> : <p className="empty">What to pack, and what to do before you go.</p>}
       {open === 'new' && <NewList tripId={trip.id} canShare={canEdit} onClose={() => setOpen(null)}
         onSaved={(id) => { setOpen(id); void lists.reload(); void entries.reload() }} />}
       {current && <OpenList key={current.id} list={current} tripId={trip.id} entries={entries.rows.filter((e) => e.list_id === current.id)}
@@ -53,16 +47,16 @@ export function ListsCard({ view }: { view: TripView }) {
 function NewList({ tripId, canShare, onClose, onSaved }: { tripId: string; canShare: boolean; onClose: () => void; onSaved: (id: string) => void }) {
   const { busy, error, save } = useSave()
   const [kind, setKind] = useState('Packing')
-  // Named after its kind until the person types something else.
+  // Named after what it starts with until the person types something else.
   const [typed, setTyped] = useState<string>()
-  const [shared, setShared] = useState(canShare)
-  const title = typed ?? (kind === 'Empty' ? '' : kind)
+  const [visibility, setVisibility] = useState<string>(canShare ? 'shared' : 'private')
+  const title = typed ?? kind
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const id = crypto.randomUUID()
     const labels = STARTERS[kind] ?? []
     if (await save(async () => {
-      const made = await supabase.from('trip_lists').insert({ id, trip_id: tripId, title: title.trim(), visibility: shared ? 'shared' : 'private' })
+      const made = await supabase.from('trip_lists').insert({ id, trip_id: tripId, title: title.trim(), visibility })
       if (made.error || !labels.length) return made
       return supabase.from('list_items').insert(labels.map((label) => ({ trip_id: tripId, list_id: id, label })))
     })) onSaved(id)
@@ -70,17 +64,13 @@ function NewList({ tripId, canShare, onClose, onSaved }: { tripId: string; canSh
   return (
     <Sheet title="New list" onClose={onClose}>
       <form onSubmit={(e) => void submit(e)}>
-        <div className="choices" role="group" aria-label="Start with">
-          {[...Object.keys(STARTERS), 'Empty'].map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}
-        </div>
-        <fieldset disabled={busy}>
-          <label className="wide">Name<input required maxLength={120} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTyped(e.target.value)} /></label>
-          {canShare && <div className="wide"><Fold title="Who sees it" summary={shared ? 'Everyone' : 'Only me'}>
-            <label><span className="hidden">Who sees it</span><select value={shared ? 'shared' : 'private'} onChange={(e) => setShared(e.target.value === 'shared')}><option value="shared">Everyone</option><option value="private">Only me</option></select></label>
-          </Fold></div>}
+        <fieldset disabled={busy} className="stack">
+          <Big label="Name" icon="checklist" required maxLength={120} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTyped(e.target.value)} />
+          <Pick label="Start with" value={kind} onChange={setKind} options={[...Object.keys(STARTERS).map((k) => [k, k] as const), ['', 'Nothing']]} />
+          {canShare && <Pick label="Who sees it" value={visibility} onChange={setVisibility} options={[['shared', 'Everyone'], ['private', 'Only me']]} />}
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}
-        <div className="actions"><button className="primary" disabled={busy}>Create</button></div>
+        <Actions><button className="primary" disabled={busy}>Create list</button></Actions>
       </form>
     </Sheet>
   )
@@ -92,7 +82,7 @@ function OpenList({ list, tripId, entries, canChange, onChanged, onClose }: {
   const { busy, error, save } = useSave()
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
-  // Finished before it was opened, so out of the way. A fresh tick stays where it is, to undo.
+  // What was done before it was opened goes last. A fresh tick stays where it is, to undo.
   const [finished] = useState(() => new Set(entries.filter((e) => e.done).map((e) => e.id)))
   // Shows a tick straight away, before the server answers.
   const [ticks, setTicks] = useState<Record<string, boolean>>({})
@@ -119,20 +109,18 @@ function OpenList({ list, tripId, entries, canChange, onChanged, onClose }: {
       {editing && <button className="cardicon" aria-label={`Remove ${e.label}`} disabled={busy}
         onClick={() => void save(() => supabase.from('list_items').delete().eq('id', e.id)).then((ok) => ok && onChanged())}><Icon name="close" /></button>}</li>
   }
-  const old = entries.filter((e) => finished.has(e.id))
-  const current = entries.filter((e) => !finished.has(e.id))
+  const sorted = [...entries.filter((e) => !finished.has(e.id)), ...entries.filter((e) => finished.has(e.id))]
   return (
     <Sheet title={list.title} onClose={onClose}>
-      {!editing && old.length > 0 && !current.length && <p className="lead">All done.</p>}
-      <ul className="rows ticks">{(editing ? entries : current).map(row)}</ul>
+      <ul className="ticks">{sorted.map(row)}</ul>
+      {!canChange && !entries.length && <p className="empty">Nothing here yet.</p>}
       {canChange && <form className="addrow" onSubmit={(e) => void add(e)}>
-        <input name="label" aria-label="New entry" placeholder="Add something" required maxLength={200} autoComplete="off" /><button disabled={busy}>Add</button></form>}
+        <Big label="Add something" icon="plus" name="label" required maxLength={200} pattern=".*\S.*" title="Something to add" enterKeyHint="done" />
+        <button className="hidden" disabled={busy}>Add</button></form>}
       {error && <p role="alert" className="error">{error}</p>}
-      {!editing && old.length > 0 && <div className="spaced"><Fold title="Done" summary={String(old.length)}><ul className="rows ticks">{old.map(row)}</ul></Fold></div>}
-      {canChange && <div className="actions">
-        <button onClick={() => { setEditing(!editing); setConfirming(false) }}>{editing ? 'Finish editing' : 'Edit list'}</button>
-        {editing && <button className="danger" disabled={busy} onClick={() => void removeList()}>{confirming ? 'Tap again to delete' : 'Delete list'}</button>}
-      </div>}
+      {canChange && <div className="last">{editing
+        ? <TextButton danger disabled={busy} onClick={() => void removeList()}>{confirming ? 'Tap again to delete the list' : 'Delete list'}</TextButton>
+        : <TextButton onClick={() => setEditing(true)}>Edit list</TextButton>}</div>}
     </Sheet>
   )
 }
