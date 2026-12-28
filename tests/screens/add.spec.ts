@@ -59,7 +59,7 @@ test('editing changes the day and time, and leaves everything it does not show a
     url: 'https://example.com/a', links: ['https://example.com/b'], cost_per_person: 12.5, currency: 'EUR', cost_estimated: true, travel_mode: 'walk', travel_minutes: 15, travel_note: 'Uphill', optional: true }
   const db = await fake(page, { items: [item(full)] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: /Castle/ }).first().click()
+  await page.getByRole('button', { name: /^Castle/ }).first().click()
   await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
   await sheet(page).last().getByLabel('Day', { exact: true }).selectOption('2030-06-04')
   await sheet(page).last().getByLabel('Starts').fill('09:30')

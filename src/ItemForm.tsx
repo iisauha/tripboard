@@ -8,6 +8,7 @@ import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { ReasonPick } from './trip/BackupList'
 import { isBackup } from './trip/backups'
 import { positionAfter, sortDay } from './trip/order'
+import { isTravel } from './trip/schedule'
 import type { InFork } from './trip/view'
 
 const names: Record<Kind, string> = { activity: 'activity', food: 'food', lodging: 'stay', transport: 'travel', note: 'note', flight: 'flight' }
@@ -37,12 +38,12 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
   // Something added outside the trip's dates, such as the night before, keeps its day.
   const daysFrom = (list: string[], none: string): Options => [['', none], ...[...new Set(list)].filter(Boolean).sort().map((d) => [d, dayAndDate(d)] as const)]
   const sameDay = (i: Item) => i.day === day && i.plan === (item?.plan ?? 'A')
-  const others = sortDay(items.filter((i) => sameDay(i) && i.id !== item?.id))
+  const others = sortDay(items.filter((i) => sameDay(i) && i.id !== item?.id && !isTravel(i))) // travel follows its own event
   const placeable = Boolean(day) && !time && !stay && others.length > 0
   // Start from where it already sits, or the end of the day.
   const currentAfter = () => {
     if (!item || !sameDay(item)) return others.at(-1)?.id ?? ''
-    const sorted = sortDay(items.filter(sameDay))
+    const sorted = sortDay(items.filter((i) => sameDay(i) && (i.id === item.id || !isTravel(i))))
     return sorted[sorted.findIndex((i) => i.id === item.id) - 1]?.id ?? ''
   }
 

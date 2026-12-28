@@ -3,7 +3,7 @@ import { fake, item, TRIP } from './fake.ts'
 
 const row = (page: Page, name: string | RegExp) => page.locator('.itinerary .timeline').getByRole('button', { name })
 const top = (page: Page) => page.getByRole('dialog').last()
-const day = (page: Page) => page.locator('.page:not([inert]) .timeline .stophead .name > span:first-child').allTextContents()
+const day = (page: Page) => page.locator('.page:not([inert]) .timeline .stophead .name').allTextContents()
 const plans = () => [
   item({ title: 'Breakfast at the bakery', kind: 'food', start_time: '09:00:00', lat: 41.4, lng: 2.17 }),
   item({ title: 'Tower with a long view over the river', start_time: '10:30:00', reserved_time: '10:30:00', status: 'booked', cost_per_person: 20, currency: 'USD', lat: 41.41, lng: 2.18 }),
@@ -36,7 +36,7 @@ test('a plan B for part of a day, on and back off', async ({ page }) => {
   expect(await day(page), 'looking and planning change nothing on the day').toEqual(['Breakfast at the bakery', 'Plan B if it rains', 'Tower with a long view over the river', 'Lunch at the market', 'Dinner by the harbor'])
 
   await page.getByRole('button', { name: 'Switch to plan B' }).click()
-  await expect(page.getByRole('alert')).toContainText("Tower with a long view over the river is booked for 10:30 AM. Switching doesn't cancel it.")
+  await expect(page.getByRole('alert')).toContainText("Tower with a long view over the river is booked for 10:30 AM. Switching doesn't cancel bookings.")
   await page.getByRole('button', { name: 'Switch anyway' }).click()
   await expect(row(page, 'Museum of tiles')).toBeVisible()
   expect(await day(page)).toEqual(['Breakfast at the bakery', 'Plan B is on', 'Museum of tiles', 'Riverside cafe', 'Dinner by the harbor'])
