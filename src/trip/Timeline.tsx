@@ -26,8 +26,9 @@ export type Row = {
   // A way to get somewhere has its route there instead, one tap from Google Maps.
   route?: string | null
   // Travel, which has no clock time of its own here: a small line with a bent arrow, under the event before it. `to` is only read aloud, since the
-  // next event already says where.
-  way?: { to?: string; minutes: number | null }
+  // next event already says where. Minutes someone set are not approximate, and `edit` shows that a
+  // tap changes it.
+  way?: { to?: string; minutes: number | null; typed?: boolean; edit?: boolean }
 }
 
 export const RedX = () => <svg className="redx" viewBox="0 0 36 36" aria-hidden="true"><path d="M6 6 30 30M30 6 6 30" /></svg>
@@ -41,7 +42,7 @@ export const CrossOff = ({ icon, done, title, onCross }: { icon: IconName; done?
 function WayRow({ row: r, way, onOpen, onCross }: { row: Row; way: NonNullable<Row['way']>; onOpen?: () => void; onCross?: () => void }) {
   const icon = <span className="rowicon"><svg className="bend" viewBox="0 0 36 36" aria-hidden="true"><path d="M13 7v9.5a3 3 0 0 0 3 3h12M23.5 14.5l5 5-5 5" /></svg>{r.done && <RedX />}</span>
   const text = <><span className="waytitle">{r.title}{way.to && <span className="hidden"> to {way.to}</span>}{r.done && !onCross && <span className="hidden"> (done)</span>}</span>
-    {way.minutes !== null && <span className="about">{'\u00a0'}(approx {length(way.minutes)})</span>}{r.file && <Icon name="ticket" />}</>
+    {way.minutes !== null && <span className="about">{'\u00a0'}({!way.typed && 'approx '}{length(way.minutes)})</span>}{r.file && <Icon name="ticket" />}{way.edit && <Icon name="down" />}</>
   const look = r.done ? 'wayhead done' : 'wayhead'
   return (
     <div className="stop way">

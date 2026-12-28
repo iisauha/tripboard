@@ -16,7 +16,7 @@ import { hasLeg, isTravel, rideTitle, rideUrl, wayTo, type Day, type End, type E
 import { CrossIcon, CrossOff, EventRow, length, type Row } from './Timeline'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
-import { wayMinutes, waysOn } from './ways'
+import { partOf, setMinutes, wayMinutes, waysOn } from './ways'
 import './schedule.css'
 
 export type OpenRide = (ride: { flight: Flight; end: End }) => void
@@ -90,14 +90,15 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
     const to = String(rowOf(e, d).title)
     const mode = saved ? saved.travel_mode! : guess!.mode
     const from = saved && wayTo(d, e.key).from
-    const minutes = saved ? wayMinutes(saved, from, locate) : guess!.minutes
+    const set = saved ? setMinutes(d, saved) : null
+    const minutes = saved ? set ?? wayMinutes(saved, from, locate) : guess!.minutes
     const target = saved ?? guess!.item
     const row: Row = {
-      icon: modeIcon(mode), done: done || Boolean(target && markOf(target.id, 'way')), route: saved ? wayUrl(from, saved, mode) : guess!.url,
-      title: modeName(mode), way: { to: saved?.title ?? guess!.item?.title ?? to, minutes },
+      icon: modeIcon(mode), done: done || Boolean(target && partOf(e) === 'event' && markOf(target.id, 'way')), route: saved ? wayUrl(from, saved, mode) : guess!.url,
+      title: modeName(mode), way: { to: saved?.title ?? (partOf(e) === 'event' ? guess!.item?.title : undefined) ?? to, minutes, typed: saved ? set !== null : guess!.typed, edit: Boolean(target) && view.canEdit },
     }
     return <li className={item?.fork_id ? 'under inplan' : 'under'}>
-      <EventRow row={row} onOpen={target && (saved || view.canEdit) ? () => view.open({ sheet: 'travel', to: target }) : undefined} onCross={target && crosses({ id: target.id, part: 'way' })} /></li>
+      <EventRow row={row} onOpen={target && (saved || view.canEdit) ? () => view.open({ sheet: 'travel', to: target, part: partOf(e), from: from || guess?.from }) : undefined} onCross={target && partOf(e) === 'event' ? crosses({ id: target.id, part: 'way' }) : undefined} /></li>
   }
   return (
     <>
@@ -109,10 +110,11 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         // Travel sits under the event before it, or under the day's name.
         const under = e.type === 'item' && (e.ride || isTravel(e.item))
-        if (under && e.ride) Object.assign(row, { ...(e.item.travel_mode ? { title: modeName(e.item.travel_mode) } : {}), way: { to: !e.item.travel_mode ? undefined : e.ride.end === 'to_airport' ? e.ride.flight.from_airport : e.ride.place?.title, minutes: e.item.travel_minutes }, route: rideUrl(e.ride.flight, e.ride.end, e.ride.place, e.item.travel_mode ?? 'taxi') })
+        if (under && e.ride) Object.assign(row, { ...(e.item.travel_mode ? { title: modeName(e.item.travel_mode) } : {}), way: { to: !e.item.travel_mode ? undefined : e.ride.end === 'to_airport' ? e.ride.flight.from_airport : e.ride.place?.title, minutes: e.item.travel_minutes, edit: view.canEdit }, route: rideUrl(e.ride.flight, e.ride.end, e.ride.place, e.item.travel_mode ?? 'taxi') })
         else if (under) {
           const { from } = wayTo(d, e.key)
-          Object.assign(row, { way: { minutes: wayMinutes(e.item, from, locate) }, route: wayUrl(from, e.item, e.item.travel_mode!) })
+          const set = setMinutes(d, e.item)
+          Object.assign(row, { way: { minutes: set ?? wayMinutes(e.item, from, locate), typed: set !== null, edit: view.canEdit }, route: wayUrl(from, e.item, e.item.travel_mode!) })
         } else if (e.type === 'item' && !e.flight) row.when = whenOf(e.item)
         const way = wayRow(e, n)
         return <Fragment key={e.key}>

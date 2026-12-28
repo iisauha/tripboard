@@ -606,8 +606,8 @@ test('the way to an event is a line under the one before, and minutes from anoth
   await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to Museum' })).toBeVisible()
   await expect(sheet(page).getByRole('link', { name: 'Route', exact: true })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=driving/)
   expect(saved()).toMatchObject({ travel_mode: 'taxi', travel_minutes: null })
-  await sheet(page).getByRole('button', { name: 'Delete' }).click()
-  await sheet(page).getByRole('button', { name: 'Really delete?' }).click()
+  await sheet(page).getByRole('button', { name: 'Reset' }).click()
+  await sheet(page).getByRole('button', { name: 'Reset?' }).click()
   await expect(sheet(page)).toHaveCount(0)
   // Back to a guess from the distance.
   await expect(shownDay(page).getByRole('button', { name: /^(Walk|Taxi\/Uber) to Museum \(approx/ })).toBeVisible()
@@ -631,6 +631,48 @@ test('a line under each event guesses the way to the next, and times show as a r
   await expect(shownDay(page).getByRole('button', { name: /^Transit to Tower \(approx/ })).toBeVisible()
   await shownDay(page).getByRole('checkbox', { name: 'Done: Transit to Tower' }).click()
   await expect.poll(() => db.tables.items!.find((i) => i.id === tower.id)!.crossed).toEqual(['way'])
+})
+
+test('the minutes and the way of a line the app added can be changed, also to a bag drop', async ({ page }) => {
+  const cafe = item({ title: 'Cafe', start_time: '09:00:00', lat: 38.71, lng: -9.14 })
+  const stay = item({ kind: 'lodging', title: 'Harbor hotel', bags_time: '10:00:00', start_time: '15:00:00', end_day: '2030-06-04', lat: 38.7, lng: -9.15 })
+  const museum = item({ title: 'Museum', start_time: '11:00:00', lat: 38.71, lng: -9.16 })
+  const db = await fake(page, { items: [cafe, stay, museum] })
+  await open(page)
+  const line = (name: RegExp) => shownDay(page).getByRole('button', { name })
+  const time = sheet(page).getByRole('combobox', { name: 'Est. travel time' })
+  const close = () => sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+  const saved = (i: { id?: unknown }) => db.tables.items!.find((x) => x.id === i.id)!
+
+  await line(/^Walk to Museum \(approx/).click()
+  await expect(time.locator('option:checked')).toHaveText(/^About \d+ min$/)
+  await time.selectOption('12 min')
+  await expect(time).toHaveValue('12')
+  await close()
+  await expect(line(/^Walk to Museum \(12 min\)/)).toBeVisible()
+  expect(saved(museum)).toMatchObject({ travel_mode: 'walk', ways: { event: { from: `${stay.id}-bags`, minutes: 12 } } })
+  // Another way of going starts from the estimate again.
+  await line(/^Walk to Museum/).click()
+  await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('taxi')
+  await expect(time).toHaveValue('')
+  await time.selectOption('7 min')
+  await time.selectOption('')
+  await expect(time).toHaveValue('')
+  await sheet(page).getByRole('button', { name: 'Reset' }).click()
+  await sheet(page).getByRole('button', { name: 'Reset?' }).click()
+  await expect(line(/^Walk to Museum \(approx/)).toBeVisible()
+  expect(saved(museum)).toMatchObject({ travel_mode: null, ways: {} })
+
+  // The bag drop has its own, apart from the way to the check-in.
+  await line(/^Walk to Drop bags at Harbor hotel/).click()
+  await expect(sheet(page).getByRole('combobox', { name: 'Where to' })).toHaveCount(0)
+  await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('transit')
+  await expect(sheet(page).getByRole('heading', { name: 'Transit to Harbor hotel' })).toBeVisible()
+  await time.selectOption('9 min')
+  await expect(time).toHaveValue('9')
+  await close()
+  await expect(line(/^Transit to Drop bags at Harbor hotel \(9 min\)/)).toBeVisible()
+  expect(saved(stay)).toMatchObject({ travel_mode: null, ways: { bags: { from: cafe.id, mode: 'transit', minutes: 9 } } })
 })
 
 test('a stop with only an address is looked up once, so its line has a time', async ({ page }) => {
