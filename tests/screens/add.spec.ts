@@ -245,6 +245,8 @@ test('an add popup is only as tall as its field, and grows once when someone typ
     expect(await tall(), `${what} while typing`).toBe(typing)
     await sheet(page).getByRole('button', { name: 'Close' }).click()
     await expect(sheet(page)).toHaveCount(0)
+    // Closing steps the history back a moment later, which would cancel opening the page again.
+    await page.waitForFunction(() => !(history.state as { sheet?: number } | null)?.sheet)
   }
 })
 
