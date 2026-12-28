@@ -152,6 +152,22 @@ test('a flight before the first day can be opened, and does not block editing th
   expect(db.tables.trips![0]!.end_date).toBe('2030-06-08')
 })
 
+test('going back the moment one sheet replaces another still closes it', async ({ page }) => {
+  await fake(page, { items: [item({ title: 'Museum' })] })
+  await open(page)
+  // A slow phone: whatever the page puts off for a moment takes a while.
+  await page.evaluate(() => {
+    const own = window.setTimeout
+    window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) => own(run, ms || 300, ...rest)) as typeof window.setTimeout
+  })
+  await page.getByRole('button', { name: /Museum/ }).first().click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Edit activity' })).toBeVisible()
+  await page.goBack()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/trip/)
+})
+
 test('changing the day a flight leaves moves its times too', async ({ page }) => {
   const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
   const db = await fake(page, { items: [f], flights: [{ ...flight(f.id), live_status: 'Delayed' }] })
