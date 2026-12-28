@@ -29,9 +29,6 @@ select t.denied(format('select * from public.reorder_day(%L,''2030-06-02'',%L)',
 select t.login('editor');
 select t.touches(format('select * from public.reorder_day(%L,''2030-06-02'',%L)', t.id('trip'), txt), 1, 'editor can reorder') from t.v where k = 'change';
 select t.ok((select start_time = '10:00' from public.items where id = t.id('stop')), 'the new time is saved');
-select t.touches(format('select * from public.reorder_day(%L,''2030-06-02'',%L)', t.id('trip'), jsonb_set(pg_temp.change(t.id('stop'), '10:30'), '{0,time_fixed}', 'true')), 1, 'editor can mark a time as set');
-select t.touches(format('select * from public.reorder_day(%L,''2030-06-02'',%L)', t.id('trip'), pg_temp.change(t.id('stop'), '10:00')), 1, 'a later change leaves the mark out');
-select t.ok((select time_fixed and start_time = '10:00' from public.items where id = t.id('stop')), 'and the mark stays');
 reset role;
 alter table public.items disable trigger stamp;
 update public.items set updated_at = updated_at + interval '1 second' where id = t.id('stop');

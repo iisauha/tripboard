@@ -9,7 +9,6 @@ import { Sheets } from './trip/Sheets'
 import { useDocuments } from './tools/DocumentsCard'
 import { useRows } from './tools/live'
 import type { Fork } from './trip/forks'
-import type { Moved } from './trip/late'
 import { TabBar } from './trip/TabBar'
 import { TopBar } from './trip/TopBar'
 import { useDays, useTripData, type Open, type TripView } from './trip/view'
@@ -21,7 +20,6 @@ export function TripPage({ userId }: { userId: string }) {
   const documents = useDocuments(id!)
   const forks = useRows<Fork>(id!, 'forks', '*', 'created_at')
   const [open, setOpen] = useState<Open | null>(null)
-  const [moved, setMoved] = useState<Moved | null>(null)
   const [params, setParams] = useSearchParams()
   const content = useRef<HTMLDivElement>(null)
   const places = useRef<Record<string, number>>({})
@@ -35,7 +33,6 @@ export function TripPage({ userId }: { userId: string }) {
     ...data, ...days, userId, role, documents, forks,
     canEdit: !savedAt && (role === 'owner' || role === 'editor'),
     open: setOpen,
-    moved, setMoved,
     reload: load,
   }
   const shown = savedAt ? offlineTabs : tabs
