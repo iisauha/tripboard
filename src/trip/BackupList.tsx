@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Actions, Ask, Chosen, Line, Lines, NameRow, Pick, TextButton, TextPill } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { FindPlace, type Found } from '../maps/FindPlace'
+import { cityFor, nearOn } from '../maps/near'
 import { fullAddress, hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup } from '../supabase'
@@ -82,7 +83,7 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
   const stay = event ? event.kind === 'lodging' : false
   const free = view.items.filter((i) => !i.option_group_id && !i.fork_id && i.id !== event?.id && i.kind !== 'flight' && (i.kind === 'lodging') === stay && (!i.day || (i.plan === 'B' && i.day === event?.day)))
   const old = view.items.find((i) => i.id === saved)
-  const near = event && hasPosition(event) ? event : view.items.find(hasPosition)
+  const near = event && hasPosition(event) ? { lat: event.lat, lng: event.lng } : nearOn(event?.day ?? group?.day ?? '', view.items, view.cities)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -102,7 +103,7 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
   return (
     <Sheet title={event ? 'Add backup' : 'Add an option'} onClose={onClose}>
       {finding ? <>
-        <FindPlace start={place.title} icon="pin" placeholder="Place, or paste a link" near={near}
+        <FindPlace start={place.title} icon="pin" placeholder="Place, or paste a link" near={near} city={cityFor(event?.day ?? group?.day ?? '', view.cities)}
           onFound={(found) => { setPlace((old) => ({ ...found, url: found.url ?? old.url })); setName(found.title); setSaved(''); setFinding(false) }} />
         {free.length > 0 && <Pick label="Or a saved place" value="" onChange={(v) => { if (v) { setSaved(v); setFinding(false) } }}
           options={[['', 'Choose'], ...free.map((i) => [i.id, i.title] as const)]} />}

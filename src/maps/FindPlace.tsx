@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Big, Lines } from '../Form'
 import { Icon, type IconName } from '../Icon'
 import { looksLikeLink, parseLink, parsePosition } from './links'
-import { searchPlaces, withName, type Place } from './places'
+import { typedAddress } from './near'
+import { searchPlaces, withName, type Near, type Place } from './places'
 import './maps.css'
 
 // What was chosen. No address or position means only a name was typed.
@@ -11,8 +12,8 @@ export type Found = { title: string; address?: string; url?: string; lat?: numbe
 // The first step of adding something: type a name or paste a link, then pick the place or
 // just use the name. Typing sends nothing: only the Find row or Return searches, because the
 // free services don't allow suggestions while someone types. See places.ts. `keep` is the address it has now, offered when only the name changes.
-export function FindPlace({ start, icon, placeholder, keep, near, search = true, onFound }: {
-  start: string; icon: IconName; placeholder: string; keep?: string; near?: { lat: number; lng: number }; search?: boolean
+export function FindPlace({ start, icon, placeholder, keep, near, city, search = true, onFound }: {
+  start: string; icon: IconName; placeholder: string; keep?: string; near?: Near; city?: string; search?: boolean
   onFound: (found: Found, renamed?: boolean) => void
 }) {
   const [text, setText] = useState(start)
@@ -34,9 +35,9 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
       const found = await searchPlaces(q, near, ctl.signal)
       if (ctl.signal.aborted) return
       setResults(found)
-      if (!found.length) setNote('No places found. Try adding the city, or just use the name.')
+      if (!found.length) setNote('No places found. You can still use what you typed as the address.')
     } catch {
-      if (!ctl.signal.aborted) setNote("Place search isn't answering. You can just use the name.")
+      if (!ctl.signal.aborted) setNote("Place search isn't answering. You can still use what you typed as the address.")
     }
     if (!ctl.signal.aborted) setBusy(false)
   }
@@ -99,6 +100,8 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
           <span className="plainicon"><Icon name="pin" /></span><span className="name">{p.title}<small>{p.address}</small></span></button></li>)}
         {keep && link.lat === undefined && name !== start.trim() && !looksLikeLink(name) && <li><button type="button" onClick={() => use({ title: name }, true)}>
           <span className="plainicon"><Icon name="edit" /></span><span className="name">Rename to “{name}”<small>Stays at {keep}</small></span></button></li>}
+        {search && !looksLikeLink(name) && !parsePosition(name) && <li><button type="button" onClick={() => use({ title: name, address: typedAddress(name, city) })}>
+          <span className="plainicon"><Icon name="pin" /></span><span className="name">Use this address<small>{typedAddress(name, city)}</small></span></button></li>}
         <li><button type="button" onClick={justUse}><span className="plainicon"><Icon name="plus" /></span><span className="name">{looksLikeLink(name) ? 'Use this link' : <>Just use “{name}”</>}</span></button></li>
       </Lines>}
       {results.length > 0 && <small className="credits">Places © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>}
