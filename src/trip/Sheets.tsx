@@ -14,8 +14,9 @@ export function Sheets({ open, view, onClose }: { open: Open | null; view: TripV
   const saved = () => { onClose(); view.reload() }
   switch (open?.sheet) {
     case 'add': return <AddSheet view={view} fork={open.fork} onClose={onClose} />
-    case 'item': return <ItemForm view={view} trip={trip} items={view.items} days={days} item={open.item} fork={open.fork} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose} onSaved={saved} />
-    case 'event': return <EventSheet key={open.id} id={open.id} view={view} onClose={onClose} />
+    case 'item': return <ItemForm view={view} trip={trip} items={view.items} days={days} item={open.item} fork={open.fork} kind={open.kind} day={day} canEdit={canEdit} onClose={onClose}
+      onSaved={open.fork ? () => { view.open({ sheet: 'fork', id: open.fork!.fork_id }); void view.reload() } : saved} />
+    case 'event': return <EventSheet id={open.id} view={view} onClose={onClose} />
     case 'fork': {
       const fork = view.forks.rows?.find((f) => f.id === open.id)
       return fork ? <ForkSheet key={fork.id} fork={fork} view={view} onClose={onClose} /> : null
