@@ -47,5 +47,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # Checks of two merges run side by side, and the older one can finish last. It must not replace the newer site.
+      - id: newest
+        env: { REPO: '${{ github.server_url }}/${{ github.repository }}' }
+        run: |
+          newest=$(git ls-remote "$REPO" refs/heads/main | cut -f1)
+          test -n "$newest"
+          if [ "$newest" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "Main has moved on to $newest, which publishes instead."; fi
       - id: deploy
+        if: steps.newest.outputs.yes == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
