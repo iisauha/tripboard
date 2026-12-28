@@ -566,7 +566,7 @@ test('a ride from the airport asks a few things, and Google Maps gets the real p
   await leave.selectOption('10:30 AM, 30 min after landing')
   await expect(sheet(page)).toContainText('You get there around 11:15 AM')
   await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('10:30 AM')
+  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('(approx 45 min)')
   await expect(day.getByRole('button', { name: /Getting from LIS/ })).toHaveCount(0)
   // The taxi is kept for whoever goes back to it.
   expect(db.tables.items!.filter((i) => i.option_group_id)).toHaveLength(2)
@@ -593,7 +593,7 @@ test('when to be at the airport can be changed, and decides when to leave', asyn
   await sheet(page).getByRole('button', { name: 'Add Taxi/Uber' }).click()
   await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to JFK' })).toBeVisible()
   await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(shownDay(page).getByRole('button', { name: /Taxi\/Uber to JFK/ })).toContainText('7:30 PM')
+  await expect(shownDay(page).getByRole('button', { name: /Taxi\/Uber to JFK/ })).toContainText('(approx 30 min)')
 })
 
 test('the way to an event is a line under the one before, and minutes from another way are dropped', async ({ page }) => {

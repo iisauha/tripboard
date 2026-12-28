@@ -25,7 +25,7 @@ export type Row = {
   when?: ReactNode; tone?: 'good' | 'todo' | 'bad'
   // A way to get somewhere has its route there instead, one tap from Google Maps.
   route?: string | null
-  // Travel: a small line with a bent arrow, under the event before it. `to` is only read aloud, since the
+  // Travel, which has no clock time of its own here: a small line with a bent arrow, under the event before it. `to` is only read aloud, since the
   // next event already says where.
   way?: { to?: string; minutes: number | null }
 }
@@ -41,13 +41,14 @@ export const CrossOff = ({ icon, done, title, onCross }: { icon: IconName; done?
 function WayRow({ row: r, way, onOpen, onCross }: { row: Row; way: NonNullable<Row['way']>; onOpen?: () => void; onCross?: () => void }) {
   const icon = <span className="rowicon"><svg className="bend" viewBox="0 0 36 36" aria-hidden="true"><path d="M13 7v9.5a3 3 0 0 0 3 3h12M23.5 14.5l5 5-5 5" /></svg>{r.done && <RedX />}</span>
   const text = <><span className="waytitle">{r.title}{way.to && <span className="hidden"> to {way.to}</span>}{r.done && !onCross && <span className="hidden"> (done)</span>}</span>
-    {way.minutes !== null && <span className="about">{'\u00a0'}(approx {length(way.minutes)})</span>}{r.file && <Icon name="ticket" />}{r.when && <span className={r.tone ? `when ${r.tone}` : 'when'}>{r.when}</span>}</>
+    {way.minutes !== null && <span className="about">{'\u00a0'}(approx {length(way.minutes)})</span>}{r.file && <Icon name="ticket" />}</>
   const look = r.done ? 'wayhead done' : 'wayhead'
   return (
     <div className="stop way">
       {onCross ? <button className="waycross" role="checkbox" aria-checked={Boolean(r.done)} aria-label={`Done: ${r.title}${way.to ? ` to ${way.to}` : ''}`} onClick={onCross}>{icon}</button> : <span className="waycross">{icon}</span>}
       {onOpen ? <button className={look} onClick={onOpen}>{text}</button> : <span className={look}>{text}</span>}
-      {r.route && !r.when && <a className="routelink" href={r.route} target="_blank" rel="noopener noreferrer" aria-label={`Route: ${r.title}${way.to ? ` to ${way.to}` : ''}, in Google Maps`}><Icon name="directions" /><span>Route</span></a>}
+      {r.route && <a className="routelink" href={r.route} target="_blank" rel="noopener noreferrer" aria-label={`Route: ${r.title}${way.to ? ` to ${way.to}` : ''}, in Google Maps`}><Icon name="directions" /><span>Route</span></a>}
+      {r.tone === 'good' && <span className="when good">{r.when}</span>}
     </div>
   )
 }

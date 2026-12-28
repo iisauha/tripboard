@@ -12,7 +12,7 @@ import { flightTrouble } from './FlightCard'
 import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
 import { modeName } from './modes'
-import { hasLeg, isTravel, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
+import { hasLeg, isTravel, rideTitle, rideUrl, wayTo, type Day, type End, type Entry } from './schedule'
 import { CrossIcon, CrossOff, EventRow, length, type Row } from './Timeline'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
@@ -109,14 +109,16 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         // Travel sits under the event before it, or under the day's name.
         const under = e.type === 'item' && (e.ride || isTravel(e.item))
-        if (under && e.ride) Object.assign(row, { ...(e.item.travel_mode ? { title: modeName(e.item.travel_mode) } : {}), way: { to: !e.item.travel_mode ? undefined : e.ride.end === 'to_airport' ? e.ride.flight.from_airport : e.ride.place?.title, minutes: e.item.travel_minutes } })
-        else if (under) row.way = { minutes: e.item.start_time && e.item.end_time ? null : wayMinutes(e.item, wayTo(d, e.key).from, locate) }
-        if (e.type === 'item' && !e.flight && !e.ride) row.when = whenOf(e.item)
+        if (under && e.ride) Object.assign(row, { ...(e.item.travel_mode ? { title: modeName(e.item.travel_mode) } : {}), way: { to: !e.item.travel_mode ? undefined : e.ride.end === 'to_airport' ? e.ride.flight.from_airport : e.ride.place?.title, minutes: e.item.travel_minutes }, route: rideUrl(e.ride.flight, e.ride.end, e.ride.place, e.item.travel_mode ?? 'taxi') })
+        else if (under) {
+          const { from } = wayTo(d, e.key)
+          Object.assign(row, { way: { minutes: wayMinutes(e.item, from, locate) }, route: wayUrl(from, e.item, e.item.travel_mode!) })
+        } else if (e.type === 'item' && !e.flight) row.when = whenOf(e.item)
         const way = wayRow(e, n)
         return <Fragment key={e.key}>
           {way}
           {split(e.key)}
-          <li className={[inplan, under && 'under'].filter(Boolean).join(' ') || undefined} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
+          <li className={[inplan, under && 'under'].filter(Boolean).join(' ') || undefined} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when && !row.way ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
         </Fragment>
       })}{split('')}</ol>}
       {error && <p role="alert" className="error">{error}</p>}
