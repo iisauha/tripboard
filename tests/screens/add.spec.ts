@@ -296,7 +296,7 @@ test('the name starts as the place, and changing it keeps the street for the map
   const [old, walk] = [item({ title: 'Rua Example', address: '4000-001 Porto, Portugal', lat: 41, lng: -8, start_time: '10:00:00' }),
     item({ title: 'Walk back to Rua Example', kind: 'transport', travel_mode: 'walk', address: '4000-001 Porto, Portugal', lat: 41, lng: -8, start_time: '18:00:00' })]
   const db = await fake(page, { items: [old, walk, item({ title: 'Museum', address: '3 Sample St, Porto', lat: 41.01, lng: -8, start_time: '12:00:00' })] })
-  const names = page.locator('.page:not([inert]) .timeline .name > span:first-child')
+  const names = page.locator('.page:not([inert]) .timeline :is(.name, .wayhead) > span:first-child')
   const edit = async () => { await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click(); return sheet(page).last().getByLabel('Name', { exact: true }) }
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: /^Rua Example/ }).first().click()
@@ -307,7 +307,7 @@ test('the name starts as the place, and changing it keeps the street for the map
   await expect(sheet(page)).toHaveCount(0)
   const full = 'Rua Example, 4000-001 Porto, Portugal'
   expect(db.tables.items![0]).toMatchObject({ title: 'Dinner with friends', place_name: 'Rua Example', address: full, lat: 41 })
-  await expect(names).toHaveText(['Dinner with friends', 'Museum', 'Walk back to Dinner with friends'])
+  await expect(names).toHaveText(['Dinner with friends', 'Walk to Museum', 'Museum', 'Walk back to Dinner with friends'])
   const q = new URL((await page.locator('.page:not([inert])').getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
   expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual([full, '3 Sample St, Porto', full])
 

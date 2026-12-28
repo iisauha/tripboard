@@ -1,20 +1,22 @@
 import { Fragment, useState } from 'react'
 import { airport } from '../airports'
 import { Icon } from '../Icon'
+import { locate } from '../maps/useSpots'
 import { citiesOn } from '../places/cities'
 import { supabase, type Crossed, type Flight, type Item, type TravelMode } from '../supabase'
-import { clock, clockIn, longDay, longWeekday } from '../time'
+import { clock, clockIn, clockRange, longDay, longWeekday } from '../time'
 import { useSave } from '../tools/live'
 import { crossOf, isCrossed, withCross } from './crossed'
 import { detailOf, hasFile, itemDetail } from './details'
 import { flightTrouble } from './FlightCard'
 import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
-import { travelTitle } from './modes'
+import { modeName } from './modes'
 import { hasLeg, isTravel, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
 import { CrossIcon, CrossOff, EventRow, length, type Row } from './Timeline'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
+import { wayMinutes, waysOn } from './ways'
 import './schedule.css'
 
 export type OpenRide = (ride: { flight: Flight; end: End }) => void
@@ -42,6 +44,8 @@ export function rowOf(e: Entry, d: Day): Row {
     case 'ride': return { icon: 'transport', title: e.end === 'to_airport' ? `Getting to ${e.flight.from_airport}` : `Getting from ${e.flight.to_airport}`, when: 'Pick a ride', tone: 'todo' }
   }
 }
+// A stay's end is its check-out, days later.
+const whenOf = (i: Item) => (i.start_time && i.end_time && i.kind !== 'lodging' ? clockRange(i.start_time, i.end_time) : clock(i.start_time))
 const stopRow = (i: Item): Row => ({ icon: i.kind, title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time) })
 
 export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; done: boolean; now?: string; view: TripView; onRide: OpenRide }) {
@@ -76,6 +80,25 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
     if (e.type === 'item' && isTravel(e.item)) return view.open({ sheet: 'travel', item: e.item })
     event(e.type === 'land' ? e.flight.item_id : e.type === 'layover' ? e.to.item_id : e.item.id)
   }
+  const ways = waysOn(d, locate)
+  // The way to a row: the one saved on its event, or else a guess.
+  function wayRow(e: Entry, n: number) {
+    const item = e.type === 'item' ? e.item : undefined
+    const saved = item && hasLeg(d.entries, n) ? item : undefined
+    const guess = ways.get(e.key)
+    if (!saved && !guess) return
+    const to = String(rowOf(e, d).title)
+    const mode = saved ? saved.travel_mode! : guess!.mode
+    const from = saved && wayTo(d, e.key).from
+    const minutes = saved ? wayMinutes(saved, from, locate) : guess!.minutes
+    const target = saved ?? guess!.item
+    const row: Row = {
+      icon: modeIcon(mode), done: done || Boolean(target && markOf(target.id, 'way')), route: saved ? wayUrl(from, saved, mode) : guess!.url,
+      title: modeName(mode), way: { to: saved?.title ?? guess!.item?.title ?? to, minutes },
+    }
+    return <li className={item?.fork_id ? 'under inplan' : 'under'}>
+      <EventRow row={row} onOpen={target && (saved || view.canEdit) ? () => view.open({ sheet: 'travel', to: target }) : undefined} onCross={target && crosses({ id: target.id, part: 'way' })} /></li>
+  }
   return (
     <>
       {(d.entries.length > 0 || spots.size > 0) && <ol className="timeline">{d.entries.map((e, n) => {
@@ -84,16 +107,21 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
         const at = crossOf(e)
         const row: Row = { ...rowOf(e, d), done: done || Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added), priority: view.items.find((i) => i.id === id)?.priority }
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
+        // Travel sits under the event before it, or under the day's name.
+        const under = e.type === 'item' && (e.ride || isTravel(e.item))
+        if (under && e.ride) Object.assign(row, { ...(e.item.travel_mode ? { title: modeName(e.item.travel_mode) } : {}), way: { to: !e.item.travel_mode ? undefined : e.ride.end === 'to_airport' ? e.ride.flight.from_airport : e.ride.place?.title, minutes: e.item.travel_minutes } })
+        else if (under) row.way = { minutes: e.item.start_time && e.item.end_time ? null : wayMinutes(e.item, wayTo(d, e.key).from, locate) }
+        if (e.type === 'item' && !e.flight && !e.ride) row.when = whenOf(e.item)
+        const way = wayRow(e, n)
         return <Fragment key={e.key}>
+          {way}
           {split(e.key)}
-          {e.type === 'item' && hasLeg(d.entries, n) && <li className={inplan}><EventRow onOpen={() => view.open({ sheet: 'travel', to: e.item })} onCross={crosses({ id: e.item.id, part: 'way' })}
-            row={{ done: done || markOf(e.item.id, 'way'), icon: modeIcon(e.item.travel_mode), title: travelTitle(e.item.travel_mode!, e.item.title), route: wayUrl(wayTo(d, e.key).from, e.item, e.item.travel_mode!) }} /></li>}
-          <li className={inplan} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
+          <li className={[inplan, under && 'under'].filter(Boolean).join(' ') || undefined} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
         </Fragment>
       })}{split('')}</ol>}
       {error && <p role="alert" className="error">{error}</p>}
       {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{spare.map((i) => <li key={i.id} data-priority={i.priority ?? undefined}><EventRow row={{ ...stopRow(i), priority: i.priority, detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
+        <ol className="timeline">{spare.map((i) => <li key={i.id} data-priority={i.priority ?? undefined}><EventRow row={{ ...stopRow(i), when: whenOf(i), priority: i.priority, detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
     </>
   )
 }

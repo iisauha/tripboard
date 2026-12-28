@@ -34,6 +34,13 @@ export const clock = (t: string | null) => {
   const [h, m] = t.split(':')
   return new Date(2000, 0, 1, Number(h), Number(m)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
+// "12:30 - 1:30". Without AM or PM, so it fits beside a name on a phone.
+const bare = (t: string) => {
+  const [h, m] = t.split(':')
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(2000, 0, 1, Number(h), Number(m)))
+    .filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim()
+}
+export const clockRange = (from: string, to: string) => `${bare(from)} - ${bare(to)}`
 export const clockIn = (iso: string, timeZone: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone })
 

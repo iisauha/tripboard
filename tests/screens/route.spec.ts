@@ -134,10 +134,10 @@ test('every item gives directions from where you are, without the app asking for
   for (const [row, link, to] of [
     [/Museum/, 'Directions', '1 Sample St, Sampletown'],
     [/Walk to Sample Cafe/, 'From here', '2 Sample St, Sampletown'],
-    [/Taxi.*to /, 'From here', `${from} airport`],
+    [/Taxi/, 'From here', `${from} airport`],
     [/to Lisbon|JFK to/, 'Directions', `${from} airport`],
   ] as const) {
-    await page.locator('.page:not([inert]) .stophead').filter({ hasText: row }).first().click()
+    await page.locator('.page:not([inert]) :is(.stophead, .wayhead)').filter({ hasText: row }).first().click()
     const q = new URL((await sheet.getByRole('link', { name: link, exact: true }).getAttribute('href'))!).searchParams
     expect([q.get('origin'), q.get('destination')]).toEqual([null, to])
     if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/dir-${to.slice(0, 3).trim()}-${test.info().project.name}.png` }) }

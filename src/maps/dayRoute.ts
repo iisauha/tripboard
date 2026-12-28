@@ -29,7 +29,7 @@ function countStops(route: DayStop[]) {
 }
 
 const FAR_ON_FOOT = 45 // minutes
-const airport = (code: string): DayStop => {
+export const airportStop = (code: string): DayStop => {
   const [lat, lng] = airportSpots[code.toUpperCase()] ?? []
   return { title: `${code} airport`, address: `${code} airport`, lat, lng, airport: true, travel_mode: 'drive' }
 }
@@ -52,7 +52,7 @@ export function dayRoute(day: Day): DayRoute {
   const routes: DayStop[][] = [[]]
   const missing: string[] = []
   const add = (s: DayStop) => routes.at(-1)!.push(s)
-  const land = (f: Flight) => routes.push([airport(f.to_airport)])
+  const land = (f: Flight) => routes.push([airportStop(f.to_airport)])
   const visit = (i: Item) => { if (routeStops([i]).length) add(i.kind === 'lodging' ? { ...i, label: `Check in at ${i.title}`, visit: 'checkin' } : i); else if (i.kind !== 'note') missing.push(i.title) }
 
   // The day starts where you slept.
@@ -63,12 +63,12 @@ export function dayRoute(day: Day): DayRoute {
     else if (e.type === 'checkout' && e.item.end_time) add({ ...e.item, travel_mode: null })
     else if (e.type === 'bags') add({ ...e.item, travel_mode: null, label: `Drop bags at ${e.item.title}`, visit: 'bags' })
     else if (e.type === 'item' && e.flight) {
-      add(airport(e.flight.from_airport))
+      add(airportStop(e.flight.from_airport))
       if (e.overnight) routes.push([])
       else land(e.flight)
     } else if (e.type === 'item' && e.ride) {
       const { flight, end, place } = e.ride
-      if (end === 'to_airport') add({ ...airport(flight.from_airport), travel_mode: e.item.travel_mode })
+      if (end === 'to_airport') add({ ...airportStop(flight.from_airport), travel_mode: e.item.travel_mode })
       else if (place && routeStops([place]).length) add({ ...place, travel_mode: e.item.travel_mode })
       else missing.push(place?.title ?? e.item.title)
     } else if (e.type === 'item') visit(e.item)

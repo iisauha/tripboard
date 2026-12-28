@@ -596,7 +596,7 @@ test('when to be at the airport can be changed, and decides when to leave', asyn
   await expect(shownDay(page).getByRole('button', { name: /Taxi\/Uber to JFK/ })).toContainText('7:30 PM')
 })
 
-test('the way to an event is a row of its own, and minutes from another way are dropped', async ({ page }) => {
+test('the way to an event is a line under the one before, and minutes from another way are dropped', async ({ page }) => {
   const museum = item({ title: 'Museum', start_time: '10:00:00', travel_mode: 'walk', travel_minutes: 20, lat: 38.7, lng: -9.1 })
   const db = await fake(page, { items: [item({ title: 'Breakfast', start_time: '09:00:00', lat: 38.71, lng: -9.12 }), museum] })
   await open(page)
@@ -609,9 +609,41 @@ test('the way to an event is a row of its own, and minutes from another way are 
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
   await sheet(page).getByRole('button', { name: 'Really delete?' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  await expect(shownDay(page).getByRole('button', { name: /to Museum/ })).toHaveCount(0)
+  // Back to a guess from the distance.
+  await expect(shownDay(page).getByRole('button', { name: /^(Walk|Taxi\/Uber) to Museum \(approx/ })).toBeVisible()
   await expect(shownDay(page).getByRole('button', { name: /^Museum/ })).toBeVisible()
   expect(saved()).toMatchObject({ travel_mode: null })
+})
+
+test('a line under each event guesses the way to the next, and times show as a range', async ({ page }) => {
+  const [cafe, tower] = [item({ title: 'Cafe', start_time: '11:00:00', end_time: '12:00:00', lat: 38.71, lng: -9.14 }), item({ title: 'Tower', start_time: '12:30:00', end_time: '13:30:00', lat: 38.69, lng: -9.21 })]
+  const db = await fake(page, { items: [cafe, tower, item({ title: 'Free time', start_time: '15:00:00' })] })
+  await open(page)
+  await expect(shownDay(page).getByRole('button', { name: /^Tower/ })).toContainText('12:30 - 1:30')
+  await expect(shownDay(page).locator('.way')).toHaveCount(1) // nobody said where the free time is
+  const way = shownDay(page).getByRole('button', { name: 'Taxi/Uber to Tower (approx 15 min)' })
+  await expect(shownDay(page).getByRole('link', { name: 'Route: Taxi/Uber to Tower, in Google Maps' })).toHaveAttribute('href', /origin=38.71%2C-9.14&destination=38.69%2C-9.21&travelmode=driving/)
+  expect(db.writes, 'a guess is never saved').toEqual([])
+  await way.click()
+  await expect(sheet(page).getByRole('combobox', { name: 'How' })).toHaveValue('taxi')
+  await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('transit')
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(shownDay(page).getByRole('button', { name: /^Transit to Tower \(approx/ })).toBeVisible()
+  await shownDay(page).getByRole('checkbox', { name: 'Done: Transit to Tower' }).click()
+  await expect.poll(() => db.tables.items!.find((i) => i.id === tower.id)!.crossed).toEqual(['way'])
+})
+
+test('a stop with only an address is looked up once, so its line has a time', async ({ page }) => {
+  const cafe = item({ title: 'Cafe', start_time: '09:00:00', lat: 38.71, lng: -9.14 })
+  const museum = item({ title: 'Museum', start_time: '10:00:00', address: '5 Tile Street, Sampletown' })
+  const db = await fake(page, { items: [cafe, museum] })
+  let asked = 0
+  await page.route('https://photon.komoot.io/**', (r) => { asked++; return r.fulfill({ json: { features: [{ geometry: { coordinates: [-9.145, 38.712] }, properties: { name: 'Tile Museum', housenumber: '5', street: 'Tile Street', city: 'Sampletown' } }] } }) })
+  await open(page)
+  await expect(shownDay(page).getByRole('button', { name: /^Walk to Museum \(approx/ })).toBeVisible()
+  await expect.poll(() => db.tables.items!.find((i) => i.id === museum.id)).toMatchObject({ lat: 38.712, lng: -9.145 })
+  await page.waitForTimeout(1800)
+  expect(asked).toBe(1)
 })
 
 test('an event is deleted from its popup in two taps, and its file and cost stay', async ({ page }) => {
@@ -640,8 +672,8 @@ test('walking back somewhere is an entry that follows its event', async ({ page 
   await expect(sheet(page).getByRole('combobox', { name: 'Where to' }).locator('option:checked')).toHaveText('Sample flat, your stay')
   await sheet(page).getByRole('button', { name: 'Add walk' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  const rows = () => shownDay(page).locator('.timeline .name > span:first-child').allTextContents()
-  await expect.poll(rows).toEqual(['Museum', 'Dinner', 'Walk back to Sample flat', 'Show'])
+  const rows = () => shownDay(page).locator('.timeline :is(.name, .wayhead) > span:first-child').allTextContents()
+  await expect.poll(rows).toEqual(['Museum', 'Walk to Dinner', 'Dinner', 'Walk back to Sample flat', 'Show'])
   await expect(shownDay(page).getByRole('link', { name: /Walk back to Sample flat/ })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=walking/)
 
   // Dinner moves, and the walk goes with it.

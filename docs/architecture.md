@@ -107,14 +107,18 @@ untrusted there.
   delete the trip first, and that also applies before deleting an account.
 - **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
   minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
-- **Travel** to the next event is stored on that event, and shows as its own row above it. Any other way,
+- **Travel lines** (`WayRow` in `src/trip/Timeline.tsx`): all travel, airport rides too, is a small line with a bent arrow
+  under the event before it. Between two events with a place, `src/trip/ways.ts` guesses one when nobody saved it: a walk
+  up to 30 minutes, else Taxi/Uber, with minutes from the distance alone. A guess is never stored. When an editor opens a
+  day, `src/maps/useSpots.ts` sends addresses without a position to the free place search, once each, and saves the exact ones.
+- **Travel** to the next event is stored on that event, and shows as that line. Any other way,
   such as "Walk back to the hotel", is an item of its own: `kind` transport with a `travel_mode`. It follows
   the event in `after_item_id`, or the backup that replaced it, so it moves when that event's time does. When the event is
   deleted or on another day, it keeps its own place. Both open in `src/trip/TravelSheet.tsx`; names are in `modes.ts`.
 - **Whole-trip schedule** (`src/trip/schedule.ts`) is worked out on the device from flights, stays and
   stops. Landings, layovers, bag drops and check-outs are never stored as events. "Now" uses the time zone of the last
   place flown to, or of the city due by that day.
-- **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
+- **One list, one row:** the itinerary is the only place an event shows. Every event except travel is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`): its name, one short line of details (`details.ts`, at most two things), and
   its time. Everything else is in `EventSheet.tsx`. Under the day sit
   "Easy to forget" and "No day yet" (`DayExtras.tsx`).

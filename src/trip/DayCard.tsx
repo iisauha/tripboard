@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../Icon'
-import { DayMap, type Placed } from '../maps/DayMap'
+import { DayMap } from '../maps/DayMap'
+import { useSpots, type Placed } from '../maps/useSpots'
 import { hasPosition, placeText } from '../maps/routes'
 import { dayRoute, type DayStop } from '../maps/dayRoute.ts'
 import { RouteRow } from '../maps/RouteRow'
@@ -85,6 +86,8 @@ export function DayCard({ view }: { view: TripView }) {
       return true
     }
   }
+  const openDay = schedule.find((d) => d.day === day)
+  useSpots(useMemo(() => (openDay ? dayRoute(openDay).stops : []), [openDay]), canEdit && !mapOf, (placed) => void savePlaces(placed))
   const show = (d: string) => { setPicked(d); view.pickDay(d) }
   return <>
     <section className="card itinerary" aria-label="Itinerary">

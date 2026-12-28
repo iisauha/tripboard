@@ -3,6 +3,7 @@ import { Actions, Delete, Pick } from '../Form'
 import { PlacePicker } from '../maps/PlacePicker'
 import { cityFor, nearOn } from '../maps/near'
 import { hasPosition } from '../maps/routes'
+import { locate } from '../maps/useSpots'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup, type TravelMode } from '../supabase'
 import { useRows, useSave } from '../tools/live'
@@ -13,6 +14,7 @@ import { addRide } from './rides'
 import { buildSchedule, ridePlace, wayTo } from './schedule'
 import { aftersOn, fromHere, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, type Spot } from './travel'
 import type { TripView } from './view'
+import { likelyMode } from './ways'
 
 const OTHER = 'other'
 const FOUND = 'found'
@@ -99,7 +101,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   const { busy, error, save } = useSave()
   const [finding, setFinding] = useState(false)
   const { from } = wayTo(plan, item.id)
-  const mode = item.travel_mode ?? 'walk'
+  const mode = item.travel_mode ?? likelyMode(from && locate(from), locate(item))
   const before = plan.entries[plan.entries.findIndex((e) => e.key === item.id) - 1]?.key
   const spots = own ? spotsOn(plan, item.id) : [{ key: item.id, title: item.title, place_name: item.place_name, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item }, ...spotsOn(plan, item.id)]
   // A name someone wrote stays. One made from the way and the place follows both.
@@ -139,7 +141,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   return (
     <Sheet title={title} onClose={onClose}>
       {by && <p className="under">{by}</p>}
-      <Pick label="How" value={item.travel_mode ?? ''} disabled={busy || !view.canEdit} options={modeOptions(item.travel_mode)} onChange={(m) => void pickMode(m as TravelMode)} />
+      <Pick label="How" value={item.travel_mode ?? (own ? '' : mode)} disabled={busy || !view.canEdit} options={modeOptions(item.travel_mode)} onChange={(m) => void pickMode(m as TravelMode)} />
       <Pick label="Where to" value={where} disabled={busy || !view.canEdit} options={[...(current ? [] : [['saved', name ?? item.address ?? 'Not set'] as const]), ...whereOptions(spots.filter((s) => !s.flight))]}
         onChange={(key) => { const spot = spots.find((s) => s.key === key); if (key === OTHER) setFinding(true); else if (spot && key !== where) void go(spot); else setFinding(false) }} />
       {finding && <Finder view={view} onFound={(s) => void go(s)} />}
