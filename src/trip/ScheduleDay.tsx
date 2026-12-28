@@ -19,7 +19,7 @@ export type OpenRide = (ride: { flight: Flight; end: End }) => void
 const cityOf = (code: string) => airport(code)?.city ?? code
 export const modeIcon = (m: TravelMode | null) => (m === 'shuttle' ? 'transit' : m ?? 'transport')
 
-function rowOf(e: Entry, d: Day): Row {
+export function rowOf(e: Entry, d: Day): Row {
   switch (e.type) {
     case 'item': {
       const { flight: f, ride, item } = e

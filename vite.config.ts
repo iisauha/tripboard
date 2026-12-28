@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, cpSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -45,10 +45,25 @@ function pagesFallback(): Plugin {
   }
 }
 
+// Fonts and image decoders that PDF.js fetches only when a PDF needs them. Used for printing.
+function pdfParts(): Plugin {
+  let dist = ''
+  return {
+    name: 'pdf-parts',
+    apply: 'build',
+    configResolved: (config) => { dist = resolve(config.root, config.build.outDir) },
+    closeBundle: () => {
+      for (const part of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) cpSync(resolve('node_modules/pdfjs-dist', part), resolve(dist, 'pdf', part), {
+        recursive: true, filter: (file) => !file.includes('quickjs'), // that one runs scripts inside PDFs, which we never do
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return {
     base: '/tripboard/',
-    plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? ''), pagesFallback()],
+    plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL ?? ''), pagesFallback(), pdfParts()],
   }
 })

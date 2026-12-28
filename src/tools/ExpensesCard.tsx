@@ -17,7 +17,7 @@ export const CATEGORIES: [string, string, IconName][] = [
   ['transport', 'Transport', 'transport'], ['shopping', 'Shopping', 'bag'], ['other', 'Other', 'note'],
 ]
 const iconOf = (category: string) => CATEGORIES.find(([c]) => c === category)?.[2] ?? 'wallet'
-const COLUMNS = 'id, item_id, title, category, amount, currency, home_rate, spent_on, charged, settled, split_by, note, created_at, updated_at, expense_shares(user_id, amount, paid, weight)'
+export const COLUMNS = 'id, item_id, title, category, amount, currency, home_rate, spent_on, charged, settled, split_by, note, created_at, updated_at, expense_shares(user_id, amount, paid, weight)'
 type Panel = { cost: string } | { debt: Debt } | { edit?: Expense } | 'total' | 'budget' | 'payments' | null
 
 export const money = (n: number, currency: string) => {

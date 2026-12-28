@@ -179,7 +179,12 @@ untrusted there.
   refuses if anyone edited a stop since. Undo lasts until you leave that day.
 - **Journal:** (hidden too, data kept) only the author edits an entry, and the owner can also delete a shared one. Photos
   are shrunk and redrawn on the device first, which drops their location, and are limited to 300 a trip.
-- **Printing** happens in the browser. Booking codes are left out unless ticked.
+- **Printing** happens in the browser (`src/tools/Print.tsx`, `Paper.tsx`): the itinerary, the costs or the saved
+  documents. It loads with the person's own rights, so it holds only what they can already see. Booking codes are
+  always left out. No text sits on a photo or a colored background, because browsers don't print backgrounds.
+  Browsers can't print a PDF from inside a page, so PDF.js (Mozilla, loaded only then) draws its pages as pictures on
+  the device, 60 at most. Keep it up to date, since it reads files from strangers. It never runs scripts inside a PDF.
+  Installed iPhone apps ignored `window.print()` until late 2026, so the app says so when no print window opens.
 
 ## Offline
 `public/sw.js` stores the app's own files and nothing from other hosts. Trip data is stored on a
