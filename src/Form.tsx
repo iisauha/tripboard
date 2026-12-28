@@ -73,13 +73,14 @@ export const Chosen = ({ icon, title, note, onChange }: { icon: IconName; title:
 
 // A list to tap through. `badge` is the round colored icon, `icon` the plain gray one.
 export const Lines = ({ children }: { children: ReactNode }) => <ul className="lines">{children}</ul>
-export function Line({ badge, icon, title, note, value, href, onClick, children }: {
-  badge?: IconName; icon?: IconName; title: ReactNode; note?: ReactNode; value?: ReactNode; href?: string; onClick?: () => void; children?: ReactNode
+// `arrow={false}` is for rows in a card, where the value on the right is enough.
+export function Line({ badge, icon, title, note, value, href, onClick, arrow = true, children }: {
+  badge?: IconName; icon?: IconName; title: ReactNode; note?: ReactNode; value?: ReactNode; href?: string; onClick?: () => void; arrow?: boolean; children?: ReactNode
 }) {
   const inside = <>{badge && <Badge name={badge} />}{icon && <span className="plainicon"><Icon name={icon} /></span>}
     <span className="name">{title}{note && <small>{note}</small>}</span>{value && <span className="when">{value}</span>}{children}</>
   return <li>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{inside}<Icon name="right" /></a>
-    : onClick ? <button type="button" onClick={onClick}>{inside}<Icon name="right" /></button> : <div>{inside}</div>}</li>
+    : onClick ? <button type="button" onClick={onClick}>{inside}{arrow && <Icon name="right" />}</button> : <div>{inside}</div>}</li>
 }
 
 // Someone's initial in a circle. `n` is their place in the list, so neighbors differ in color.

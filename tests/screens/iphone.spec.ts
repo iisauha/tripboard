@@ -113,9 +113,7 @@ async function steady(page: Page, where: string) {
       return { places: [...places], top: box.top - sheet.querySelector('header')!.getBoundingClientRect().bottom, bottom: visualViewport!.height - box.bottom, reach: sheet.getBoundingClientRect().bottom - window.innerHeight, scrolled: window.scrollY }
     })
     expect(seen.places, `${where}, ${name} stays put`).toHaveLength(1)
-    // The big field has an icon instead of a label above it.
-    const label = await field.evaluate((e) => !e.closest('.big'))
-    expect(seen.top, `${where}, ${name} is below the title, with its label`).toBeGreaterThanOrEqual(label ? 15 : 0)
+    expect(seen.top, `${where}, ${name} is below the title, with its label`).toBeGreaterThanOrEqual(await field.getAttribute('aria-label') ? 0 : 15)
     if ((await field.boundingBox())!.height < 60) expect(seen.bottom, `${where}, ${name} is above the keyboard`).toBeGreaterThanOrEqual(0)
     expect(Math.abs(seen.reach), `${where} reaches behind the keyboard`).toBeLessThanOrEqual(1)
     if (height > 600) expect(await tall(), `${where} while typing`).toBeLessThanOrEqual(.751)
@@ -180,6 +178,38 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
   })
 }
 
+// The screens one more tap inside a sheet, which the test above doesn't reach.
+for (const [width, height] of [[320, 568], [393, 852]] as const) {
+  test(`the screens inside sheets fit a phone ${width} wide too`, async ({ page, isMobile }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height })
+    if (isMobile) await keyboard(page)
+    await realTrip(page)
+    const sheet = page.getByRole('dialog')
+    const look = async (where: string) => { await clean(page, where); if (isMobile) await steady(page, where) }
+    const visit = async (opener: string, path: (string | RegExp)[]) => {
+      await page.getByRole('button', { name: opener, exact: true }).click()
+      for (const name of path) await sheet.last().getByRole('button', { name }).first().click()
+      await look(`${opener}, ${path.join(', ')}`)
+      for (let open = await sheet.count(); open; open--) {
+        await sheet.last().getByRole('button', { name: 'Close', exact: true }).click()
+        await expect(sheet).toHaveCount(open - 1)
+      }
+      await page.waitForFunction(() => !(history.state as { sheet?: boolean } | null)?.sheet)
+    }
+    await page.goto(`trip/${TRIP}`)
+    for (const path of [[/^Cover photo/], [/^Name/], [/^Dates/], [/^Delete trip/], [/^Places/], [/^Places/, 'Add a place'], [/^Places/, /Barcelona/], [/^People/], [/^People/, 'Invite someone']]) await visit('Edit trip', path)
+    await page.goto(`trip/${TRIP}?tab=documents`)
+    await visit('Add document', ['Link'])
+    await visit('Add document', ['Note'])
+    await page.getByRole('button', { name: 'Add document', exact: true }).click()
+    const chooser = page.waitForEvent('filechooser')
+    await sheet.getByRole('button', { name: 'Photo or PDF' }).click()
+    await (await chooser).setFiles({ name: 'a very long name for the tickets of the whole family for the castle.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') })
+    await look('Add file')
+  })
+}
+
 test('there are three tabs, and a place without a day waits under the itinerary', async ({ page }) => {
   await realTrip(page)
   // An old link to a tab that is gone opens the itinerary.
@@ -194,10 +224,10 @@ test('there are three tabs, and a place without a day waits under the itinerary'
 test('list rows are all the same height, however long the names are', async ({ page }) => {
   await realTrip(page)
   await page.goto(`trip/${TRIP}?tab=documents`)
-  const rows = page.locator('.tabpanel:not([hidden]) .card > ul > li')
+  const rows = page.locator('.tabpanel:not([hidden]) .card').filter({ hasText: /^(Documents|Lists)/ }).locator('ul > li > button')
   await expect(rows.filter({ hasText: 'Boarding passes' })).toBeVisible()
   await expect(rows.filter({ hasText: 'Packing' })).toBeVisible()
-  expect(new Set(await rows.evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([60]))
+  expect(new Set(await rows.evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([56]))
 })
 
 test('every event is one row of the same height, shown once, and opens on tap', async ({ page }) => {
