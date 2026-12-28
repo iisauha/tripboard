@@ -84,7 +84,7 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     save_expense: (a) => {
       const shares = a.p_shares as Row, paid = (a.p_paid ?? { [a.p_paid_by as string]: a.p_amount }) as Row, weights = (a.p_weights ?? {}) as Row
       const saved = { title: a.p_title, category: a.p_category, amount: a.p_amount, currency: a.p_currency, home_rate: a.p_home_rate, spent_on: a.p_spent_on, item_id: a.p_item,
-        split_by: a.p_split_by ?? 'amount', charged: a.p_charged ?? true, updated_at: randomUUID(),
+        split_by: a.p_split_by ?? 'amount', charged: a.p_charged ?? true, ...(a.p_note === undefined || a.p_note === null ? {} : { note: a.p_note || null }), updated_at: randomUUID(),
         expense_shares: Object.keys({ ...shares, ...paid }).map((user_id) => ({ user_id, amount: shares[user_id] ?? 0, paid: paid[user_id] ?? 0, weight: weights[user_id] ?? null })) }
       const old = tables.expenses?.find((e) => e.id === a.p_id)
       if (old) return Object.assign(old, saved).id
