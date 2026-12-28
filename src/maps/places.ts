@@ -1,7 +1,7 @@
 // Place search on free OpenStreetMap services with no key: Photon first, then Nominatim
 // when it doesn't answer. Both public servers are for occasional use, so nothing is sent on
-// each keystroke. Suggestions ask Photon once typing has paused. Nominatim forbids
-// suggestions and needs the referrer, so it is asked only when someone presses search.
+// typing, only when someone asks for a search. Photon allows "very occasional searches",
+// Nominatim forbids suggestions and needs the referrer.
 // https://github.com/komoot/photon
 // https://operations.osmfoundation.org/policies/nominatim/
 import { hasHouseNumber } from './routes.ts'
@@ -40,7 +40,7 @@ async function get(url: string, signal: AbortSignal): Promise<unknown> {
   return res.json()
 }
 
-export async function searchPlaces(text: string, near: Near, signal: AbortSignal, suggesting = false) {
+export async function searchPlaces(text: string, near: Near, signal: AbortSignal) {
   const q = text.trim()
   // A rough area is enough to rank nearby places first.
   const lat = near && Math.round(near.lat * 10) / 10
@@ -62,7 +62,6 @@ export async function searchPlaces(text: string, near: Near, signal: AbortSignal
     places = (body.features ?? []).map(fromPhoton)
   } catch {
     signal.throwIfAborted()
-    if (suggesting) return []
     places = (await get(`https://nominatim.openstreetmap.org/search?${nominatim}`, signal) as Found[]).map(fromNominatim)
   }
   const found = places.filter((x) => x !== null)
