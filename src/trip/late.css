@@ -1,0 +1,8 @@
+/* What moves when a day runs late. See LateSheet.tsx. */
+.later { border-top: 1px solid var(--line); }
+.later .name { flex: 1; min-width: 0; }
+.later small.late { color: var(--danger); font-weight: 500; }
+.locktime { flex: none; display: flex; align-items: center; gap: .375rem; padding: 0 .875rem; font-size: 1rem; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.locktime .icon { width: 1rem; height: 1rem; color: var(--quiet); }
+.locktime[aria-pressed=false] .icon { opacity: .3; }
+.undotimes { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); min-height: 2.75rem; color: var(--good); font-weight: 500; }

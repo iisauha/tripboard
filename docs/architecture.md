@@ -117,6 +117,12 @@ untrusted there.
   day's route and the order stay. Editors only, and not on the offline copy. `status` 'done' is older and unused.
   A whole day is a row in `crossed_days`, crossed off with the icon beside its name. Every event that day then shows an X, but
   keeps its own underneath, so bringing the day back changes none of them.
+- **Running late or early** (`src/trip/late.ts`): when an event really started or ended at another time, later events that day move
+  by the same amount, in whole five minutes. That stops at the first one that keeps its time, which takes up the delay. If you'd get there too late, it says so.
+  Flights, airport rides and stays never move. For the rest, `items.time_fixed` holds what someone locked or let go in that popup. Empty means a
+  guess: reservations, meals and events with a ticket keep their time. It has nothing to do with how much an event matters. The popup lists every
+  change first, `reorder_day` saves all of it or nothing, and Undo stays until you go to another day. Nothing moves past midnight. Plans that wait
+  in a fork, and backups, keep their times.
 - **Must-do or optional** (`items.priority`, empty when nobody said) is picked in the event's popup and shades all of that
   event's rows, green or light red (`src/trip/priority.css`). The word always leads the line under the name, since color alone
   doesn't work for everyone. It says whether an event can be skipped, never whether its time can move. The older

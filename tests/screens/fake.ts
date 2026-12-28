@@ -63,6 +63,16 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
       group.chosen_item_id = a.p_item
       return null
     },
+    // All of it or nothing, like the real one.
+    reorder_day: (a) => {
+      const changes = a.p_changes as Row[]
+      const rows = changes.map((c) => tables.items!.find((i) => i.id === c.id && i.day === a.p_day && i.updated_at === c.seen))
+      if (rows.includes(undefined)) throw new Error('Someone changed this day')
+      return changes.map(({ seen: _, time_fixed, ...c }, n) => {
+        Object.assign(rows[n]!, c, { updated_at: `v${++made}` }, typeof time_fixed === 'boolean' ? { time_fixed } : {})
+        return { id: c.id, updated_at: rows[n]!.updated_at }
+      })
+    },
     trip_reservations: () => tables.reservations ?? [],
     // The same moves as the real functions in the backups migration, without its checks.
     backup_group: (a) => {
@@ -139,7 +149,7 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
       const name = path.split('/').at(-1)!
       const args = (request.postDataJSON() ?? {}) as Row
       if (name !== 'trip_reservations') writes.push({ method, table: name, body: args })
-      return send(calls[name] ? calls[name](args) : null)
+      try { return send(calls[name] ? calls[name](args) : null) } catch (e) { return send({ code: 'P0001', message: (e as Error).message }, 400) }
     }
     // Takes a file in, but keeps nothing to give back.
     if (method === 'POST' && path.startsWith('/storage/v1/object/trip-files/')) return send({ Id: randomUUID(), Key: path.slice(19) })
