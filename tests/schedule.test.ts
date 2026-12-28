@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
+import { before, findAlarms, type Alarm } from '../src/trip/alarm.ts'
 import { findGaps } from '../src/trip/gaps.ts'
 import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl, wayTo } from '../src/trip/schedule.ts'
 import { detailOf, hasFile } from '../src/trip/details.ts'
@@ -222,4 +223,37 @@ test('the line under a name says at most two short things', () => {
   const s = buildSchedule({ days, items: [outItem], flights: [out], canEdit: true })
   assert.deepEqual(s.flatMap((d) => d.entries).map((e) => detailOf(e)), ['Be there by 3:00 PM', 'XX 1 · lands Sun 6:00 AM', 'XX 1', 'Out around 7:00 AM'])
   assert.equal(hasFile('castle', [{ item_id: 'castle', kind: 'link', title: 'x' }]), false)
+})
+
+const wake = (items: Item[], flights: Flight[] = [], groups: OptionGroup[] = [], alarms: Alarm[] = []) =>
+  findAlarms({ days: buildSchedule({ days, items, flights, groups, canEdit: true }), tripDays: days, items, flights, groups, alarms }).map((h) => `${h.day.slice(8)} ${h.title}: ${h.detail}`)
+test('an alarm the evening before a check-out or flight, for the first thing that morning', () => {
+  assert.deepEqual(wake([hotel]), ['03 Set alarm for 10:00 AM: 1 h before you check out at 11:00 AM. Set it on your phone.'])
+  assert.deepEqual(wake([hotel, item('Breakfast', { day: '2030-06-04', start_time: '08:03:00' })]), ['03 Set alarm for 7:00 AM: 1 h 3 min before Breakfast at 8:03 AM. Set it on your phone.'])
+  assert.deepEqual(wake([hotel], [], [], [{ day: '2030-06-04', minutes_before: 90 }]), ['03 Set alarm for 9:30 AM: 1 h 30 min before you check out at 11:00 AM. Set it on your phone.'])
+  // Nobody knows the time, or it is late enough to sleep in, or it is an ordinary day.
+  assert.deepEqual(wake([{ ...hotel, end_time: null }]), [])
+  assert.deepEqual(wake([{ ...hotel, end_time: '14:00:00' }]), [])
+  assert.deepEqual(wake([item('Museum', { start_time: '09:00:00' })]), [])
+  // An evening flight, and landing from it the next morning.
+  assert.deepEqual(wake([outItem], [out]), [])
+})
+test('the alarm for a flight counts the ride to the airport', () => {
+  // Leaves Lisbon at 8 AM on the 4th, so be there at 6.
+  const back = flight('back', ['LIS', PT, '2030-06-04T07:00:00Z'], ['OPO', PT, '2030-06-04T08:00:00Z'])
+  const backItem = item('back', { kind: 'flight', day: '2030-06-04', start_time: '08:00:00' })
+  const inn = { ...hotel, end_time: null }
+  assert.deepEqual(wake([inn, backItem], [back]), ['03 Set alarm for 5:00 AM: 1 h before you should be at LIS at 6:00 AM, not counting the way there. Set it on your phone.'])
+  assert.deepEqual(wake([{ ...inn, lat: 38.71, lng: -9.14 }, backItem], [back]), ['03 Set alarm for 4:40 AM: 1 h before you leave for LIS around 5:40 AM, a guess from the distance. Set it on your phone.'])
+  const group = { id: 'g', trip_id: 't', title: 'g', flight_item_id: 'back', leg: 'to_airport', chosen_item_id: 'taxi', buffer_minutes: 120 } as OptionGroup
+  const taxi = item('taxi', { kind: 'transport', day: '2030-06-04', start_time: '05:30:00', travel_mode: 'taxi', travel_minutes: 30, option_group_id: 'g' })
+  assert.deepEqual(wake([inn, backItem, taxi], [back], [group]), ['03 Set alarm for 4:30 AM: 1 h before you leave for LIS at 5:30 AM. Set it on your phone.'])
+  // Before the first evening of the trip.
+  const first = [flight('back', ['LIS', PT, '2030-06-01T07:00:00Z'], ['OPO', PT, '2030-06-01T08:00:00Z'])]
+  assert.deepEqual(wake([{ ...backItem, day: '2030-06-01' }], first), ['01 Set alarm for 5:00 AM: 1 h before you should be at LIS at 6:00 AM, not counting the way there. Set it on your phone the night before.'])
+})
+test('a picked alarm time has to come before the first thing', () => {
+  assert.equal(before(5 * 60 + 30, '04:00'), 90)
+  assert.equal(before(3 * 60, '23:30'), 210)
+  assert.equal(before(5 * 60 + 30, '06:00'), undefined)
 })

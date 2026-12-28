@@ -9,6 +9,7 @@ import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
 import { useCrossDays } from './crossDays'
+import { findAlarms, type Alarm } from './alarm'
 import { DayExtras } from './DayExtras'
 import { DayPages, type Pager } from './DayPages'
 import { findGaps } from './gaps'
@@ -33,6 +34,7 @@ function useNow() {
 export function DayCard({ view }: { view: TripView }) {
   const { trip, items, flights, cities, days: tripDays, canEdit } = view
   const groups = useRows<OptionGroup>(trip.id, 'option_groups', '*', 'title')
+  const alarms = useRows<Alarm>(trip.id, 'alarms', 'day, minutes_before', 'day')
   const hidden = useRows<{ hint: string }>(trip.id, 'hidden_hints', 'hint', 'hint')
   // One map at a time, since each is heavy on a phone.
   const [mapOf, setMapOf] = useState<string | null>(null)
@@ -54,8 +56,10 @@ export function DayCard({ view }: { view: TripView }) {
   const hints = useMemo(() => {
     if (!canEdit || !hidden.rows || !rows) return []
     const gone = new Set(hidden.rows.map((h) => h.hint))
-    return findGaps({ days: schedule, tripDays, items, flights, groups: rows }).filter((h) => !gone.has(h.id))
-  }, [schedule, tripDays, items, flights, rows, hidden.rows, canEdit])
+    const all = { days: schedule, tripDays, items, flights, groups: rows }
+    // Without the saved wake-up times, no alarm is better than a wrong one.
+    return [...(alarms.rows ? findAlarms({ ...all, alarms: alarms.rows }) : []), ...findGaps(all)].filter((h) => !gone.has(h.id))
+  }, [schedule, tripDays, items, flights, rows, hidden.rows, alarms.rows, canEdit])
   const moment = useMemo(() => nowAndNext(schedule, now), [schedule, now])
 
   const days = schedule.map((d) => d.day)
@@ -92,7 +96,7 @@ export function DayCard({ view }: { view: TripView }) {
         </>
       }}</DayPages>
     </section>
-    <DayExtras view={view} hints={hints.filter((h) => h.day === day)} groups={rows ?? []} onRide={setRide} onHidden={() => void hidden.reload()} onGroups={() => void reload()} />
+    <DayExtras view={view} hints={hints.filter((h) => h.day === day)} groups={rows ?? []} onRide={setRide} onHidden={() => void hidden.reload()} onAlarm={alarms.reload} onGroups={() => void reload()} />
     {ride && <RideSheet view={view} {...ride} group={rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
       onChanged={reload} onClose={() => setRide(null)} />}
   </>
