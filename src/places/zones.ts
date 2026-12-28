@@ -1,6 +1,6 @@
 import { airportCities, allZones } from '../airports.ts'
 
-const key = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+export const key = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 const byCity = new Map<string, string>([
   ...allZones.map((z) => [key(z.split('/').at(-1)!.replaceAll('_', ' ')), z] as const),
   ...airportCities.map(({ city, zone }) => [key(city), zone] as const),
@@ -8,13 +8,21 @@ const byCity = new Map<string, string>([
 const known = new Set(airportCities.map((a) => a.zone))
 
 const regions = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' })
-function inCountry(name: string): string[] {
-  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
-  const code = letters.flatMap((a) => letters.map((b) => a + b)).find((c) => key(regions.of(c) ?? '') === name)
-  if (!code) return []
+const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+// Country names in English, spelled as key() leaves them.
+const countries = new Map(letters.flatMap((a) => letters.map((b) => a + b)).flatMap((c) => {
+  const name = regions.of(c)
+  return name ? [[key(name), c] as const] : []
+}))
+function zonesOf(code: string): string[] {
   const place = new Intl.Locale(`und-${code}`) as Intl.Locale & { getTimeZones?: () => string[]; timeZones?: string[] }
   return place.getTimeZones?.() ?? place.timeZones ?? []
 }
+const inCountry = (name: string) => countries.has(name) ? zonesOf(countries.get(name)!) : []
+
+export const isCountry = (name: string) => countries.has(key(name))
+// The countries that use a time zone. Usually one.
+export const countriesIn = (zone: string) => [...countries].filter(([, code]) => zonesOf(code).includes(zone)).map(([name]) => name)
 
 // The time zone of a city we know, or of a country with one obvious zone. Otherwise null.
 export function guessZone(place: string): string | null {

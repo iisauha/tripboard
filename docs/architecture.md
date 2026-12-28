@@ -126,7 +126,9 @@ untrusted there.
 - **Destination photos** come from Wikimedia Commons (`src/places/photos.ts`). Adding or renaming a place
   sends its name to Commons, and anyone who opens the trip loads the photo from Wikimedia, which sees
   their IP address. The database stores the address and credit, never the file, and accepts only
-  Wikimedia addresses. Only public domain, CC BY and CC BY-SA photos are used, and the credit must link to
+  Wikimedia addresses. A photo is only picked by itself
+  when its Commons categories name that very place, in the country the time zone points to, so Porto never
+  gets Porto Alegre. Otherwise the drawing shows. Only public domain, CC BY and CC BY-SA photos are used, and the credit must link to
   the photo's page wherever it shows. Commons can be busy or remove a file. The app then shows a
   drawing made from the place's name (`PlaceArt.tsx`). Commons serves fixed widths only, such as 500 and 1280.
 - **Backups:** an event and its backups are one `option_groups` row. The chosen item is on a day, and

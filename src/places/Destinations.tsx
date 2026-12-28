@@ -14,8 +14,8 @@ import './places.css'
 type Panel = 'list' | 'new' | { city: City; photos?: boolean }
 
 // Looks after the place is saved, so a slow photo search never holds anyone up.
-export async function addFirstPhoto(id: string, name: string) {
-  const photo = await firstPhoto(name)
+export async function addFirstPhoto(id: string, name: string, zone: string | null) {
+  const photo = await firstPhoto(name, zone)
   // Leaves it alone if someone renamed the place or chose a photo meanwhile.
   if (photo) await supabase.from('trip_cities').update(photoColumns(photo)).eq('id', id).eq('name', name).is('photo_url', null)
 }
@@ -67,7 +67,7 @@ function Form({ view, city, onDone, onPhotos }: { view: TripView; city?: City; o
       : table.insert({ ...row, id, trip_id: trip.id, position: Math.max(0, ...cities.map((c) => c.position)) + 1 }),
     "Couldn't save it. Check that the dates are in order.")) return
     onDone()
-    if (renamed) void addFirstPhoto(id, row.name).then(view.reload)
+    if (renamed) void addFirstPhoto(id, row.name, row.time_zone).then(view.reload)
   }
   async function remove() {
     if (!sure) return setSure(true)
@@ -101,9 +101,9 @@ function Photos({ city, onDone }: { city: City; onDone: () => void }) {
   useEffect(() => {
     const stop = new AbortController()
     setFound(undefined)
-    findPhotos(text, stop.signal).then(setFound, () => { if (!stop.signal.aborted) setFound('failed') })
+    findPhotos(text, city.time_zone, stop.signal).then(setFound, () => { if (!stop.signal.aborted) setFound('failed') })
     return () => stop.abort()
-  }, [text])
+  }, [text, city.time_zone])
 
   const choose = async (photo: Photo | null) => {
     if (await save(() => supabase.from('trip_cities').update(photoColumns(photo)).eq('id', city.id))) onDone()
