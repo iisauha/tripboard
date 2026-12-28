@@ -7,6 +7,7 @@ import { supabase, type Flight, type Item, type Kind, type Member, type Role, ty
 
 // Sheets that can slide up over the trip. Add a line here and one in Sheets.tsx.
 export type Open =
+  | { sheet: 'add' }
   | { sheet: 'item'; kind: Kind; item?: Item }
   | { sheet: 'flight' }
   | { sheet: 'people' }

@@ -3,12 +3,14 @@ const DAY = 86_400_000
 const asUtc = (d: string) => new Date(`${d}T00:00:00Z`)
 const short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const long = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const fullWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' })
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' })
 
 export const shortDay = (d: string) => short.format(asUtc(d))
 export const dayRange = (start: string, end: string) => (start === end ? shortDay(start) : `${shortDay(start)} to ${shortDay(end)}`)
 export const longDay = (d: string) => long.format(asUtc(d))
 export const weekdayOf = (d: string) => weekday.format(asUtc(d))
+export const longWeekday = (d: string) => fullWeekday.format(asUtc(d))
 export const dayAndDate = (d: string) => `${weekdayOf(d)}, ${shortDay(d)}`
 export const dayCount = (a: string, b: string) => Math.round((+asUtc(b) - +asUtc(a)) / DAY) + 1
 export const daysBetween = (a: string, b: string) =>

@@ -90,8 +90,8 @@ export function ScheduleDay({ day: d, items, moment, onRide, onEvent }: {
   )
 }
 
-export function DayHeading({ day, number, view, map, onAdd }: {
-  day: string; number: number; view: TripView; map?: { open: boolean; toggle: () => void }; onAdd: () => void
+export function DayHeading({ day, number, view, map }: {
+  day: string; number: number; view: TripView; map?: { open: boolean; toggle: () => void }
 }) {
   // On a travel day, both places.
   const places = citiesOn(view.cities, day).slice(-2).map((c) => c.name).join(' to ')
@@ -99,7 +99,6 @@ export function DayHeading({ day, number, view, map, onAdd }: {
     <header className="dayhead">
       <h3>{longDay(day)}<small>{join([number > 0 && `Day ${number}`, places])}</small></h3>
       {map && <button className="mapbutton" aria-expanded={map.open} aria-label={`Map of ${longDay(day)}`} onClick={map.toggle}><Icon name="pin" /><span>Map</span></button>}
-      {view.canEdit && view.days.includes(day) && <button className="round small" aria-label={`Add to ${longDay(day)}`} onClick={onAdd}><Icon name="plus" /></button>}
     </header>
   )
 }
