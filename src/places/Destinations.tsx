@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Icon } from '../Icon'
+import { Actions, Big, Line, Lines, Pick, PickDate, TextButton } from '../Form'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
-import { shortDay } from '../time'
+import { dayRange, shortDay } from '../time'
 import { allZones } from '../airports'
 import { field, useSave } from '../tools/live'
 import type { TripView } from '../trip/view'
 import { nextDates, type City } from './cities'
-import { Credit, PlacePhoto } from './PlacePhoto'
 import { findPhotos, firstPhoto, photoColumns, small, type Photo } from './photos'
 import { guessZone } from './zones'
 import './places.css'
@@ -25,42 +24,42 @@ export function Destinations({ view, onClose }: { view: TripView; onClose: () =>
   const cities = view.cities
   const [panel, setPanel] = useState<Panel>(cities.length ? 'list' : 'new')
   const back = () => { setPanel('list'); view.reload() }
-  const title = panel === 'list' ? 'Destinations' : panel === 'new' ? 'Add a destination' : panel.photos ? `Photo for ${panel.city.name}` : panel.city.name
+  const title = panel === 'list' ? 'Places' : panel === 'new' ? 'Add a place' : panel.photos ? 'Photo' : panel.city.name
   return (
     <Sheet title={title} onClose={onClose}>
       {panel === 'new' ? <Form view={view} onDone={back} />
         : panel === 'list' ? <List view={view} onPick={setPanel} />
-          : panel.photos ? <Photos city={panel.city} onDone={back} /> : <Form view={view} city={panel.city} onDone={back} />}
+          : panel.photos ? <Photos city={panel.city} onDone={back} /> : <Form view={view} city={panel.city} onDone={back} onPhotos={() => setPanel({ city: panel.city, photos: true })} />}
     </Sheet>
   )
 }
 
+const datesOf = (c: City) => (c.arrive_on && c.leave_on ? dayRange(c.arrive_on, c.leave_on) : c.arrive_on ?? c.leave_on ? shortDay((c.arrive_on ?? c.leave_on)!) : 'No dates yet')
+
 function List({ view, onPick }: { view: TripView; onPick: (panel: Panel) => void }) {
   return <>
-    <ul className="places">{view.cities.map((c) => (
-      <li key={c.id}>
-        <button className="placephoto" disabled={!view.canEdit} aria-label={`Change the photo of ${c.name}`} onClick={() => onPick({ city: c, photos: true })}><PlacePhoto city={c} name={c.name} size="small" /></button>
-        <button className="placename" disabled={!view.canEdit} onClick={() => onPick({ city: c })}>{c.name}
-          <small>{[c.arrive_on, c.leave_on].filter((d) => d !== null).map(shortDay).join(' to ') || (view.canEdit ? 'Set dates' : 'No dates yet')}</small></button>
-        <Credit city={c} />
-      </li>))}</ul>
-    {view.cities.length === 0 && <p className="empty">No destinations yet.</p>}
-    {view.canEdit && <div className="actions"><button className="primary" onClick={() => onPick('new')}><Icon name="plus" />Add a destination</button></div>}
+    <Lines>{view.cities.map((c) => <Line key={c.id} icon="pin" title={c.name} value={datesOf(c)} onClick={view.canEdit ? () => onPick({ city: c }) : undefined} />)}</Lines>
+    {view.cities.length === 0 && <p className="empty">No places yet.</p>}
+    {view.canEdit && <TextButton onClick={() => onPick('new')}>Add a place</TextButton>}
   </>
 }
 
-function Form({ view, city, onDone }: { view: TripView; city?: City; onDone: () => void }) {
+const zones = allZones.map((z) => [z, z.replaceAll('_', ' '), z.split('/').at(-1)!.replaceAll('_', ' ')] as const)
+
+function Form({ view, city, onDone, onPhotos }: { view: TripView; city?: City; onDone: () => void; onPhotos?: () => void }) {
   const { trip, cities } = view
-  const { busy, error, save } = useSave()
+  const { busy, error, setError, save } = useSave()
   const [sure, setSure] = useState(false)
   const next = nextDates(cities, trip.start_date, trip.end_date)
+  const [name, setName] = useState(city?.name ?? '')
   const [zone, setZone] = useState(city?.time_zone ?? '')
   const [arrive, setArrive] = useState(city ? city.arrive_on ?? '' : next.arrive)
+  const [leave, setLeave] = useState(city ? city.leave_on ?? '' : next.leave)
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    const row = { name: field(f, 'name'), arrive_on: arrive || null, leave_on: field(f, 'leave') || null, time_zone: zone || null }
+    if (arrive && leave && leave < arrive) return setError('It ends before it starts. Check the dates.')
+    const row = { name: name.trim(), arrive_on: arrive || null, leave_on: leave || null, time_zone: zone || null }
     const id = city?.id ?? crypto.randomUUID()
     const renamed = city?.name !== row.name
     const table = supabase.from('trip_cities')
@@ -76,21 +75,20 @@ function Form({ view, city, onDone }: { view: TripView; city?: City; onDone: () 
   }
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <fieldset disabled={busy}>
-        <label className="wide">Place<input name="name" required maxLength={120} defaultValue={city?.name} placeholder="A city, region or country"
-          onChange={(e) => setZone(guessZone(e.target.value) ?? '')} /></label>
-        <label>Arrive<input name="arrive" type="date" min={trip.start_date} max={trip.end_date} value={arrive} onChange={(e) => setArrive(e.target.value)} /></label>
-        <label>Leave<input name="leave" type="date" min={arrive || trip.start_date} max={trip.end_date} defaultValue={city ? city.leave_on ?? '' : next.leave} /></label>
-        <label className="wide">Time zone<select value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">Not sure</option>{allZones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select></label>
+      <fieldset disabled={busy} className="stack">
+        <Big label="City, region or country" icon="pin" name="name" required maxLength={120} pattern=".*\S.*" title="A place" value={name}
+          onChange={(e) => { setName(e.target.value); setZone(guessZone(e.target.value) ?? '') }} />
+        <PickDate label="Arrive" value={arrive} min={trip.start_date} max={trip.end_date} onChange={setArrive} />
+        <PickDate label="Leave" value={leave} min={arrive || trip.start_date} max={trip.end_date} onChange={setLeave} />
+        {city && <Pick label="Time zone" value={zone} onChange={setZone} options={[['', 'Not sure'], ...zones]} />}
+        {onPhotos && <TextButton onClick={onPhotos}>Change photo</TextButton>}
       </fieldset>
-      <p className="hint">The place name is sent to Wikimedia Commons to find a photo.</p>
       {error && <p role="alert" className="error">{error}</p>}
-      <div className="actions">
-        {city && <button type="button" disabled={busy} onClick={() => void remove()}>{sure ? 'Tap again to remove' : 'Remove'}</button>}
-        <button className="primary" disabled={busy}>{busy ? 'Saving…' : city ? 'Save' : 'Add'}</button>
-      </div>
-      {sure && <p className="hint">Its saved ideas and plans stay on the trip.</p>}
+      {sure && <p className="hint">Plans you saved there stay on the trip.</p>}
+      <Actions>
+        <button className="primary" disabled={busy}>{busy ? 'Saving…' : city ? 'Save' : 'Add place'}</button>
+        {city && <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>{sure ? 'Really remove?' : 'Remove'}</button>}
+      </Actions>
     </form>
   )
 }

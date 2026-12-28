@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Badge } from '../Icon'
+import { Line, Lines } from '../Form'
+import { Sheet } from '../Sheet'
 import type { TripView } from '../trip/view'
 import { calendarFile } from './calendar'
 import { forgetTrip, savedTrip, saveTrip } from './offline'
@@ -9,7 +10,7 @@ import './tools.css'
 export function TakeAlongCard({ view }: { view: TripView }) {
   const { trip, members, items, flights, cover, cities, userId } = view
   const [saved, setSaved] = useState(false)
-  const [printing, setPrinting] = useState(false)
+  const [open, setOpen] = useState<'menu' | 'print' | null>(null)
   const [message, setMessage] = useState('')
   const installed = window.matchMedia('(display-mode: standalone)').matches
   const apple = /iPhone|iPad/.test(navigator.userAgent)
@@ -19,7 +20,10 @@ export function TakeAlongCard({ view }: { view: TripView }) {
     setMessage('')
     setSaved(on)
     try {
-      if (on) await saveTrip(userId, { trip, members, items, flights, cover, cities })
+      if (on) {
+        await saveTrip(userId, { trip, members, items, flights, cover, cities })
+        setMessage('Saved the itinerary, notes and flights. Not booking codes, documents, costs or lists. Signing out erases it.')
+      }
       else await forgetTrip(trip.id)
     } catch {
       setSaved(!on)
@@ -36,17 +40,18 @@ export function TakeAlongCard({ view }: { view: TripView }) {
   }
   return (
     <section className="card">
-      <header><Badge name="phone" /><h2>Take it with you</h2></header>
-      <ul className="rows">
-        <li><label className="inline"><input type="checkbox" role="switch" checked={saved} onChange={(e) => void toggle(e.target.checked)} />
-          <span className="name">Keep offline<small>Only on your own device</small></span></label></li>
-        <li><span className="name">Add to your calendar<small>A copy that won't update</small></span><button onClick={exportCalendar}>Export</button></li>
-        <li><span className="name">Print or save as PDF<small>The whole trip, day by day</small></span><button onClick={() => setPrinting(true)}>Print</button></li>
-      </ul>
-      <p className="hint">Offline keeps the itinerary, notes and flights, but not booking codes, documents, costs or lists. Signing out erases it.</p>
-      {!installed && <p className="hint">{apple ? 'To install the app, tap Share in Safari, then Add to Home Screen.' : "To install the app, open your browser's menu and choose Install or Add to Home screen."}</p>}
-      {printing && <PrintTrip view={view} onClose={() => setPrinting(false)} />}
-      {message && <p role="alert" className="error">{message}</p>}
+      <Lines><Line icon="phone" title="Offline, calendar and print" onClick={() => setOpen('menu')} /></Lines>
+      {open === 'print' && <PrintTrip view={view} onClose={() => setOpen(null)} />}
+      {open === 'menu' && <Sheet title="Take it with you" onClose={() => setOpen(null)}>
+        <Lines>
+          <Line icon="phone" title="Keep offline"><input type="checkbox" role="switch" aria-label="Keep offline" checked={saved} onChange={(e) => void toggle(e.target.checked)} /></Line>
+          <Line icon="calendar" title="Add to calendar" onClick={exportCalendar} />
+          <Line icon="note" title="Print or save as PDF" onClick={() => setOpen('print')} />
+          {!installed && <Line icon="plus" title="Install the app" onClick={() => setMessage(apple
+            ? 'In Safari, tap Share, then Add to Home Screen.' : "In your browser's menu, tap Install or Add to Home screen.")} />}
+        </Lines>
+        <p role="status" className={message ? 'hint' : undefined}>{message}</p>
+      </Sheet>}
     </section>
   )
 }
