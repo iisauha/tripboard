@@ -1,19 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useBackToClose } from './back'
 import { Icon } from './Icon'
-
-// iPhones lay the keyboard over the page, so a sheet has to move up by its height.
-const screenView = window.visualViewport
-screenView?.addEventListener('resize', () => {
-  const covered = screenView.scale > 1.01 ? 0 : window.innerHeight - screenView.height
-  document.documentElement.style.setProperty('--keyboard', `${covered > 120 ? Math.round(covered) : 0}px`)
-})
+import { stopTyping } from './keyboard'
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const typed = useRef(false)
   const leaving = useRef(false)
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal() }, [])
+  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); return stopTyping }, [])
 
   // Slides away before it closes.
   function leave() {

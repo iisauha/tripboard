@@ -58,16 +58,81 @@ async function realTrip(page: Page) {
   })
 }
 
+// Playwright has no keyboard, so this one covers the bottom of the screen the way an iPhone's does:
+// only visualViewport hears about it, a moment after a field is focused, and its height varies.
+// A field that is hidden when it gets focus is what makes Safari push the page, so those are kept.
+const COVERED = 396 / 874
+const TYPABLE = 'textarea:read-write, input:read-write:not([type=checkbox], [type=radio], [type=file], [type=date], [type=time], [type=datetime-local])'
+const keyboard = (page: Page) => page.addInitScript(([part, typable]) => {
+  const pushes: string[] = []
+  let height = 0
+  Object.assign(window, { pushes })
+  Object.defineProperty(visualViewport!, 'height', { get: () => window.innerHeight - height })
+  const cover = (px: number) => { height = px; visualViewport!.dispatchEvent(new Event('resize')) }
+  window.addEventListener('focus', (e) => {
+    const field = e.target
+    if (!(field instanceof HTMLElement) || !field.matches(typable)) return
+    const full = Math.round(window.innerHeight * part)
+    if (field.getBoundingClientRect().bottom > window.innerHeight - full) pushes.push(field.getAttribute('name') ?? field.ariaLabel ?? field.id)
+    setTimeout(() => cover(full - 44), 40)
+    setTimeout(() => cover(full), 80)
+  }, true)
+  window.addEventListener('blur', () => setTimeout(() => { if (!document.activeElement?.matches(typable)) cover(0) }, 40), true)
+}, [COVERED, TYPABLE] as const)
+
+// Types in every field of the open sheet that has not been tried yet.
+const tried = new Set<string>()
+async function steady(page: Page, where: string) {
+  const sheet = page.getByRole('dialog').last()
+  const { height } = page.viewportSize()!
+  const tall = () => sheet.evaluate((e) => e.getBoundingClientRect().height / window.innerHeight)
+  await expect.poll(tall, `${where} leaves a quarter of the screen`).toBeLessThanOrEqual(.751)
+  const fields = sheet.locator(TYPABLE).filter({ visible: true })
+  for (let n = 0; n < await fields.count(); n++) {
+    const field = fields.nth(n)
+    const name = await field.evaluate((e: HTMLInputElement) => `${e.closest('dialog')!.ariaLabel} ${e.name || e.ariaLabel || e.labels?.[0]?.textContent}`)
+    if (tried.has(`${height} ${name}`)) continue
+    tried.add(`${height} ${name}`)
+    await field.tap()
+    await expect(field, `${where}, ${name}`).toBeFocused()
+    await page.waitForTimeout(100)
+    const seen = await field.evaluate(async (e: HTMLInputElement) => {
+      const sheet = e.closest('dialog')!
+      const places = new Set<string>()
+      const look = () => places.add([sheet, e, sheet.querySelector('header')!].map((x) => x.getBoundingClientRect()).map((r) => `${Math.round(r.top)} ${Math.round(r.height)}`).join())
+      look()
+      for (const letter of 'abc123') {
+        document.execCommand('insertText', false, letter)
+        await new Promise(requestAnimationFrame)
+        look()
+      }
+      visualViewport!.dispatchEvent(new Event('resize')) // the word suggestions come and go
+      await new Promise(requestAnimationFrame)
+      look()
+      const box = e.getBoundingClientRect()
+      return { places: [...places], top: box.top - sheet.querySelector('header')!.getBoundingClientRect().bottom, bottom: visualViewport!.height - box.bottom, reach: sheet.getBoundingClientRect().bottom - window.innerHeight, scrolled: window.scrollY }
+    })
+    expect(seen.places, `${where}, ${name} stays put`).toHaveLength(1)
+    expect(seen.top, `${where}, ${name} is below the title, with its label`).toBeGreaterThanOrEqual(15)
+    if ((await field.boundingBox())!.height < 60) expect(seen.bottom, `${where}, ${name} is above the keyboard`).toBeGreaterThanOrEqual(0)
+    expect(Math.abs(seen.reach), `${where} reaches behind the keyboard`).toBeLessThanOrEqual(1)
+    if (height > 600) expect(await tall(), `${where} while typing`).toBeLessThanOrEqual(.751)
+  }
+  expect(await page.evaluate(() => (window as unknown as { pushes: string[] }).pushes.splice(0)), `${where} never focuses a hidden field`).toEqual([])
+}
+
 for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] as const) {
-  test(`nothing spills off a phone ${width} wide, on any tab or sheet`, async ({ page }) => {
-    test.setTimeout(90_000)
+  test(`nothing spills off a phone ${width} wide, on any tab or sheet, and typing moves nothing`, async ({ page, isMobile }) => {
+    test.setTimeout(180_000)
     await page.setViewportSize({ width, height })
+    if (isMobile) await keyboard(page)
     await realTrip(page)
     await page.goto('')
     await expect(page.locator('.trips strong')).toBeVisible()
     await clean(page, 'Your trips')
     await page.getByRole('button', { name: 'New trip' }).click()
     await clean(page, 'New trip')
+    if (isMobile) await steady(page, 'New trip')
 
     const opened = new Set<string>()
     for (const [tab, day] of [['Itinerary', 'Tuesday, Jun 4'], ['Itinerary', 'Monday, Jun 3'], ['Itinerary', 'Wednesday, Jun 5'], ['Costs'], ['Documents']] as const) {
@@ -94,8 +159,20 @@ for (const [width, height] of [[320, 568], [375, 667], [393, 852], [430, 932]] a
         if (!await sheet.count()) continue
         await sheet.locator('details').evaluateAll((all) => all.forEach((e) => { (e as HTMLDetailsElement).open = true }))
         await clean(page, `${tab}, ${name}`)
-        await sheet.getByRole('button', { name: 'Close', exact: true }).click()
-        await expect(sheet).toHaveCount(0)
+        if (isMobile) {
+          await steady(page, `${tab}, ${name}`)
+          const edit = sheet.getByRole('button', { name: 'Edit', exact: true })
+          if (await edit.count() === 1) {
+            await edit.click()
+            await sheet.last().locator('details').evaluateAll((all) => all.forEach((e) => { (e as HTMLDetailsElement).open = true }))
+            await clean(page, `${tab}, ${name}, Edit`)
+            await steady(page, `${tab}, ${name}, Edit`)
+          }
+        }
+        for (let open = await sheet.count(); open; open--) {
+          await sheet.last().getByRole('button', { name: 'Close', exact: true }).click()
+          await expect(sheet).toHaveCount(open - 1)
+        }
         await page.waitForFunction(() => !(history.state as { sheet?: boolean } | null)?.sheet)
       }
     }
