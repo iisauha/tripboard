@@ -4,7 +4,7 @@ import { Actions, Line } from '../Form'
 import { Sheet } from '../Sheet'
 import type { Item } from '../supabase'
 import { clock, dayAndDate } from '../time'
-import { BackupFor, Backups } from './BackupList'
+import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
 import { ItemBits, ItemLines } from './ItemExtras'
@@ -29,7 +29,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const flight = view.flights.find((f) => f.item_id === i.id)
   const stay = i.kind === 'lodging'
   const spares = backupsOf(i, view.items)
-  const backable = view.canEdit && !flight && !stay && Boolean(i.day) && i.plan === 'A' && i.kind !== 'note' && !isRide(i)
+  const backable = view.canEdit && !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && i.kind !== 'note' && !isRide(i)
   const maps = flight || i.kind === 'note' ? null : wayUrl(undefined, i, i.travel_mode ?? 'transit')
   return (
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
@@ -39,7 +39,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />
         {i.end_day && <Line icon="calendar" title={`Check out ${dayAndDate(i.end_day)}`} value={clock(i.end_time)} />}
       </>}>
-        {spares.length > 0 && <Line icon="bulb" title={spares.length === 1 ? `Backup: ${spares[0]!.title}` : `${spares.length} backups`} onClick={() => setBackups(true)} />}
+        {spares.length > 0 && <Line icon="bulb" title={`${spares.length === 1 ? 'Backup' : 'Backups'}: ${spares.map((b) => b.title).join(', ')}`} onClick={() => setBackups(true)} />}
       </ItemLines>
       <BackupFor item={i} view={view} onDone={onClose} />
       <ItemBits item={i} view={view} onBackup={backable ? () => setBackups(true) : undefined} />
@@ -47,10 +47,8 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
         {maps && <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Directions</a>}
         {view.canEdit && <button className={maps ? undefined : 'wide'} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
       </Actions>
-      {backups && <Sheet title="Backups" onClose={() => setBackups(false)}>
-        <p className="under">In case {i.title} doesn't work out.</p>
-        <Backups event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }} />
-      </Sheet>}
+      {backups && <BackupsSheet event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }}
+        onFork={(id) => { setBackups(false); void view.forks.reload(); view.open({ sheet: 'fork', id }) }} onClose={() => setBackups(false)} />}
     </Sheet>
   )
 }

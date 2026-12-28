@@ -5,6 +5,8 @@ import { citiesOn } from '../places/cities'
 import type { Flight, Item, TravelMode } from '../supabase'
 import { clock, clockIn, longDay, longWeekday } from '../time'
 import { flightTrouble } from './FlightCard'
+import { ForkRow } from './Fork'
+import { forkSpots } from './forks'
 import { travelTitle } from './modes'
 import { hasLeg, isTravel, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
 import { EventRow, length, type Row } from './Timeline'
@@ -40,7 +42,11 @@ function rowOf(e: Entry, d: Day): Row {
 const stopRow = (i: Item): Row => ({ icon: i.kind, title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time), done: i.status === 'done' })
 
 export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: string; view: TripView; onRide: OpenRide }) {
-  if (!d.entries.length && !d.planB.length) return <p className="empty">Nothing planned yet.</p>
+  const spots = forkSpots(d, view.forks.rows ?? [])
+  const split = (key: string) => spots.get(key)?.map((f) => <li key={f.id}><ForkRow fork={f} onOpen={() => view.open({ sheet: 'fork', id: f.id })} /></li>)
+  // Saved for the whole day before forks existed.
+  const spare = d.planB.filter((i) => !i.fork_id)
+  if (!d.entries.length && !spare.length && !spots.size) return <p className="empty">Nothing planned yet.</p>
   const event = (id: string) => view.open({ sheet: 'event', id })
   // Every row opens the event it belongs to, so a landing opens its flight.
   const open = (e: Entry) => {
@@ -51,16 +57,18 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
   }
   return (
     <>
-      {d.entries.length > 0 && <ol className="timeline">{d.entries.map((e, n) => {
+      {(d.entries.length > 0 || spots.size > 0) && <ol className="timeline">{d.entries.map((e, n) => {
         const row = rowOf(e, d)
+        const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         return <Fragment key={e.key}>
-          {e.type === 'item' && hasLeg(d.entries, n) && <li><EventRow onOpen={() => view.open({ sheet: 'travel', to: e.item })}
+          {split(e.key)}
+          {e.type === 'item' && hasLeg(d.entries, n) && <li className={inplan}><EventRow onOpen={() => view.open({ sheet: 'travel', to: e.item })}
             row={{ icon: modeIcon(e.item.travel_mode), title: travelTitle(e.item.travel_mode!, e.item.title), route: wayUrl(wayTo(d, e.key).from, e.item, e.item.travel_mode!) }} /></li>}
-          <li><EventRow row={e.key === now && !row.tone ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} /></li>
+          <li className={inplan}><EventRow row={e.key === now && !row.tone ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} /></li>
         </Fragment>
-      })}</ol>}
-      {d.planB.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{d.planB.map((i) => <li key={i.id}><EventRow row={stopRow(i)} onOpen={() => event(i.id)} /></li>)}</ol></>}
+      })}{split('')}</ol>}
+      {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
+        <ol className="timeline">{spare.map((i) => <li key={i.id}><EventRow row={stopRow(i)} onOpen={() => event(i.id)} /></li>)}</ol></>}
     </>
   )
 }

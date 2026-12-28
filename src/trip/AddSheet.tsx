@@ -2,7 +2,7 @@ import type { IconName } from '../Icon'
 import { Line, Lines } from '../Form'
 import { Sheet } from '../Sheet'
 import { longWeekday } from '../time'
-import type { Open, TripView } from './view'
+import type { InFork, Open, TripView } from './view'
 
 // Everything that can be added, in the same order wherever it can be added.
 export const adds: { label: string; long?: string; icon: IconName; to: Open }[] = [
@@ -13,8 +13,8 @@ export const adds: { label: string; long?: string; icon: IconName; to: Open }[] 
   { label: 'Flight', icon: 'flight', to: { sheet: 'flight' } },
 ]
 
-export const AddSheet = ({ view, onClose }: { view: TripView; onClose: () => void }) => (
-  <Sheet title={`Add to ${longWeekday(view.day)}`} onClose={onClose}>
-    <Lines>{adds.map((a) => <Line key={a.label} badge={a.icon} title={a.long ?? a.label} onClick={() => view.open(a.to)} />)}</Lines>
+export const AddSheet = ({ view, fork, onClose }: { view: TripView; fork?: InFork; onClose: () => void }) => (
+  <Sheet title={`Add to ${fork ? `plan ${fork.fork_branch}` : longWeekday(view.day)}`} onClose={onClose}>
+    <Lines>{adds.filter((a) => !fork || a.to.sheet === 'item').map((a) => <Line key={a.label} badge={a.icon} title={a.long ?? a.label} onClick={() => view.open(a.to.sheet === 'item' ? { ...a.to, fork } : a.to)} />)}</Lines>
   </Sheet>
 )

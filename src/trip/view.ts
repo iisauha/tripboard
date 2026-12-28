@@ -3,16 +3,23 @@ import { daysBetween, today } from '../time'
 import type { Documents } from '../tools/DocumentsCard'
 import { inOrder, type City } from '../places/cities'
 import { forgetTrip, savedTrip, updateSaved } from '../tools/offline'
+import type { useRows } from '../tools/live'
+import type { Fork } from './forks'
 import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
+
+// The plan something new is added to, on a day with a fork in it.
+export type InFork = { fork_id: string; fork_branch: 'A' | 'B' }
 
 // Sheets that can slide up over the trip. Add a line here and one in Sheets.tsx.
 export type Open =
-  | { sheet: 'add' }
-  | { sheet: 'item'; kind: Kind; item?: Item }
+  | { sheet: 'add'; fork?: InFork }
+  | { sheet: 'item'; kind: Kind; item?: Item; fork?: InFork }
   // Any event, whether or not it has a day.
   | { sheet: 'event'; id: string }
   // A new way to get somewhere, a saved one, or how to reach an event.
   | { sheet: 'travel'; item?: Item; to?: Item }
+  // Both plans for part of a day.
+  | { sheet: 'fork'; id: string }
   | { sheet: 'flight' }
   | { sheet: 'people' }
   | { sheet: 'trip' }
@@ -26,6 +33,7 @@ export type TripView = TripData & {
   role: Role | undefined
   canEdit: boolean
   documents: Documents
+  forks: ReturnType<typeof useRows<Fork>>
   days: string[]
   day: string
   pickDay: (day: string) => void

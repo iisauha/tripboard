@@ -200,11 +200,14 @@ export const hasLeg = (entries: Entry[], n: number) => {
 export function wayTo(d: Day, key: string): { prev?: Item; from?: Item } {
   const placed = (i: Item) => routeStops([i]).length > 0
   const b = d.planB.findIndex((i) => i.id === key)
-  if (b >= 0) return { prev: d.planB[b - 1], from: d.planB.slice(0, b).filter(placed).at(-1) }
+  const spare = d.planB[b]
+  const before = d.planB.slice(0, Math.max(b, 0)).filter((i) => i.fork_id === spare!.fork_id)
+  if (spare && (before.length || !spare.fork_id)) return { prev: before.at(-1), from: before.filter(placed).at(-1) }
   let prev: Item | undefined
   let from = d.woke && placed(d.woke) ? d.woke : undefined
   for (const e of d.entries) {
-    if (e.key === key) break
+    // The first event of a waiting plan is reached from where the plans split.
+    if (e.key === key || (spare && (e.type === 'item' && e.item.fork_id === spare.fork_id || e.at > sortKey(spare)))) break
     if (e.type === 'item' && !e.flight) { prev = e.item; if (placed(e.item)) from = e.item }
     else if (e.type === 'item' || e.type === 'land') { prev = undefined; from = undefined }
   }

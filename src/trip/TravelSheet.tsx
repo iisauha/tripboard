@@ -29,6 +29,12 @@ export function TravelSheet({ view, item, to, onClose }: { view: TripView; item?
     : canEdit && !item && !to ? <New view={view} plan={plan} onClose={onClose} /> : null
 }
 
+// It follows that event, also when a plan B takes the event off the day.
+function behind(view: TripView, id: string | undefined) {
+  const event = view.items.find((i) => i.id === id)
+  return { after_item_id: event?.id ?? null, ...(event?.fork_id ? { fork_id: event.fork_id, fork_branch: event.fork_branch } : {}) }
+}
+
 type Plan = ReturnType<typeof buildSchedule>[number]
 
 function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () => void }) {
@@ -56,7 +62,7 @@ function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () 
       if (next && next.id === spot.item?.id && !next.travel_mode && mode !== 'train') return supabase.from('items').update({ travel_mode: mode, travel_minutes: null, travel_note: null }).eq('id', next.id)
       return supabase.from('items').insert({
         trip_id: view.trip.id, kind: 'transport', title: travelTitle(mode, spot.title, isBack(plan, spot, after)).slice(0, 200), day: plan.day, travel_mode: mode, ...place(spot),
-        after_item_id: afters.find((a) => a.key === after)?.id ?? null, position: placeAfter(plan, after),
+        ...behind(view, afters.find((a) => a.key === after)?.id), position: placeAfter(plan, after),
       })
     })) { onClose(); void view.reload() }
   }
@@ -116,7 +122,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
     if (await change(async () => {
       const id = plan.entries.find((e) => e.key === before)
       const made = await table.insert({ trip_id: view.trip.id, kind: 'transport', day: plan.day, travel_mode: mode, ...row,
-        after_item_id: id && 'item' in id ? id.item.id : id?.type === 'land' ? id.flight.item_id : null, position: placeAfter(plan, before) })
+        ...behind(view, id && 'item' in id ? id.item.id : id?.type === 'land' ? id.flight.item_id : undefined), position: placeAfter(plan, before) })
       return made.error ? made : supabase.from('items').update({ travel_mode: null, travel_minutes: null, travel_note: null }).eq('id', item.id)
     })) onClose()
   }

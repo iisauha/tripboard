@@ -48,5 +48,5 @@ function Notes({ item, view, onClose }: { item: Item; view: TripView; onClose: (
 export function ItemBits({ item, view, details = true, onBackup }: { item: Item; view: TripView; details?: boolean; onBackup?: () => void }) {
   if (!view.documents.rows && !onBackup) return null
   return <div className="bits"><AttachmentButtons itemId={item.id} view={view} details={details} />
-    {onBackup && <button type="button" aria-label="Add backup" onClick={onBackup}><Icon name="plus" />Backup</button>}</div>
+    {onBackup && <button type="button" aria-label="Add a backup" onClick={onBackup}><Icon name="plus" />Backup</button>}</div>
 }
