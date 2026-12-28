@@ -41,7 +41,7 @@ export function SignIn({ problem }: { problem?: string }) {
   return (
     <main className="signin">
       <Cover />
-      <img className="mark" src={`${BASE}/icon.svg`} alt="" />
+      <img className="mark" src={`${BASE}/suitcase.svg`} alt="" />
       <h1>Tripboard</h1>
       <p>One shared plan for the whole trip: days, flights, bookings and costs.</p>
       <button className="primary" disabled={Boolean(problem)} onClick={() => void signIn()}>
