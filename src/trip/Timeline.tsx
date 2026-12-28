@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { Badge, Icon, type IconName } from '../Icon'
-import type { Item } from '../supabase'
+import type { Item, Priority } from '../supabase'
+import { priorityNames } from './priorityNames'
 import './timeline.css'
+import './priority.css'
 
 export const length = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
 
@@ -17,6 +19,8 @@ export type Row = {
   icon: IconName; title: string; done?: boolean
   // One short line under the name, and whether a ticket or photo is inside.
   detail?: string; file?: boolean
+  // Leads that line, and shades the row through its `li`.
+  priority?: Priority | null
   // On the right: a time, or the one thing that needs a look, in color.
   when?: ReactNode; tone?: 'good' | 'todo' | 'bad'
   // A way to get somewhere has its route there instead, one tap from Google Maps.
@@ -32,7 +36,7 @@ export const EventRow = ({ row: r, onOpen, onCross }: { row: Row; onOpen: () => 
       {onCross && <button className="crossoff" role="checkbox" aria-checked={Boolean(r.done)} aria-label={`Done: ${r.title}`} onClick={onCross}>{icon}</button>}
       <button className={r.done ? 'stophead done' : 'stophead'} onClick={onOpen}>
         {!onCross && icon}<span className="name"><span>{r.title}{r.done && !onCross && <span className="hidden"> (done)</span>}</span>
-          {(r.detail || r.file) && <small>{r.file && <Icon name="ticket" />}{r.detail ?? 'Ticket or file'}</small>}</span>
+          {(r.detail || r.file || r.priority) && <small>{r.priority && <span className="priorityword">{priorityNames[r.priority]}</span>}{r.priority && (r.detail || r.file) && ' · '}{r.file && <Icon name="ticket" />}{r.detail ?? (r.file && 'Ticket or file')}</small>}</span>
         {r.when && !r.route && <span className={r.tone ? `when ${r.tone}` : 'when'}>{r.when}</span>}
       </button>
       {r.route && <a className="routelink" href={r.route} target="_blank" rel="noopener noreferrer" aria-label={`Route: ${r.title}, in Google Maps`}><Icon name="directions" />Route</a>}

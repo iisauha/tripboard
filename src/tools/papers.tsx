@@ -11,6 +11,7 @@ import { isBackup } from '../trip/backups'
 import { placeText } from '../maps/routes'
 import { mapsSearch } from '../trip/links'
 import { travelTitle } from '../trip/modes'
+import { priorityNames } from '../trip/priorityNames'
 import { modeIcon, rowOf } from '../trip/ScheduleDay'
 import { buildSchedule, curb, departs, hasLeg, lands, type Entry } from '../trip/schedule'
 import { length } from '../trip/Timeline'
@@ -103,7 +104,7 @@ function detailsOf(view: TripView, e: Entry): Line[] {
     i.kind === 'lodging' ? i.end_day && `until ${dayAndDate(i.end_day)}` : i.end_time && `until ${clock(i.end_time)}`,
     e.ride && i.travel_minutes !== null && length(i.travel_minutes),
     e.ride?.end === 'to_airport' && `be there by ${clock(curb(e.ride.flight, e.ride.end, e.ride.group).time)}`,
-    i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `booked for ${clock(i.reserved_time)}`, i.optional && 'optional'])
+    i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `booked for ${clock(i.reserved_time)}`, i.priority && priorityNames[i.priority].toLowerCase()])
   const lines: Line[] = []
   if (line) lines.push([line[0]!.toUpperCase() + line.slice(1)])
   if (i.address && !e.ride) lines.push([i.address, mapsSearch(findable(i))])

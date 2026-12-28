@@ -1,0 +1,23 @@
+/* Must-do is pastel green and optional a very light red, always with the word as well, since not
+   everyone can tell the two apart. */
+[data-priority=must] { --tint: #e3f5e7; --word: #0f6632; }
+[data-priority=optional] { --tint: #fdeaea; --word: #9a2a22; }
+
+/* The shade reaches both edges of the card without moving anything in the row. */
+.timeline > li[data-priority] { background: var(--tint); box-shadow: calc(-1 * var(--pad)) 0 var(--tint), var(--pad) 0 var(--tint); }
+.timeline > li[data-priority] :is(small, .when:not(.good, .todo, .bad)) { color: #566063; }
+.timeline .priorityword { color: var(--word); font-weight: 600; }
+
+/* In the event's popup, beside when and where it is. */
+.about { display: flex; align-items: flex-start; gap: .5rem; }
+.about > .under { flex: 1; min-width: 0; }
+.priority { flex: none; max-width: 50%; }
+.priority .pill { width: fit-content; margin-left: auto; }
+/* Stays in its color while it saves, rather than flashing. */
+.priority .pill:has(> :disabled) { padding: 0 .625rem 0 .875rem; background: var(--field); }
+.priority .pill:has(> :disabled) > .icon { display: block; }
+.priority[data-priority] .pill, .priority[data-priority] .pill:hover { background: var(--tint); color: var(--word); }
+.priority[data-priority] .pill > .icon { color: inherit; }
+.prioritytag { flex: none; width: fit-content; padding: .25rem .625rem; border-radius: .5rem; background: var(--tint); color: var(--word); font-size: .875rem; font-weight: 600; }
+.pick .priority { max-width: none; }
+.about + .lines:not(:empty) { border-top: 1px solid var(--line); }
