@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Icon } from '../Icon'
 import { DayMap } from '../maps/DayMap'
-import { DayRoute } from '../maps/DayRoute'
-import { routeStops } from '../maps/routes'
+import { dayRoute } from '../maps/dayRoute.ts'
+import { RouteRow } from '../maps/RouteRow'
 import type { Flight, OptionGroup } from '../supabase'
 import { Sheet } from '../Sheet'
 import { longDay, shortDay, today } from '../time'
@@ -85,18 +85,18 @@ export function DayCard({ view }: { view: TripView }) {
       <DayPages ref={pager} days={days} day={day} onDay={show}>{(id) => {
         const d = schedule.find((x) => x.day === id)!
         const planA = sortDay(items.filter((i) => i.day === id && i.plan === 'A'))
-        const places = planA.filter((i) => i.kind !== 'flight' && i.kind !== 'note')
+        const route = dayRoute(d)
         const open = mapOf === id
         const checks = hints.filter((h) => h.day === id).length
         return <>
           <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view} onAdd={() => add(id)}
-            map={routeStops(places).length ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
+            map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
-            <Boundary message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>
-            <DayRoute items={places} />
+            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
           <ScheduleDay day={d} items={items} moment={moment} onRide={setRide} onEvent={setEventId} />
+          <RouteRow route={route} />
           {checks > 0 && <button className="checks" aria-label={`Easy to forget on ${longDay(id)}, ${checks}`} onClick={() => setHintDay(id)}>
             <Icon name="bulb" />{checks} easy to forget</button>}
         </>

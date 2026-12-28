@@ -59,6 +59,6 @@ export default function MapCanvas({ pins }: { pins: Pin[] }) {
 
   return <div className="daymap">
     <div ref={box} />
-    {failed && <p role="status">The map couldn't load. The route links below still work.</p>}
+    {failed && <p role="status">The map couldn't load. The day's route still works.</p>}
   </div>
 }
