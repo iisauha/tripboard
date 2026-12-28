@@ -144,8 +144,8 @@ button.more { background: none; color: var(--accent); padding-inline: 0; font-si
 .flags:empty { display: none; }
 .flags span { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; overflow: hidden; border: 2px solid #fff; background: #fff; color: var(--ink); font-size: 2.9rem; line-height: 1; text-shadow: none; box-shadow: 0 1px 6px rgb(20 32 34 / .3); }
 .flags span + span { margin-left: -.5rem; }
-.quick { display: flex; justify-content: center; gap: clamp(0rem, 1.5vw, 1.5rem); padding: 1.5rem .5rem 1.5rem; }
-.quick button { display: grid; justify-items: center; gap: .5rem; min-width: 4.5rem; padding: 0; background: none; color: #fff; font-size: .8125rem; font-weight: 500; }
+.quick { display: flex; justify-content: center; padding: 1.5rem .75rem; }
+.quick button { display: grid; justify-items: center; gap: .5rem; flex: 0 1 6rem; min-width: 0; padding: 0; background: none; color: #fff; font-size: .8125rem; font-weight: 500; }
 .quick svg { width: 1.75rem; height: 1.75rem; }
 .quick .round { background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); transition: background-color .15s; }
 @media (hover: hover) { .quick button:hover { background: none !important; } .quick button:hover .round { background: rgb(255 255 255 / .28); } }
@@ -330,7 +330,7 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
   .hero .cover { mask-image: linear-gradient(#000 calc(var(--top) + 7rem), rgb(0 0 0 / .5) calc(var(--top) + 12rem), transparent 98%); }
   .title h1 { font-size: 2.125rem; }
   .hero .flags { display: none; }
-  .quick { padding: .75rem .5rem 1rem; }
+  .quick { padding: .75rem .75rem 1rem; }
   .quick button { gap: .375rem; }
   .quick .round { width: 3rem; height: 3rem; }
   .quick svg { width: 1.5rem; height: 1.5rem; }
@@ -339,7 +339,7 @@ label.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75r
 }
 @media (max-width: 350px) {
   .kinds label { font-size: .6875rem; }
-  .quick button { min-width: 3.625rem; font-size: .75rem; }
+  .quick button { font-size: .75rem; }
   input[type=date] { padding-inline: .625rem .375rem; }
   .sheetbody { --gutter: 1rem; }
 }
