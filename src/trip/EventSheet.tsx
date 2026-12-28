@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Line, Lines } from '../Form'
 import { Icon, type IconName } from '../Icon'
 import { Sheet } from '../Sheet'
 import type { Item } from '../supabase'
 import { clock, longDay } from '../time'
 import { AttachmentsSection } from '../tools/Attachments'
 import { Bookings } from '../tools/Bookings'
-import { BackupFor, Backups } from './BackupList'
+import { BackupFor, BackupsSheet } from './BackupList'
+import { backupsOf } from './backups'
 import { FlightCard } from './FlightCard'
 import { linkName, linksOf, mapsSearch } from './links'
 import type { Event } from './schedule'
@@ -27,9 +29,12 @@ function Notes({ text }: { text: string }) {
 
 // Everything about one event. The itinerary shows only a row for it. Airport rides have their
 // own sheet, in Transfers.tsx.
-export function EventSheet({ event: { item: i, flight, way, layover }, view, onSwapped, onClose }: {
-  event: Event; view: TripView; onSwapped: (now: Item) => void; onClose: () => void
+export function EventSheet({ event: { item: i, flight, way, layover }, view, onSwapped, onFork, onClose }: {
+  event: Event; view: TripView; onSwapped: (now: Item) => void; onFork: (id: string) => void; onClose: () => void
 }) {
+  const [backing, setBacking] = useState(false)
+  const backups = backupsOf(i, view.items)
+  const canBack = !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && (view.canEdit || backups.length > 0)
   const stay = i.kind === 'lodging'
   const travels = !flight && i.kind !== 'note' && Boolean(i.day) && (view.canEdit || Boolean(i.travel_mode || i.travel_minutes || way.from))
   const status = statusOf(i)
@@ -52,7 +57,8 @@ export function EventSheet({ event: { item: i, flight, way, layover }, view, onS
         {linksOf(i).map((u) => <Fact key={u} icon="link" href={u}>{linkName(u)}</Fact>)}
       </ul>
       {travels && <Travel key={`travel-${i.id}`} item={i} way={way} view={view} />}
-      <Backups key={`backups-${i.id}`} event={i} view={view} onSwapped={onSwapped} />
+      {canBack && <Lines><Line icon="bulb" title={backups.length ? `${backups.length === 1 ? 'Backup' : 'Backups'}: ${backups.map((b) => b.title).join(', ')}` : 'Add a backup'} onClick={() => setBacking(true)} /></Lines>}
+      {backing && <BackupsSheet event={i} view={view} onSwapped={(now) => { setBacking(false); onSwapped(now) }} onFork={onFork} onClose={() => setBacking(false)} />}
       <BackupFor item={i} view={view} onDone={onClose} />
       {i.notes && <Notes text={i.notes} />}
       {i.kind !== 'note' && <Bookings key={i.id} item={i} view={view} />}
