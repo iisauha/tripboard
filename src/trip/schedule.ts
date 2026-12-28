@@ -111,6 +111,7 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
   const instant = (day: string, time: string | null | undefined) =>
     time ? Date.parse(zonedToIso(`${day}T${time.slice(0, 5)}`, zoneAt(day, time.slice(0, 5)))) : undefined
   const entries: Entry[] = []
+  const following: { entry: Entry; after: string }[] = []
   const flightOf = new Map(flights.map((f) => [f.item_id, f]))
 
   for (const item of items) {
@@ -129,8 +130,10 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     const rideFlight = group?.flight_item_id ? flightOf.get(group.flight_item_id) : undefined
     const starts = instant(item.day, item.start_time)
     const over = item.end_time && item.start_time && item.end_time < item.start_time ? shiftDay(item.day, 1) : item.day
-    entries.push({ type: 'item', item, ride: group?.leg && rideFlight ? { group, flight: rideFlight, end: group.leg, place: ridePlace(items, rideFlight, group.leg, group) } : undefined, key: item.id, day: item.day, at: sortKey(item), starts,
-      ends: item.kind === 'lodging' ? undefined : instant(over, item.end_time) ?? (starts && isRide(item) ? starts + (item.travel_minutes ?? 0) * MIN : undefined) })
+    const entry: Entry = { type: 'item', item, ride: group?.leg && rideFlight ? { group, flight: rideFlight, end: group.leg, place: ridePlace(items, rideFlight, group.leg, group) } : undefined, key: item.id, day: item.day, at: sortKey(item), starts,
+      ends: item.kind === 'lodging' ? undefined : instant(over, item.end_time) ?? (starts && isRide(item) ? starts + (item.travel_minutes ?? 0) * MIN : undefined) }
+    if (item.after_item_id && !item.start_time) following.push({ entry, after: item.after_item_id })
+    else entries.push(entry)
     if (item.kind === 'lodging' && item.end_day && item.end_day > item.day) entries.push({ type: 'checkout', item, key: `${item.id}-out`, day: item.end_day,
       at: item.end_time ? sortKey({ start_time: item.end_time, position: 0 }) : CHECKOUT, starts: instant(item.end_day, item.end_time) })
   }
@@ -151,10 +154,23 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     }
   }
 
+  entries.sort((a, b) => a.day.localeCompare(b.day) || (a.at === b.at ? 0 : a.at - b.at))
+  // Behind the event each one follows, or behind the backup that took its place that day.
+  for (const { entry, after } of following) {
+    const group = items.find((i) => i.id === after)?.option_group_id
+    const about = (e: Entry) => e.day !== entry.day ? undefined : e.type === 'item' || e.type === 'checkout' ? e.item : e.type === 'land' ? { id: e.flight.item_id, option_group_id: null } : undefined
+    let to = entries.findIndex((e) => about(e)?.id === after)
+    if (to < 0 && group) to = entries.findIndex((e) => about(e)?.option_group_id === group)
+    if (to >= 0) entry.at = entries[to]!.at
+    else to = entries.findLastIndex((e) => e.day < entry.day || (e.day === entry.day && e.at <= entry.at))
+    while (entries[to + 1]?.day === entry.day && following.some((f) => f.entry === entries[to + 1])) to++
+    entries.splice(to + 1, 0, entry)
+  }
+
   const all = [...new Set([...days, ...entries.map((e) => e.day), ...items.flatMap((i) => i.day ?? [])])].sort()
   return all.map((day) => ({
     day,
-    entries: entries.filter((e) => e.day === day).sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)),
+    entries: entries.filter((e) => e.day === day),
     planB: items.filter((i) => i.day === day && i.plan === 'B').sort((a, b) => (sortKey(a) === sortKey(b) ? 0 : sortKey(a) - sortKey(b))),
     stay: stayOn(items, day), woke: stayOn(items, shiftDay(day, -1)),
   }))
@@ -162,6 +178,16 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
 
 // A picked or suggested ride keeps its length in travel_minutes, since it is the travel.
 export const isRide = (i: Item) => i.kind === 'transport' && Boolean(i.option_group_id && i.travel_mode)
+
+// A walk, train or taxi that is an entry of its own, such as "Walk back to the hotel".
+export const isTravel = (i: Item) => i.kind === 'transport' && Boolean(i.travel_mode) && !i.option_group_id
+
+// How you reach an event, when that is saved on the event itself. It shows as a row above it.
+export const hasLeg = (entries: Entry[], n: number) => {
+  const [e, before] = [entries[n]!, entries[n - 1]]
+  return e.type === 'item' && !e.flight && !e.ride && Boolean(e.item.travel_mode) && e.item.kind !== 'note' && !isTravel(e.item)
+    && !(before?.type === 'item' && isTravel(before.item))
+}
 
 // What one stop is reached from: the row above it, and the last stop with a place. The day
 // starts where you slept, unless you land somewhere first.

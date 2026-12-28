@@ -9,6 +9,10 @@ import { supabase, type Flight, type Item, type Kind, type Member, type Role, ty
 export type Open =
   | { sheet: 'add' }
   | { sheet: 'item'; kind: Kind; item?: Item }
+  // Any event, whether or not it has a day.
+  | { sheet: 'event'; id: string }
+  // A new way to get somewhere, a saved one, or how to reach an event.
+  | { sheet: 'travel'; item?: Item; to?: Item }
   | { sheet: 'flight' }
   | { sheet: 'people' }
   | { sheet: 'trip' }

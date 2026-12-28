@@ -8,7 +8,7 @@ import type { Open, TripView } from './view'
 export const adds: { label: string; long?: string; icon: IconName; to: Open }[] = [
   { label: 'Activity', icon: 'activity', to: { sheet: 'item', kind: 'activity' } },
   { label: 'Food', icon: 'food', to: { sheet: 'item', kind: 'food' } },
-  { label: 'Travel', long: 'Walk, train or taxi', icon: 'walk', to: { sheet: 'item', kind: 'transport' } },
+  { label: 'Travel', long: 'Walk, train or taxi', icon: 'walk', to: { sheet: 'travel' } },
   { label: 'Stay', icon: 'lodging', to: { sheet: 'item', kind: 'lodging' } },
   { label: 'Flight', icon: 'flight', to: { sheet: 'flight' } },
 ]

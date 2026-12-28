@@ -44,6 +44,8 @@ export type Item = {
   end_day?: string | null
   // How you get here from the stop before.
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
+  // Set on a way to get somewhere: the event it follows.
+  after_item_id?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.
   lat?: number | null; lng?: number | null
 }
