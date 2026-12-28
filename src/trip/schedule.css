@@ -1,5 +1,9 @@
 /* One day of the itinerary. Its rows are in timeline.css. */
 .dayhead { display: flex; align-items: center; gap: .5rem; min-height: 3.8125rem; border-top: 1px solid var(--line); }
+.dayhead > .rowicon { margin-right: .375rem; }
+.dayhead .crossoff { margin-right: -.5rem; }
+.dayhead.done h3 { color: var(--quiet); text-decoration: line-through; text-decoration-color: var(--danger); }
+.dayhead.done small { display: table; text-decoration: none; }
 .dayhead h3 { flex: 1; min-width: 0; padding: .5rem 0; font-size: 1.25rem; line-height: 1.2; }
 .dayhead small { display: block; margin-top: .125rem; }
 .mapbutton { flex: none; gap: .25rem; min-height: 2.5rem; padding: 0 .875rem 0 .625rem; border-radius: 1.25rem; font-size: .9375rem; position: relative; }

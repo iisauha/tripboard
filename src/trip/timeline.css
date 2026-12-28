@@ -29,6 +29,10 @@
 .lit { position: absolute; inset: 0; display: flex; justify-content: space-between; pointer-events: none; }
 .lit span { display: flex; align-items: center; justify-content: center; background: var(--ink); color: #fff; }
 .lit b { color: inherit; }
+/* A day that is crossed off: the same X, over its number. */
+.days .crossed b { position: relative; }
+.days .crossed .redx { inset: 50% auto auto 50%; width: 1.875rem; height: 1.875rem; translate: -50% -50%; stroke-width: 2.25; }
+.lit .crossed .redx { stroke: #ff6a5c; }
 
 /* One event, always the same height, with at most one small line under its name. Long text is cut and shows in full on tap. */
 .timeline { list-style: none; }

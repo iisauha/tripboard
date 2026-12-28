@@ -23,13 +23,20 @@ export type Row = {
   route?: string | null
 }
 
+export const RedX = () => <svg className="redx" viewBox="0 0 36 36" aria-hidden="true"><path d="M6 6 30 30M30 6 6 30" /></svg>
+export const CrossIcon = ({ icon, done }: { icon: IconName; done?: boolean }) => <span className="rowicon"><Badge name={icon} />{done && <RedX />}</span>
+// An icon that is a checkbox too, for an event or a whole day.
+export const CrossOff = ({ icon, done, title, onCross }: { icon: IconName; done?: boolean; title: string; onCross: () => void }) => (
+  <button className="crossoff" role="checkbox" aria-checked={Boolean(done)} aria-label={`Done: ${title}`} onClick={onCross}><CrossIcon icon={icon} done={done} /></button>
+)
+
 // Every event looks like this, whatever it is, and is always as tall. The rest is a tap away.
 // Its icon is also its checkbox, for anyone who can change the trip.
 export const EventRow = ({ row: r, onOpen, onCross }: { row: Row; onOpen: () => void; onCross?: () => void }) => {
-  const icon = <span className="rowicon"><Badge name={r.icon} />{r.done && <svg className="redx" viewBox="0 0 36 36" aria-hidden="true"><path d="M6 6 30 30M30 6 6 30" /></svg>}</span>
+  const icon = <CrossIcon icon={r.icon} done={r.done} />
   return (
     <div className="stop">
-      {onCross && <button className="crossoff" role="checkbox" aria-checked={Boolean(r.done)} aria-label={`Done: ${r.title}`} onClick={onCross}>{icon}</button>}
+      {onCross && <CrossOff icon={r.icon} done={r.done} title={r.title} onCross={onCross} />}
       <button className={r.done ? 'stophead done' : 'stophead'} onClick={onOpen}>
         {!onCross && icon}<span className="name"><span>{r.title}{r.done && !onCross && <span className="hidden"> (done)</span>}</span>
           {(r.detail || r.file) && <small>{r.file && <Icon name="ticket" />}{r.detail ?? 'Ticket or file'}</small>}</span>

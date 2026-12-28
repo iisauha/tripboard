@@ -8,7 +8,7 @@ import { PdfSheet } from './PdfSheet'
 import './tools.css'
 
 export function TakeAlongCard({ view }: { view: TripView }) {
-  const { trip, members, items, flights, cover, cities, userId } = view
+  const { trip, members, items, flights, cover, cities, crossedDays, userId } = view
   const [saved, setSaved] = useState(false)
   const [open, setOpen] = useState<'menu' | 'pdf' | null>(null)
   const [message, setMessage] = useState('')
@@ -21,7 +21,7 @@ export function TakeAlongCard({ view }: { view: TripView }) {
     setSaved(on)
     try {
       if (on) {
-        await saveTrip(userId, { trip, members, items, flights, cover, cities })
+        await saveTrip(userId, { trip, members, items, flights, cover, cities, crossedDays })
         setMessage('Saved the itinerary, notes and flights. Not booking codes, documents, costs or lists. Signing out erases it.')
       }
       else await forgetTrip(trip.id)

@@ -115,6 +115,8 @@ untrusted there.
 - **Crossing off:** a row's icon is its checkbox, and the red X shows for everyone on the trip. `items.crossed` lists which
   of an event's rows are done (`src/trip/crossed.ts`), since a stay or flight has several. It changes nothing else: costs, the
   day's route and the order stay. Editors only, and not on the offline copy. `status` 'done' is older and unused.
+  A whole day is a row in `crossed_days`, crossed off with the icon beside its name. Every event that day then shows an X, but
+  keeps its own underneath, so bringing the day back changes none of them.
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`. Each kind has one name, in `src/kinds.ts`, for every screen.

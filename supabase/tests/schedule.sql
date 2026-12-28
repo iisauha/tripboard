@@ -63,6 +63,26 @@ select t.login('outsider');
 select t.touches('select crossed from public.items where crossed <> ''{}''', 0, 'outsider sees nothing crossed off');
 select t.touches(format('update public.items set crossed = ''{}'' where id = %L', t.id('dinner')), 0, 'outsider cannot change it');
 
+-- crossing off whole days
+select t.login('editor');
+insert into public.crossed_days (trip_id, day) values (t.id('trip'), '2030-06-01');
+select t.touches(format('insert into public.crossed_days (trip_id,day) values (%L,''2030-06-01'') on conflict (trip_id,day) do nothing', t.id('trip')), 0, 'crossing a day off twice is harmless');
+select t.login('viewer');
+select t.touches('select * from public.crossed_days', 1, 'viewer sees which days are done');
+select t.denied(format('insert into public.crossed_days (trip_id,day) values (%L,''2030-06-02'')', t.id('trip')), 'viewer cannot cross off a day');
+select t.touches('delete from public.crossed_days', 0, 'viewer cannot bring a day back');
+select t.login('outsider');
+select t.touches('select * from public.crossed_days', 0, 'outsider sees no crossed off days');
+select t.denied(format('insert into public.crossed_days (trip_id,day) values (%L,''2030-06-02'')', t.id('trip')), 'outsider cannot cross off a day');
+select t.touches('delete from public.crossed_days', 0, 'outsider cannot bring a day back');
+set role anon;
+select set_config('request.jwt.claims', '', false);
+select t.denied('select * from public.crossed_days', 'signed out: no crossed off days');
+set role authenticated;
+select t.login('editor');
+select t.denied(format('update public.crossed_days set trip_id = %L', t.id('trip2')), 'a crossed off day cannot move to another trip');
+select t.touches('delete from public.crossed_days', 1, 'editor brings the day back');
+
 -- ways that follow an event
 select t.login('editor');
 insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;
