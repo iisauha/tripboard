@@ -101,7 +101,7 @@ untrusted there.
   the event in `after_item_id`, or the backup that replaced it, so it moves when that event's time does. When the event is
   deleted or on another day, it keeps its own place. Both open in `src/trip/TravelSheet.tsx`; names are in `modes.ts`.
 - **Whole-trip schedule** (`src/trip/schedule.ts`) is worked out on the device from flights, stays and
-  stops. Landings, layovers and check-outs are never stored. "Now" uses the time zone of the last
+  stops. Landings, layovers, bag drops and check-outs are never stored as events. "Now" uses the time zone of the last
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
   same height (`src/trip/Timeline.tsx`): its name, one short line of details (`details.ts`, at most two things), and
@@ -114,7 +114,8 @@ untrusted there.
   never moves it. The sideways slide is our own, not browser scroll snapping, which could stop between days on an
   iPhone. A swipe turns one page, and it always ends on a whole day. The date strip and its
   highlight slide with it; every date is drawn dark and light so none changes while it moves. Only the current day and the two beside it are drawn.
-- **Stays** end on `end_day`, and `end_time` is then the check-out time.
+- **Stays** end on `end_day`, and `end_time` is then the check-out time. `bags_time` is when you leave your bags
+  there before check-in. It gets a row of its own that day, and the day's route stops there.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. The sheet (`src/trip/Transfers.tsx`) asks the same as any other travel. The other end is that day's
   stay, or the place saved in `place_*`. Google Maps gets its address or position, never just a name.

@@ -46,7 +46,7 @@ export function dayRoute(day: Day): DayRoute {
   for (const e of day.entries) {
     if (e.type === 'land') land(e.flight)
     // Without a time nobody said when they go back to check out.
-    else if (e.type === 'checkout' && e.item.end_time) add({ ...e.item, travel_mode: null })
+    else if ((e.type === 'checkout' && e.item.end_time) || e.type === 'bags') add({ ...e.item, travel_mode: null })
     else if (e.type === 'item' && e.flight) {
       add(airport(e.flight.from_airport))
       if (e.overnight) routes.push([])
