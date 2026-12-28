@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { fake, item, TRIP } from './fake.ts'
+import { fake, flight, item, TRIP } from './fake.ts'
 
 const stops = (n: number) => Array.from({ length: n }, (_, i) => item({ title: `Stop ${i + 1}`, start_time: `${String(9 + i).padStart(2, '0')}:00:00`, lat: 41 + i / 100, lng: 2 }))
 const at = (n: number) => `${41 + (n - 1) / 100},2`
@@ -67,4 +67,21 @@ test('the link carries addresses, and the open map looks up the stops that only 
   await page.getByRole('button', { name: /map/i }).first().click()
   await expect(page.locator('.maphint')).toHaveText(/^Not on the map: 3\. Museum\./)
   expect(asked.slice(2)).toEqual(['9 Lost St, Sampletown'])
+})
+
+test('landing, dropping bags and checking in are three stops, on the route and on the map', async ({ page }) => {
+  const fly = item({ title: 'Flight to Lisbon', kind: 'flight', day: '2030-06-02', start_time: '22:00:00' })
+  const ride = item({ title: 'Taxi', kind: 'transport', travel_mode: 'taxi', option_group_id: 'g', start_time: '10:00:00' })
+  const stay = item({ title: 'Harbor hotel', kind: 'lodging', end_day: '2030-06-05', bags_time: '10:45:00', start_time: '15:00:00', address: '1 Sample Street, Sampletown', lat: 38.71, lng: -9.14 })
+  await fake(page, { items: [fly, ride, stay], flights: [flight(fly.id)],
+    option_groups: [{ id: 'g', trip_id: TRIP, title: 'Ride', day: '2030-06-03', flight_item_id: fly.id, leg: 'from_airport', chosen_item_id: ride.id }] })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: 'Monday, Jun 3', exact: true }).click()
+  const row = page.locator('.page:not([inert])').getByRole('link', { name: /Whole day route/ })
+  await expect(row).toContainText('3 stops by car')
+  const q = new URL((await row.getAttribute('href'))!).searchParams
+  expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual(['LIS airport', null, '1 Sample Street, Sampletown'])
+  await page.locator('.page:not([inert])').getByRole('button', { name: /map/i }).first().click()
+  await expect(page.locator('.mappin')).toHaveText(['1', '2 · 3'])
+  await expect(page.locator('.mappin').last()).toHaveAttribute('aria-label', '2. Drop bags at Harbor hotel\n3. Check in at Harbor hotel')
 })

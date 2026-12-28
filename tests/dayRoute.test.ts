@@ -27,6 +27,35 @@ test('stops at the stay to drop bags, and again to check in', () => {
   assert.deepEqual(names(route([stay, item('A', '09:00', 1.01)])), ['Hotel', 'A', 'Hotel'])
 })
 
+test('landing, dropping bags and checking in are three stops, and Google gets the hotel once', () => {
+  const f = item('Fly', '22:00', null, { kind: 'flight', day: '2030-06-03' })
+  const over = flight('Fly', { departs_at: '2030-06-03T22:00:00Z', arrives_at: `${D}T07:00:00Z` })
+  const stay = item('Hotel', '15:00', null, { kind: 'lodging', day: D, end_day: '2030-06-05', bags_time: '09:45', address: '12 Sample St, Sampletown' })
+  const group = { id: 'g', flight_item_id: 'Fly', leg: 'from_airport', chosen_item_id: 'Ride', buffer_minutes: null } as unknown as OptionGroup
+  const ride = item('Ride', '08:00', null, { kind: 'transport', option_group_id: 'g', travel_mode: 'taxi' })
+  const labels = (r: ReturnType<typeof route>) => r.stops.map((s) => s.label ?? s.title)
+  const r = route([f, ride, stay], [over], [group])
+  assert.deepEqual(labels(r), ['BBB airport', 'Drop bags at Hotel', 'Check in at Hotel'])
+  const url = new URL(r.whole!).searchParams
+  assert.deepEqual([url.get('origin'), url.get('waypoints'), url.get('destination')], ['BBB airport', null, '12 Sample St, Sampletown'])
+  assert.deepEqual(r.parts(5).map((p) => [p.from, p.to]), [[1, 3]])
+  // With something in between, Google goes back to the hotel.
+  const far = route([f, ride, stay, item('Museum', '11:00', null, { address: '3 Other St, Sampletown' })], [over], [group])
+  assert.deepEqual(labels(far), ['BBB airport', 'Drop bags at Hotel', 'Museum', 'Check in at Hotel'])
+  assert.equal(new URL(far.whole!).searchParams.get('waypoints'), '12 Sample St, Sampletown|3 Other St, Sampletown')
+  // Without a bag drop, the ride there and checking in stay one stop.
+  assert.deepEqual(labels(route([f, ride, { ...stay, bags_time: null }], [over], [group])), ['BBB airport', 'Check in at Hotel'])
+  // Walking back and checking in are one stop too.
+  const back = item('Walk back to Hotel', '14:50', null, { kind: 'transport', travel_mode: 'walk', address: stay.address })
+  assert.equal(route([f, ride, stay, item('Museum', '11:00', null, { address: '3 Other St, Sampletown' }), back], [over], [group]).stops.length, 4)
+})
+test('parts of a long day keep the numbers when one stop is counted twice', () => {
+  const stay = { ...hotel, day: D, start_time: '08:30', bags_time: '08:00' }
+  const r = route([stay, ...Array.from({ length: 6 }, (_, i) => item(`S${i}`, `${10 + i}:00`, 1.01 + i / 100))])
+  assert.equal(r.stops.length, 8)
+  assert.deepEqual(r.parts(5).map((p) => [p.from, p.to]), [[1, 6], [6, 8]])
+})
+
 test('starts where you slept and follows the order, a new time, and a removal', () => {
   const [a, b, c] = [item('A', '09:00', 1.01), item('B', '10:00', 1.02), item('C', '11:00', 1.03)]
   assert.deepEqual(names(route([hotel, a, b, c])), ['Hotel', 'A', 'B', 'C'])

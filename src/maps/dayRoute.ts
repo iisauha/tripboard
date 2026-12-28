@@ -1,9 +1,10 @@
 import type { Flight, Item, TravelMode } from '../supabase'
 import type { Day } from '../trip/schedule'
 import { airportSpots } from './airportSpots.ts'
-import { legEstimate, MOST_STOPS, routeParts, routeStops, type Leg, type Stop } from './routes.ts'
+import { legEstimate, MOST_STOPS, routeParts, routeStops, samePlace, type Leg, type Stop } from './routes.ts'
 
-export type DayStop = Stop & { airport?: boolean }
+// `label` says what you do there, when the title is only the place.
+export type DayStop = Stop & { airport?: boolean; label?: string; visit?: 'bags' | 'checkin' }
 export type DayRoute = {
   stops: DayStop[]
   // Events the route can't include, because nobody said where they are.
@@ -12,6 +13,19 @@ export type DayRoute = {
   // The whole day in one link. Missing when a flight or Google's limit makes that impossible.
   whole?: string
   parts: (maxStops: number) => Leg<DayStop>[]
+}
+
+// The stops as people count them. Two in a row at one place are one stop, except dropping bags
+// and checking in: you go there for each, so each has its own number. Google gets the place once.
+function countStops(route: DayStop[]) {
+  const counted: DayStop[] = []
+  for (const s of route.filter((x) => routeStops([x]).length)) {
+    const last = counted.at(-1)
+    if (!last || !samePlace(last, s) || (last.visit === 'bags' && s.visit === 'checkin')) counted.push(s)
+    // A ride to the hotel and what you do there are one stop, named after what you do.
+    else counted[counted.length - 1] = { ...last, label: last.label ?? s.label, visit: last.visit ?? s.visit }
+  }
+  return counted
 }
 
 const FAR_ON_FOOT = 45 // minutes
@@ -39,14 +53,15 @@ export function dayRoute(day: Day): DayRoute {
   const missing: string[] = []
   const add = (s: DayStop) => routes.at(-1)!.push(s)
   const land = (f: Flight) => routes.push([airport(f.to_airport)])
-  const visit = (i: Item) => { if (routeStops([i]).length) add(i); else if (i.kind !== 'note') missing.push(i.title) }
+  const visit = (i: Item) => { if (routeStops([i]).length) add(i.kind === 'lodging' ? { ...i, label: `Check in at ${i.title}`, visit: 'checkin' } : i); else if (i.kind !== 'note') missing.push(i.title) }
 
   // The day starts where you slept.
   if (day.woke) add({ ...day.woke, travel_mode: null })
   for (const e of day.entries) {
     if (e.type === 'land') land(e.flight)
     // Without a time nobody said when they go back to check out.
-    else if ((e.type === 'checkout' && e.item.end_time) || e.type === 'bags') add({ ...e.item, travel_mode: null })
+    else if (e.type === 'checkout' && e.item.end_time) add({ ...e.item, travel_mode: null })
+    else if (e.type === 'bags') add({ ...e.item, travel_mode: null, label: `Drop bags at ${e.item.title}`, visit: 'bags' })
     else if (e.type === 'item' && e.flight) {
       add(airport(e.flight.from_airport))
       if (e.overnight) routes.push([])
@@ -60,16 +75,18 @@ export function dayRoute(day: Day): DayRoute {
   }
 
   // A place alone, such as an airport between two flights, is not a route.
-  const drawn = routes.map(routeStops).filter((r) => r.length > 1)
-  const mode = wayOf(drawn)
+  const drawn = routes.map(countStops).filter((r) => routeStops(r).length > 1)
+  const mode = wayOf(drawn.map(routeStops))
   const parts = (maxStops: number) => {
     let before = 0
     return drawn.flatMap((r) => {
-      const legs = routeParts(r, maxStops, mode).map((l) => ({ ...l, from: l.from + before, to: l.to + before }))
+      // The number of the last stop at each place, since a link takes the place once.
+      const numbers = r.flatMap((s, n) => (r[n + 1] && samePlace(s, r[n + 1]!) ? [] : [before + n + 1]))
+      const legs = routeParts(r, maxStops, mode).map((l) => ({ ...l, from: l.from === 1 ? before + 1 : numbers[l.from - 1]!, to: numbers[l.to - 1]! }))
       before += r.length
       return legs
     })
   }
   const most = parts(MOST_STOPS)
-  return { stops: drawn.length ? drawn.flat() : routes.flatMap(routeStops), missing, mode, whole: most.length === 1 ? most[0]!.url : undefined, parts }
+  return { stops: drawn.length ? drawn.flat() : routes.flatMap(countStops), missing, mode, whole: most.length === 1 ? most[0]!.url : undefined, parts }
 }

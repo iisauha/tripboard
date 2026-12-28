@@ -46,7 +46,7 @@ export function DayMap({ stops, onFound }: { stops: DayStop[]; onFound?: (placed
   }, [unplaced, lat, lng])
 
   if (!stops.length) return null
-  const placed = stops.map((s, i) => ({ label: String(i + 1), title: s.title, spot: hasPosition(s) ? { lat: s.lat, lng: s.lng } : found[placeText(s)] }))
+  const placed = stops.map((s, i) => ({ label: String(i + 1), title: s.label ?? s.title, spot: hasPosition(s) ? { lat: s.lat, lng: s.lng } : found[placeText(s)] }))
   const pins = placed.flatMap(({ spot, ...p }) => spot ? [{ ...p, ...spot }] : [])
   const looking = placed.filter((p) => p.spot === undefined).length
   const missing = placed.filter((p) => p.spot === null)
