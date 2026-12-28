@@ -144,7 +144,11 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     }
     const hit = rows.filter((r) => matches(r, url.searchParams))
     if (method === 'PATCH') hit.forEach((r) => Object.assign(r, body))
-    if (method === 'DELETE') tables[table] = rows.filter((r) => !hit.includes(r))
+    if (method === 'DELETE') {
+      tables[table] = rows.filter((r) => !hit.includes(r))
+      // The database lets go of a deleted event the same way.
+      if (table === 'items') tables.option_groups?.forEach((g) => { if (hit.some((r) => r.id === g.chosen_item_id)) g.chosen_item_id = null })
+    }
     return reply(hit)
   }
 

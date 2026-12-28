@@ -16,29 +16,29 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
     documents: [{ id: 'd', trip_id: TRIP, item_id: a.id, kind: 'note', title: 'Table by the window', visibility: 'shared', body: 'x', created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
   })
   await page.goto(`trip/${TRIP}`)
-  await expect(row(page, 'Dinner by the harbor')).toContainText('2 backups')
   await expect(row(page, 'Tapas')).toHaveCount(0)
   const heights = await page.locator('.itinerary .timeline button').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height)))
   expect(new Set(heights).size, 'rows keep one height').toBe(1)
 
   await page.getByRole('button', { name: 'Monday, Jun 3', exact: true }).click() // it opens on the flight's day
   await row(page, 'Dinner by the harbor').click()
-  await expect(sheet(page)).toContainText("If it's full")
+  await sheet(page).getByRole('button', { name: '2 backups' }).click()
+  await expect(sheet(page).last()).toContainText("If it's full")
   await page.getByRole('button', { name: 'Swap in Tapas' }).click()
   await expect(page.getByRole('alert')).toContainText('Dinner by the harbor is booked for 7:00 PM. Swapping doesn\'t cancel it.')
   expect(b.day).toBeNull()
   await page.getByRole('button', { name: 'Swap anyway' }).click()
   await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Tapas around the corner')
-  await expect(sheet(page)).toContainText('Booked for 7:00 PM')
   await expect(sheet(page)).not.toContainText('Table by the window')
   expect(db.tables.items!.filter((i) => i.option_group_id === 'g' && i.day).map((i) => i.title)).toEqual(['Tapas around the corner'])
 
   // The new one has no booking, so going back takes a single tap.
+  await sheet(page).getByRole('button', { name: '2 backups' }).click()
   await page.getByRole('button', { name: 'Swap in Dinner by the harbor' }).click()
   await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Dinner by the harbor')
   await expect(sheet(page)).toContainText('Table by the window')
   await sheet(page).getByRole('button', { name: 'Close' }).click()
-  await expect(row(page, 'Dinner by the harbor')).toContainText('2 backups')
+  await expect(row(page, 'Dinner by the harbor')).toBeVisible()
   await expect(row(page, 'Fly to')).toHaveCount(1)
 })
 
@@ -47,6 +47,7 @@ test('a booking kept only under Bookings still warns', async ({ page }) => {
   await fake(page, { items: [a, tapas()], option_groups: [group({ chosen_item_id: a.id })], reservations: [{ id: 'r', item_id: a.id, traveler_id: ME, visibility: 'private' }] })
   await page.goto(`trip/${TRIP}`)
   await row(page, 'Dinner by the harbor').click()
+  await sheet(page).getByRole('button', { name: 'Backup: Tapas' }).click()
   await page.getByRole('button', { name: 'Swap in Tapas' }).click()
   await expect(page.getByRole('alert')).toContainText('has a booking')
   await page.getByRole('button', { name: "Don't swap" }).click()
@@ -57,6 +58,7 @@ test('adding a backup, new or saved', async ({ page }) => {
   const db = await fake(page, { items: [dinner({ option_group_id: null }), item({ title: 'Noodle bar', kind: 'food', day: null }), item({ title: 'Museum', plan: 'B' })] })
   await page.goto(`trip/${TRIP}`)
   await row(page, 'Dinner by the harbor').click()
+  await sheet(page).getByRole('button', { name: 'Backup', exact: true }).click()
   await page.getByRole('button', { name: 'Add a backup' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Bakery')
   await page.getByRole('button', { name: 'If tired' }).click()
@@ -66,28 +68,30 @@ test('adding a backup, new or saved', async ({ page }) => {
   await page.getByLabel('Which place').selectOption({ label: 'Noodle bar' })
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Swap in Noodle bar' })).toBeVisible()
+  await sheet(page).last().getByRole('button', { name: 'Close' }).click()
   await sheet(page).getByRole('button', { name: 'Close' }).click()
 
   // A Plan B from before becomes a backup once it has an event.
   await row(page, 'Museum').click()
   await page.getByLabel('Make it a backup for').selectOption({ label: 'Dinner by the harbor' })
-  await expect(row(page, 'Dinner by the harbor')).toContainText('3 backups')
   await expect(row(page, 'Museum')).toHaveCount(0)
+  await row(page, 'Dinner by the harbor').click()
+  await expect(sheet(page).getByRole('button', { name: '3 backups' })).toBeVisible()
   expect(db.tables.items!.find((i) => i.title === 'Bakery')).toMatchObject({ backup_reason: 'If tired', kind: 'food', day: null })
 })
 
-test('a saved choice nobody made waits under Not scheduled yet', async ({ page }) => {
+test('a saved choice nobody made waits under No day yet', async ({ page }) => {
   const a = tapas({ title: 'One' })
   const db = await fake(page, { items: [a, tapas({ title: 'Two' })], option_groups: [group({ title: 'First night' })], option_votes: [{ trip_id: TRIP, item_id: a.id, user_id: FRIEND }] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByText('Not scheduled yet').click()
+  await page.getByText('No day yet').click()
   await page.getByRole('button', { name: 'First night' }).click()
   await expect(sheet(page)).toContainText('Sam Sample')
   await page.getByRole('button', { name: 'Vote for Two' }).click()
   await expect.poll(() => db.tables.option_votes!.length).toBe(2)
   await page.getByRole('button', { name: 'Pick Two' }).click()
-  await expect(row(page, 'Two')).toContainText('1 backup')
-  await expect(page.getByText('Not scheduled yet')).toHaveCount(0)
+  await expect(row(page, 'Two')).toBeVisible()
+  await expect(page.getByText('No day yet')).toHaveCount(0)
 })
 
 test('a viewer sees backups but cannot swap', async ({ page }) => {

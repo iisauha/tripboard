@@ -216,7 +216,7 @@ test('there are three tabs, and a place without a day waits under the itinerary'
   await page.goto(`trip/${TRIP}?tab=ideas`)
   await expect(page.locator('.tabbar').getByRole('button')).toHaveText(['Itinerary', 'Costs', 'Documents'])
   await expect(page.getByRole('button', { name: /Montserrat day trip/ })).toBeHidden()
-  await page.getByText('Not scheduled yet').click()
+  await page.getByText('No day yet').click()
   await page.getByRole('button', { name: /Montserrat day trip/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
@@ -240,18 +240,16 @@ test('every event is one row of the same height, shown once, and opens on tap', 
   await expect(page.locator('.page:not([inert])').getByText(/^Getting from/).first()).toBeVisible() // rides load after the plan does
   const heights = await page.locator('.timeline > li').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(8)
-  expect(new Set(heights)).toEqual(new Set([60]))
+  expect(new Set(heights.map(Math.round))).toEqual(new Set([56]))
   await expect(page.locator('.page:not([inert])').getByText(/Fly to Lisbon/)).toHaveCount(1)
   // Nothing of a flight sits outside its row until it's tapped.
   await expect(page.locator('.flightcard')).toHaveCount(0)
 
-  await page.getByRole('button', { name: /Sagrada/ }).click()
+  await page.getByRole('button', { name: /^Basílica/ }).click()
   const sheet = page.getByRole('dialog')
-  for (const text of ['Needs booking', '1 h 35 min by transit', 'About €129.50 each', /^Meet the guide/, 'tickets.example.org']) await expect(sheet.getByText(text)).toBeVisible()
-  await sheet.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: '1 to book' }).click()
-  await page.getByRole('dialog', { name: 'Still to book' }).getByRole('button', { name: /Sagrada/ }).click()
-  await expect(page.getByRole('dialog', { name: /Sagrada/ })).toBeVisible()
+  for (const text of [/4:45 PM to 6:15 PM/, /^Meet the guide/, 'tickets.example.org']) await expect(sheet.getByText(text)).toBeVisible()
+  // What it costs is in Costs, and nothing asks to book it.
+  await expect(sheet.getByText(/129|book/i)).toHaveCount(0)
 })
 
 test('the date strip shows whole dates edge to edge, and the card fits each day', async ({ page }) => {

@@ -21,9 +21,9 @@ test('one tap opens the whole day, and it follows a new time and a swapped backu
   await page.getByLabel('Starts').fill('10:30')
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await expect.poll(link).toEqual([at(2), at(1), at(3)])
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 
   await page.getByRole('button', { name: /^Stop 3/ }).click()
+  await page.getByRole('button', { name: 'Backup: Spare' }).click()
   await page.getByRole('button', { name: 'Swap in Spare' }).click()
   await expect.poll(link).toEqual([at(2), at(1), '41.5,2'])
   expect(db.tables.items!.find((i) => i.title === 'Spare')!.day).toBe('2030-06-03')
