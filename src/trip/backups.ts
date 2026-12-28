@@ -28,5 +28,11 @@ export function undecided(groups: OptionGroup[], items: Item[]): Choice[] {
   })
 }
 
+// They go by their own names. The group's title is the name its event had, which may be deleted.
+export function choiceName(options: Item[]) {
+  const names = options.map((i) => i.title)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? ''
+}
+
 // The line under a backup's name.
 export const about = (i: Item) => [i.backup_reason, isHeld(i) ? `Booked${i.reserved_time ? ` for ${clock(i.reserved_time)}` : ''}` : clock(i.start_time)].filter(Boolean).join(' · ')
