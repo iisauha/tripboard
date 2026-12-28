@@ -60,17 +60,17 @@
 .timeline > li.under { border-top: 0; margin-block: -.625rem -.375rem; }
 .way { height: 2.75rem; }
 .waycross, .waycross:hover:not(:disabled) { flex: none; display: flex; justify-content: flex-start; align-items: center; width: 3.125rem; height: 100%; min-height: 0; padding: 0; border-radius: .5rem; background: none; }
-.bend { display: block; width: 2.25rem; height: 2.25rem; fill: none; stroke: #8b989c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bend { display: block; width: 2.25rem; height: 2.25rem; fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .waycross .redx { inset: .375rem; width: 1.5rem; height: 1.5rem; }
 .wayhead, .wayhead:hover:not(:disabled) { flex: 1; min-width: 0; display: flex; justify-content: flex-start; align-items: center; gap: 0; height: 100%; min-height: 0; padding: 0; border-radius: .5rem; background: none; color: var(--quiet); font-size: .875rem; font-weight: 400; text-align: left; white-space: nowrap; }
-.waytitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.waytitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--blue); font-weight: 500; }
 .about { flex: none; }
 .wayhead > .icon { flex: none; width: .875rem; height: .875rem; margin-left: .375rem; }
 .wayhead > .when { margin-left: auto; padding-left: .375rem; max-width: none; font-size: .875rem; }
 .wayhead.done .waytitle { text-decoration: line-through; text-decoration-color: var(--danger); color: var(--quiet); }
 .way .routelink { height: 100%; font-size: .875rem; }
 .way .routelink .icon { width: 1.125rem; height: 1.125rem; }
-@media (max-width: 350px) { .way .routelink span { display: none; } }
+@media (max-width: 350px) { .way .routelink span { display: none; } .wayhead, .wayhead > .when { font-size: .8125rem; } .waycross { width: 2.5rem; } }
 
 .itinerary .planb { margin: 0; padding: .75rem 0 .25rem; color: var(--quiet); font-size: .8125rem; font-weight: 600; }
 .timeline + .planb { border-top: 1px solid var(--line); }
