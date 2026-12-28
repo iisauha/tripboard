@@ -6,7 +6,7 @@ import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup, type TravelMode } from '../supabase'
 import { useRows, useSave } from '../tools/live'
 import { ItemBits, ItemLines } from './ItemExtras'
-import { modeName, modeOptions, placeIn, travelTitle } from './modes'
+import { addMode, modeOptions, placeIn, travelTitle } from './modes'
 import { addRide } from './rides'
 import { buildSchedule, ridePlace, wayTo } from './schedule'
 import { aftersOn, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, type Spot } from './travel'
@@ -74,7 +74,7 @@ function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () 
         {where === OTHER && <Finder view={view} onFound={setFound} />}
         {afters.length > 0 && <Pick label="After" value={after} disabled={busy} options={[[START, 'Start of the day'], ...afters.map((a) => [a.key, a.title] as const)]} onChange={setAfter} />}
         {error && <p role="alert" className="error">{error}</p>}
-        <Actions><button className="primary" disabled={busy || !spot || Boolean(spot.flight && !groups.rows)}>{busy ? 'Saving…' : `Add ${modeName(mode).toLowerCase()}`}</button></Actions>
+        <Actions><button className="primary" disabled={busy || !spot || Boolean(spot.flight && !groups.rows)}>{busy ? 'Saving…' : addMode(mode)}</button></Actions>
       </form>
     </Sheet>
   )

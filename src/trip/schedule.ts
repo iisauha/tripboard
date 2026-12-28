@@ -1,7 +1,7 @@
 import type { Flight, Item, OptionGroup, TravelMode } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
 import { directionsUrl, routeStops } from '../maps/routes.ts'
-import { modeName, placeIn } from './modes.ts'
+import { freshTitle, modeName, placeIn } from './modes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
@@ -53,6 +53,10 @@ export function rideStart(f: Flight, end: End, minutes: number, group?: OptionGr
   if (end === 'from_airport') return curb(f, end, group)
   return wall(new Date(Date.parse(f.departs_at) - (bufferOf(f, end, group) + minutes) * MIN).toISOString(), f.from_time_zone)
 }
+
+// When a ride from the airport that takes this long gets there.
+export const rideArrives = (f: Flight, minutes: number, group?: OptionGroup) =>
+  wall(new Date(Date.parse(f.arrives_at) + (bufferOf(f, 'from_airport', group) + minutes) * MIN).toISOString(), f.to_time_zone)
 
 export function layovers(flights: Flight[]) {
   const sorted = [...flights].sort((a, b) => Date.parse(a.departs_at) - Date.parse(b.departs_at))
@@ -118,7 +122,8 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
   // A way to a saved place goes where that place is now, even after its address was corrected.
   const placed = (way: Item): Item => {
     const to = isTravel(way) && items.find((i) => i.title === placeIn(way.title) && i.kind !== 'transport' && routeStops([i]).length)
-    return to ? { ...way, address: to.address, lat: to.lat, lng: to.lng } : way
+    const named = isTravel(way) ? { ...way, title: freshTitle(way.title) } : way
+    return to ? { ...named, address: to.address, lat: to.lat, lng: to.lng } : named
   }
   for (const saved of items) {
     if (saved.plan !== 'A' || !saved.day) continue
