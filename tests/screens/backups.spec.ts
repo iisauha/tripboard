@@ -82,6 +82,7 @@ test('adding a backup, new or saved', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a backup' }).click()
   await top(page).getByRole('button', { name: 'Add a backup' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Bakery')
+  await page.getByRole('button', { name: 'Just use “Bakery”' }).click()
   await page.getByLabel('Use it').selectOption("If we're tired")
   await page.getByRole('button', { name: 'Save backup' }).click()
   await expect(page.getByRole('button', { name: 'Use Bakery' })).toBeVisible()

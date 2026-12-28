@@ -1,8 +1,11 @@
 // Place search on free OpenStreetMap services with no key: Photon first, then Nominatim
-// when it doesn't answer. Both public servers are for occasional use, so search when
-// asked, never on each keystroke. Nominatim forbids that and needs the referrer.
+// when it doesn't answer. Both public servers are for occasional use, so nothing is sent on
+// each keystroke. Suggestions ask Photon once typing has paused. Nominatim forbids
+// suggestions and needs the referrer, so it is asked only when someone presses search.
 // https://github.com/komoot/photon
 // https://operations.osmfoundation.org/policies/nominatim/
+import { hasHouseNumber } from './routes.ts'
+
 export type Place = { title: string; address: string; lat: number; lng: number }
 type Feature = { geometry?: { coordinates?: unknown }; properties?: Record<string, unknown> }
 
@@ -37,7 +40,7 @@ async function get(url: string, signal: AbortSignal): Promise<unknown> {
   return res.json()
 }
 
-export async function searchPlaces(text: string, near: Near, signal: AbortSignal) {
+export async function searchPlaces(text: string, near: Near, signal: AbortSignal, suggesting = false) {
   const q = text.trim()
   // A rough area is enough to rank nearby places first.
   const lat = near && Math.round(near.lat * 10) / 10
@@ -59,6 +62,7 @@ export async function searchPlaces(text: string, near: Near, signal: AbortSignal
     places = (body.features ?? []).map(fromPhoton)
   } catch {
     signal.throwIfAborted()
+    if (suggesting) return []
     places = (await get(`https://nominatim.openstreetmap.org/search?${nominatim}`, signal) as Found[]).map(fromNominatim)
   }
   const found = places.filter((x) => x !== null)
@@ -74,3 +78,8 @@ export async function findStop(text: string, near: Near, signal: AbortSignal) {
   if (!found || (near && (Math.abs(found.lat - near.lat) > FAR || Math.abs(found.lng - near.lng) > FAR))) return null
   return { lat: found.lat, lng: found.lng }
 }
+
+// Without a house number the address only names the area, so it keeps the place's name,
+// whatever the event is called later.
+export const withName = (p: Place): Place => (hasHouseNumber(p.address) ? p
+  : { ...p, address: [p.title, p.address].filter(Boolean).join(', ').slice(0, 300) })
