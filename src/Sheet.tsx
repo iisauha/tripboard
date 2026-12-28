@@ -7,7 +7,15 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDialogElement>(null)
   const typed = useRef(false)
   const leaving = useRef(false)
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); return stopTyping }, [])
+  useEffect(() => {
+    const sheet = ref.current
+    if (sheet && !sheet.open) {
+      sheet.showModal()
+      // The browser picks the close button, and an iPhone draws a ring around it.
+      if (document.activeElement?.getAttribute('aria-label') === 'Close') sheet.focus()
+    }
+    return stopTyping
+  }, [])
 
   // Slides away before it closes.
   function leave() {
@@ -31,7 +39,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     moveTo(0)
   }
   return (
-    <dialog ref={ref} aria-label={title}
+    <dialog ref={ref} tabIndex={-1} aria-label={title}
       onClose={(e) => { if (e.target === ref.current) onClose() }}
       onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); leave() } }}
       onInput={() => { typed.current = true }}
