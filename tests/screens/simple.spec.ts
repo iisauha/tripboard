@@ -171,6 +171,20 @@ test('a list shows what is left, keeps what is done at the end, and is edited on
   await expect(btn(page, 'Delete list')).toBeVisible()
 })
 
+test("an event's files come last, under their own heading", async ({ page }) => {
+  const stay = item({ title: 'Casa Azul', kind: 'lodging', day: '2030-06-03', end_day: '2030-06-05', notes: 'Drop off bags only', links: ['https://www.airbnb.com/rooms/1'] })
+  const doc = (id: string, kind: string, title: string, over = {}) => ({ id, trip_id: TRIP, item_id: stay.id, kind, title, visibility: 'shared', url: null, body: null, mime_type: null, path: null, created_by: ME, created_at: id, ...over })
+  await fake(page, { items: [stay], documents: [
+    doc('1', 'file', 'Booking confirmation for a stay with a very long name', { mime_type: 'application/pdf', path: 'x/1' }), doc('2', 'file', 'Front door', { mime_type: 'image/jpeg', path: 'x/2' }), doc('3', 'note', 'Ring twice', { body: 'Ring twice' })] })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: /Casa Azul/ }).first().click()
+  await expect(sheet(page).getByRole('listitem')).toHaveText([/^Check in/, /^Check out/, 'Ring twice', 'Airbnb', 'Drop off bags only', /^Booking confirmation.*PDF$/, 'Front doorPhoto'])
+  const files = sheet(page).locator('section', { has: page.getByRole('heading', { name: 'Attached files' }) })
+  await expect(files.getByRole('listitem')).toHaveCount(2)
+  await files.getByRole('button', { name: /Front door/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Front door' })).toBeVisible()
+})
+
 test('a new list starts filled in, and shared', async ({ page }) => {
   const db = await fake(page)
   await page.goto(`trip/${TRIP}?tab=documents`)

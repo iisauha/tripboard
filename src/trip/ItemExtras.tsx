@@ -4,14 +4,14 @@ import { Actions, Line, Lines } from '../Form'
 import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
-import { AttachmentButtons, AttachmentRows } from '../tools/Attachments'
+import { AttachedFiles, AttachmentButtons, AttachmentRows } from '../tools/Attachments'
 import { useSave } from '../tools/live'
 import { firstLine } from './details'
 import { linkName, linksOf } from './links'
 import type { TripView } from './view'
 
-// What was added to an event, one row each: its files, links and details. Older links and
-// notes are saved on the event itself. `before` and `children` are more rows around them.
+// What was added to an event, one row each: its links and details, then its files last. Older
+// links and notes are saved on the event itself. `before` and `children` are more rows around them.
 export function ItemLines({ item, view, before, children }: { item: Item; view: TripView; before?: ReactNode; children?: ReactNode }) {
   const [reading, setReading] = useState(false)
   return <>
@@ -22,6 +22,7 @@ export function ItemLines({ item, view, before, children }: { item: Item; view: 
       {item.notes && <Line icon="note" title={firstLine(item.notes)} onClick={() => setReading(true)} />}
       {children}
     </Lines>
+    <AttachedFiles itemId={item.id} view={view} />
     {reading && item.notes !== null && createPortal(<Notes item={item} view={view} onClose={() => setReading(false)} />, document.body)}
   </>
 }

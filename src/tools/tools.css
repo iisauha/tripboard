@@ -116,6 +116,9 @@
 .filename input:focus-visible { box-shadow: 0 2px 0 var(--focus); }
 .filename > .icon { color: var(--quiet); }
 .filename + .pick { border-top: 1px solid var(--line); }
+/* An event's files, kept apart from its details and links. */
+.attached { grid-column: 1 / -1; padding-top: .875rem; border-top: 1px solid var(--line); }
+.attached h3 { color: var(--quiet); font-size: .875rem; font-weight: 600; }
 .bits:first-child { border-top: 0; padding-top: 0; }
 /* Inside a card these rows keep their own height and lines. */
 .card > .lines > li::before { content: none; }
