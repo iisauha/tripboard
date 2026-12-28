@@ -15,7 +15,8 @@ import { addMode, modeOptions } from './modes'
 import { Finder } from './TravelSheet'
 import type { TripView } from './view'
 
-const steps = [15, 30, 45, 60, 90, 120, 150, 180, 240]
+// Minutes after landing, or before the flight.
+const waits = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 105, 120, 135, 150, 165, 180, 210, 240, 300]
 const lengths = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240]
 const choices = (list: number[], now: number | null) => [...new Set(now === null ? list : [...list, now])].sort((a, b) => a - b)
 
@@ -46,7 +47,6 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const toAirport = end === 'to_airport'
   const code = rideAirport(flight, end)
   const buffer = bufferOf(flight, end, group)
-  const at = curb(flight, end, group)
   const options = group ? view.items.filter((i) => i.option_group_id === group.id) : []
   const chosen = options.find((i) => i.id === group?.chosen_item_id)
   const place = ridePlace(view.items, flight, end, group)
@@ -88,10 +88,16 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
     setTyped(null)
     if (key !== picked) void goTo(key === 'stay' ? null : stays.find((s) => s.id === key)!)
   }
+  // Picked as a time of day, kept as the wait, so it moves along when the flight does.
+  const airportTime = <Pick label={toAirport ? 'Be at airport' : 'Leave airport'} value={String(buffer)} disabled={locked}
+    options={choices(toAirport ? waits.slice(3) : waits, buffer).map((m) => {
+      const time = clock(curb(flight, end, { ...group, buffer_minutes: m } as OptionGroup).time)!
+      return [String(m), `${time}, ${m ? `${length(m)} ` : ''}${toAirport ? 'before the flight' : m ? 'after landing' : 'when you land'}`, time] as const
+    })}
+    onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />
   return (
     <Sheet title={chosen && group ? rideTitle(chosen, { flight, end, group, place }) : toAirport ? `Getting to ${code}` : `Getting from ${code}`} onClose={onClose}>
-      <p className="under">{dayAndDate(start.day)}. {toAirport ? `${minutes === null ? 'Be' : `Leave by ${clock(start.time)} to be`} there by ${clock(at.time)}.`
-        : `Out around ${clock(at.time)}${minutes === null ? '' : `, there around ${clock(rideArrives(flight, minutes, group).time)}`}.`}</p>
+      <p className="under">{dayAndDate(start.day)}{minutes !== null && `. ${toAirport ? `Leave by ${clock(start.time)}` : `You get there around ${clock(rideArrives(flight, minutes, group).time)}`}.`}</p>
       {view.canEdit || chosen ? <Pick label="How" value={chosen ? chosen.travel_mode ?? '' : mode} disabled={locked} options={modeOptions(chosen?.travel_mode)} onChange={(m) => choose(m as TravelMode)} /> : null}
       <Pick label={toAirport ? 'From' : 'Where to'} value={finding ? 'other' : picked} disabled={locked} onChange={go} options={[
         ['stay', usual ? `${usual.title}, your stay` : "That day's stay, none yet", usual?.title ?? 'Your stay'],
@@ -99,12 +105,11 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
         ...stays.map((s) => [s.id, s.title] as const), ['other', 'Another place'],
       ]} />
       {finding && <Finder view={view} onFound={(s) => void goTo(s)} />}
+      {!toAirport && airportTime}
       <Pick label="Est. travel time" value={known === null ? '' : String(known)} disabled={locked}
         options={[...(known === null ? [['', minutes === null ? 'Not set' : `About ${length(minutes)}`] as const] : []), ...choices(lengths, minutes).map((m) => [String(m), length(m)] as const)]}
         onChange={(m) => { if (!m) return; if (group && chosen) void save(() => setLength(ride, group.id, chosen, Number(m))); else setTyped(Number(m)) }} />
-      {toAirport && <Pick label="Be there" value={String(buffer)} disabled={locked}
-        options={choices(steps, buffer).map((m) => [String(m), `${length(m)} before`] as const)}
-        onChange={(m) => void save(() => (group && chosen ? pickRide(ride, group.id, chosen, Number(m)) : ensureGroup(ride, { buffer_minutes: Number(m) })))} />}
+      {toAirport && airportTime}
       {chosen && <ItemLines item={chosen} view={view} />}
       {error && <p role="alert" className="error">{error}</p>}
       {chosen && <ItemBits item={chosen} view={view} />}
