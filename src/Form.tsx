@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Icon, type IconName } from './Icon'
 import { clock, dayAndDate } from './time'
 import './form.css'
@@ -66,8 +66,9 @@ export const Big = ({ label, icon, ...input }: { label: string; icon: IconName }
 )
 
 // The place that was picked, with a way back to the search.
+// An address that starts with the place's own name doesn't show it twice.
 export const Chosen = ({ icon, title, note, onChange }: { icon: IconName; title: string; note?: string | null; onChange?: () => void }) => (
-  <div className="chosenplace"><Badge name={icon} /><p className="name">{title}{note && <small>{note}</small>}</p>
+  <div className="chosenplace"><Badge name={icon} /><p className="name">{title}{note && note !== title && <small>{note.startsWith(`${title}, `) ? note.slice(title.length + 2) : note}</small>}</p>
     {onChange && <button type="button" className="more" onClick={onChange}>Change</button>}</div>
 )
 
@@ -91,10 +92,18 @@ export const AddBits = ({ bits }: { bits: { label: string; onClick: () => void }
   <div className="bits">{bits.map((b) => <button type="button" key={b.label} aria-label={`Add ${b.label.toLowerCase()}`} onClick={b.onClick}><Icon name="plus" />{b.label}</button>)}</div>
 )
 
-// A quiet button in words across the sheet, such as "Add a place" or "Delete trip".
+// A quiet button in words across the sheet, such as "Add place" or "Delete trip".
 export const TextButton = ({ danger, children, onClick, disabled }: { danger?: boolean; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
   <button type="button" className={danger ? 'textbutton danger' : 'textbutton'} disabled={disabled} onClick={onClick}>{children}</button>
 )
+
+// For a form's onKeyDown. On a phone the return key puts the keyboard away, and saving takes a
+// tap on the main button. It would otherwise save a form that is only half filled in.
+export function doneOnReturn(e: KeyboardEvent) {
+  if (e.key !== 'Enter' || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || !matchMedia('(pointer: coarse)').matches) return
+  e.preventDefault()
+  e.target.blur()
+}
 
 // The bottom of a sheet: the main button first, then at most one other.
 export const Actions = ({ children }: { children: ReactNode }) => <div className="actions">{children}</div>

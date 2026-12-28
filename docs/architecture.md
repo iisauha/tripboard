@@ -75,7 +75,8 @@ untrusted there.
 - **Maps:** OpenStreetMap data, because Google's free demo key bans production use and a
   standard key needs a card. If Google is added later, switch search and map together: its
   terms forbid showing Places results on another map, or keeping coordinates past 30 days.
-- **Place search** runs only when asked, never per keystroke, and never with a web address. Photon is tried first,
+- **Place search** never sends a web address. In the add form it suggests places once typing has paused for 0.6 seconds,
+  asking Photon only. Elsewhere it runs when asked. Then Photon is tried first,
   then Nominatim. Both are for occasional use, promise no uptime, and see the search text
   and a rough area.
 - **Day route:** `src/maps/dayRoute.ts` works out one route per day from `buildSchedule`'s entries

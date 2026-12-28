@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Actions, Ask, Line, Lines, Pick, TextButton, TextPill } from '../Form'
+import { Actions, Ask, Chosen, Line, Lines, Pick, TextButton, TextPill } from '../Form'
 import { Badge, Icon } from '../Icon'
-import { PlacePicker, type Picked } from '../maps/PlacePicker'
+import { FindPlace, type Found } from '../maps/FindPlace'
 import { hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup } from '../supabase'
@@ -61,7 +61,7 @@ export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { even
         </div></li>))}</ul>
       {asking && <HeldWarning why={asking.why} what="Swapping" busy={busy} go="Swap anyway" onGo={() => void swap(asking.to)} stay="Don't swap" onStay={() => setAsking(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
-      {view.canEdit && !asking && <TextButton onClick={() => setStep('add')}>Add a backup</TextButton>}
+      {view.canEdit && !asking && <TextButton onClick={() => setStep('add')}>Add backup</TextButton>}
       {(event.fork_id || (view.canEdit && replaceable(event, view.items).length > 0)) && !asking && <Lines>
         <Line icon="fork" title={event.fork_id ? 'Plan A and plan B' : 'Plan B from here'} note={event.fork_id ? 'For this part of the day' : 'Change more than this one event'}
           onClick={() => (event.fork_id ? onFork(event.fork_id) : setStep('fork'))} /></Lines>}
@@ -73,11 +73,13 @@ export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { even
 function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; event?: Item; group?: OptionGroup; onClose: () => void; onSaved: () => void }) {
   const { busy, error, save } = useSave()
   const [saved, setSaved] = useState('')
-  const [title, setTitle] = useState('')
+  const [finding, setFinding] = useState(true)
   const [reason, setReason] = useState('')
-  const [place, setPlace] = useState<Picked>({})
+  const [place, setPlace] = useState<Found>({ title: '' })
+  const kind = event?.kind ?? view.items.find((i) => i.option_group_id === group!.id)?.kind ?? 'activity'
   const stay = event ? event.kind === 'lodging' : false
   const free = view.items.filter((i) => !i.option_group_id && !i.fork_id && i.id !== event?.id && i.kind !== 'flight' && (i.kind === 'lodging') === stay && (!i.day || (i.plan === 'B' && i.day === event?.day)))
+  const old = view.items.find((i) => i.id === saved)
   const near = event && hasPosition(event) ? event : view.items.find(hasPosition)
 
   async function submit(e: FormEvent) {
@@ -88,23 +90,26 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
       const about = { option_group_id: made.data as string, backup_reason: reason.trim() || null }
       if (saved) return supabase.from('items').update({ ...about, day: null, plan: 'A' }).eq('id', saved)
       return supabase.from('items').insert({
-        ...about, day: null, trip_id: view.trip.id, kind: event?.kind ?? view.items.find((i) => i.option_group_id === group!.id)?.kind ?? 'activity', city_id: event?.city_id ?? null, title: title.trim(),
+        ...about, day: null, trip_id: view.trip.id, kind, city_id: event?.city_id ?? null, title: place.title,
         address: place.address?.slice(0, 300) ?? null, lat: place.lat ?? null, lng: place.lng ?? null, url: place.url ?? null,
       })
     })) onSaved()
   }
   return (
-    <Sheet title={event ? 'Add a backup' : 'Add an option'} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)}>
-        <fieldset disabled={busy}>
-          {!saved && <PlacePicker near={near} name={{ value: title, onChange: setTitle }} onPick={(p) => setPlace((old) => ({ ...old, ...p }))} />}
-          {free.length > 0 && <Pick label="Or a saved place" value={saved || 'new'} onChange={(v) => setSaved(v === 'new' ? '' : v)}
-            options={[['new', 'None'], ...free.map((i) => [i.id, i.title] as const)]} />}
+    <Sheet title={event ? 'Add backup' : 'Add an option'} onClose={onClose}>
+      {finding ? <>
+        <FindPlace start={place.title} icon="pin" placeholder="Place, or paste a link" near={near}
+          onFound={(found) => { setPlace((old) => ({ ...found, url: found.url ?? old.url })); setSaved(''); setFinding(false) }} />
+        {free.length > 0 && <Pick label="Or a saved place" value="" onChange={(v) => { if (v) { setSaved(v); setFinding(false) } }}
+          options={[['', 'Choose'], ...free.map((i) => [i.id, i.title] as const)]} />}
+      </> : <form onSubmit={(e) => void submit(e)}>
+        <fieldset className="bare" disabled={busy}>
+          <Chosen icon={old?.kind ?? kind} title={old?.title ?? place.title} note={old ? old.address : place.address} onChange={() => setFinding(true)} />
           <ReasonPick label="Use it" value={reason} onChange={setReason} />
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}
         <Actions><button className="primary" disabled={busy}>{busy ? 'Saving…' : event ? 'Save backup' : 'Save option'}</button></Actions>
-      </form>
+      </form>}
     </Sheet>
   )
 }

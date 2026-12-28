@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { airport } from '../airports'
 import { lookUpFlight } from '../flightLookup'
-import { Icon } from '../Icon'
-import { clockIn, dayCount, duration, isoToZoned, longDay } from '../time'
+import { FlightPath } from '../FlightPath'
+import { clockIn, isoToZoned, longDay } from '../time'
 import { supabase, type Flight } from '../supabase'
 import type { TripView } from './view'
 import '../flights.css'
@@ -62,7 +61,6 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
   const canCheck = view.canEdit && Date.parse(f.arrives_at) > Date.now() - DAY
   const firstDay = isoToZoned(f.departs_at, f.from_time_zone).slice(0, 10)
   const lastDay = isoToZoned(f.arrives_at, f.to_time_zone).slice(0, 10)
-  const later = dayCount(firstDay, lastDay) - 1
   const check = async () => {
     setBusy(true)
     const problem = await refresh(f)
@@ -72,11 +70,10 @@ export function FlightCard({ f, view }: { f: Flight; view: TripView }) {
   }
   return (
     <section className="flightcard" aria-label="Flight">
-      <div className="end"><span>{airport(f.from_airport)?.city ?? ' '}</span><strong>{f.from_airport}</strong><span>{clockIn(f.departs_at, f.from_time_zone)}</span></div>
-      <div className="path"><span>{f.flight_number}</span><i><Icon name="flight" /></i><span>{duration(f.departs_at, f.arrives_at)}</span></div>
-      <div className="end arrive"><span>{airport(f.to_airport)?.city ?? ' '}</span><strong>{f.to_airport}</strong><span>{clockIn(f.arrives_at, f.to_time_zone)}{later > 0 && <sup title={longDay(lastDay)}>+{later}</sup>}</span></div>
+      <FlightPath number={f.flight_number} from={{ code: f.from_airport, time: isoToZoned(f.departs_at, f.from_time_zone).slice(11) }}
+        to={{ code: f.to_airport, time: isoToZoned(f.arrives_at, f.to_time_zone).slice(11) }} departsAt={f.departs_at} arrivesAt={f.arrives_at} />
       <footer>
-        <p><span>{longDay(firstDay)}</span>
+        <p><span>{longDay(firstDay)}{lastDay !== firstDay && `, lands ${longDay(lastDay)}`}</span>
         {status && <b className={trouble.includes(f.live_status!) ? 'late' : undefined}>{status}</b>}
         {leaves && <b className="late">Now leaves {leaves}</b>}
         {lands && <b className="late">Now lands {lands}</b>}

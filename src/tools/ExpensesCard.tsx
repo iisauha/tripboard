@@ -88,7 +88,7 @@ export function ExpensesCard({ view }: { view: TripView }) {
       <section className="card costs">
         <header><Badge name="wallet" /><h2>Costs</h2>
           <button className="costtotal" aria-label={`Total ${show(total)}`} onClick={() => setPanel('total')}>{show(total)}</button>
-          {canEdit && <button className="cardicon add" aria-label="Add a cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
+          {canEdit && <button className="cardicon add" aria-label="Add cost" onClick={() => setPanel({})}><Icon name="plus" /></button>}</header>
         {costs.length ? <ul>{costs.map((e) => {
           const { text, tone } = standing(view, e, words)
           return <li key={e.id}><button onClick={() => setPanel({ cost: e.id })}><Badge name={iconOf(e.category)} />
