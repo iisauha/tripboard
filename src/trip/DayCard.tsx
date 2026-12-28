@@ -5,7 +5,7 @@ import { dayRoute } from '../maps/dayRoute.ts'
 import { RouteRow } from '../maps/RouteRow'
 import type { Flight, OptionGroup } from '../supabase'
 import { Sheet } from '../Sheet'
-import { longDay, shortDay, today } from '../time'
+import { longDay, longWeekday, shortDay, today } from '../time'
 import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
 import { isBackup } from './backups'
@@ -65,7 +65,7 @@ export function DayCard({ view }: { view: TripView }) {
   const at = moment.now ?? moment.next
   const toMoment = () => pager.current?.go(schedule.find((d) => d.entries.some((e) => e.key === at))!.day, moment.now ? 'now' : 'next')
 
-  const add = (d: string) => { show(d); view.open({ sheet: 'item', kind: 'activity' }) }
+  const add = (d: string) => { show(d); view.open({ sheet: 'add' }) }
   const openEvent = (id: string) => {
     const to = findEvent(schedule, id)?.ride
     if (to) setRide(to)
@@ -89,13 +89,15 @@ export function DayCard({ view }: { view: TripView }) {
         const open = mapOf === id
         const checks = hints.filter((h) => h.day === id).length
         return <>
-          <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view} onAdd={() => add(id)}
+          <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view}
             map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
             <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
           <ScheduleDay day={d} items={items} moment={moment} onRide={setRide} onEvent={setEventId} />
+          {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => add(id)}>
+            <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
           <RouteRow route={route} />
           {checks > 0 && <button className="checks" aria-label={`Easy to forget on ${longDay(id)}, ${checks}`} onClick={() => setHintDay(id)}>
             <Icon name="bulb" />{checks} easy to forget</button>}
