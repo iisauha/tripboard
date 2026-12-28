@@ -122,7 +122,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
     if (await change(async () => {
       const id = plan.entries.find((e) => e.key === before)
       const made = await table.insert({ trip_id: view.trip.id, kind: 'transport', day: plan.day, travel_mode: mode, ...row,
-        ...behind(view, id && 'item' in id ? id.item.id : id?.type === 'land' ? id.flight.item_id : undefined), position: placeAfter(plan, before) })
+        ...behind(view, id && 'item' in id && id.type !== 'bags' ? id.item.id : id?.type === 'land' ? id.flight.item_id : undefined), position: placeAfter(plan, before) })
       return made.error ? made : supabase.from('items').update({ travel_mode: null, travel_minutes: null, travel_note: null }).eq('id', item.id)
     })) onClose()
   }

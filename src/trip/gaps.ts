@@ -12,7 +12,7 @@ export type Hint = {
   id: string; day: string; icon: Kind | 'bag' | 'phone' | 'walk'; title: string; detail: string
   // One tap does it: add a plan, or change one that exists.
   add?: NewItem
-  change?: { item: Item; to: { day?: string; start_time?: string; travel_mode?: TravelMode; travel_minutes?: number } }
+  change?: { item: Item; to: { day?: string; start_time?: string; bags_time?: string; travel_mode?: TravelMode; travel_minutes?: number } }
   // Or it takes a look first.
   open?: Item
   ride?: { flight: Flight; end: End }
@@ -61,12 +61,12 @@ export function findGaps({ days, tripDays, items, flights, groups }: {
     if (changing.some((l) => l.from === f)) continue
     const free = curb(f, 'from_airport', groups.find((g) => g.flight_item_id === f.item_id && g.leg === 'from_airport'))
     const hotel = stays.find((s) => s.day === free.day)
-    if (hotel && !onDay(free.day).some((i) => BAGS.test(`${i.title} ${i.notes ?? ''}`))) {
+    if (hotel && !hotel.bags_time && !onDay(free.day).some((i) => BAGS.test(`${i.title} ${i.notes ?? ''}`))) {
       const checkIn = hotel.start_time ? Number(hotel.start_time.slice(0, 2)) * 60 + Number(hotel.start_time.slice(3, 5)) : undefined
       if (checkIn === undefined ? free.at < 14 * 60 : checkIn - free.at >= 120) hints.push({
         id: `bags-in:${hotel.id}`, day: free.day, icon: 'bag', title: 'Somewhere for your bags before check-in',
         detail: `You're out of the airport around ${clock(free.time)}. Ask ${hotel.title} if they hold bags; many do.`,
-        add: { kind: 'note', title: `Drop bags at ${hotel.title}`, day: free.day, start_time: toTime(Math.min(free.at + 45, 1439)) } })
+        change: { item: hotel, to: { bags_time: toTime(Math.min(free.at + 45, 1439)) } } })
     }
   }
 

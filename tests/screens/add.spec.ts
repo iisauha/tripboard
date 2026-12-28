@@ -19,7 +19,7 @@ test('each type asks for its place first, then only the day and time, in three q
   test.skip(!isMobile, 'Phone sizes only')
   await page.setViewportSize({ width: 393, height: 790 })
   await fake(page)
-  for (const [what, fields] of [['activity', ['Day', 'Time']], ['food', ['Day', 'Time']], ['stay', ['Check in', 'Check-in time', 'Check out', 'Check-out time']]] as const) {
+  for (const [what, fields] of [['activity', ['Day', 'Time']], ['food', ['Day', 'Time']], ['stay', ['Check in', 'Check-in time', 'Drop bags early', 'Check out', 'Check-out time']]] as const) {
     await start(page, what)
     await expect(sheet(page).locator('input, select, textarea')).toHaveCount(1)
     await sheet(page).getByLabel('Name').fill('Sample place')
@@ -52,6 +52,31 @@ test('a stay keeps its days and its check-in and check-out times', async ({ page
   await expect(page.getByRole('button', { name: /Harbor hotel.*3:00 PM/s }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Wednesday, Jun 5', exact: true }).click()
   await expect(page.getByRole('button', { name: /Harbor hotel.*11:00 AM/s }).first()).toBeVisible()
+})
+
+test('bags can be dropped at a stay before check-in, and taken off again', async ({ page }) => {
+  const db = await fake(page, { items: [item({ title: 'Harbor hotel', kind: 'lodging', start_time: '15:00:00', end_day: '2030-06-05', address: '1 Sample Street' })] })
+  await page.goto(`trip/${TRIP}`)
+  const row = (name: RegExp) => page.locator('.itinerary .timeline').getByRole('button', { name })
+  const edit = async (time: string) => {
+    await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+    await sheet(page).last().getByLabel('Drop bags early').fill(time)
+    await save(page).click()
+  }
+  await row(/Check in at Harbor hotel/).click()
+  await edit('16:00')
+  await expect(sheet(page).getByRole('alert')).toContainText('Dropping bags comes before check-in')
+  await sheet(page).last().getByLabel('Drop bags early').fill('10:30')
+  await save(page).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.items![0]).toMatchObject({ bags_time: '10:30', start_time: '15:00', address: '1 Sample Street' })
+  await expect(page.locator('.page:not([inert]) .timeline .stophead .name')).toHaveText(['Drop bags at Harbor hotel', 'Check in at Harbor hotel'])
+  await row(/Drop bags at Harbor hotel.*10:30 AM/s).click()
+  await expect(sheet(page).getByText('Drop bags')).toBeVisible()
+  await edit('')
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(row(/Drop bags/)).toHaveCount(0)
+  expect(db.tables.items![0]!.bags_time).toBeNull()
 })
 
 test('editing changes the day and time, and leaves everything it does not show alone', async ({ page }) => {

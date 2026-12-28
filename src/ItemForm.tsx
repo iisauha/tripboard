@@ -32,6 +32,7 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
   const [time, setTime] = useState(hm(item?.start_time))
   const [endDay, setEndDay] = useState(item?.end_day ?? '')
   const [end, setEnd] = useState(hm(item?.end_time))
+  const [bags, setBags] = useState(hm(item?.bags_time))
   const [after, setAfter] = useState<string | null>(null) // null until it is picked
   const [reason, setReason] = useState(item?.backup_reason ?? '')
 
@@ -56,12 +57,14 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!stay && time && end === time) return setError('It ends when it starts. Check the times.')
+    if (stay && bags && time && bags >= time) return setError('Dropping bags comes before check-in. Check the times.')
     const saved = item ? [item.url, ...(item.links ?? [])].filter((u): u is string => Boolean(u)) : []
     const links = place.url && !saved.includes(place.url) && saved.length < MAX_LINKS ? [...saved, place.url] : saved
     const row = {
       title: place.title, day: day || null, start_time: time || null,
       end_time: stay ? (endDay && end) || null : (time && end) || null,
       ...(stay ? { end_day: endDay || null } : {}),
+      ...(stay && bags !== hm(item?.bags_time) ? { bags_time: bags || null } : {}),
       position: day && !time ? positionAfter(others, after ?? currentAfter()) : item?.position ?? 0,
       ...(!item || moved ? { address: place.address ?? null, lat: place.lat ?? null, lng: place.lng ?? null } : {}),
       ...(place.url ? { url: links[0] ?? null, links: links.slice(1) } : {}),
@@ -103,6 +106,7 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
           {stay ? <>
             <Ask label="Check in"><SelectPill label="Check in" value={day} options={daysFrom([...days, day], 'Not sure yet')} onChange={changeDay} />
               <TimePill label="Check-in time" value={time} onChange={setTime} /></Ask>
+            <PickTime label="Drop bags early" value={bags} empty="Not set" disabled={!day} onChange={setBags} />
             <Ask label="Check out"><SelectPill label="Check out" value={endDay} disabled={!day} options={daysFrom([...days.filter((d) => d > day), endDay], 'Not set')} onChange={setEndDay} />
               <TimePill label="Check-out time" value={end} disabled={!endDay} onChange={setEnd} /></Ask>
           </> : <>

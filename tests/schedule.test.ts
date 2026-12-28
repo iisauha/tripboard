@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
 import { findGaps } from '../src/trip/gaps.ts'
-import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl } from '../src/trip/schedule.ts'
+import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl, wayTo } from '../src/trip/schedule.ts'
 import { aftersOn, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
 import { daysBetween } from '../src/time.ts'
 
@@ -31,6 +31,22 @@ test('flights, landings, stays and check-outs fall in time order', () => {
   assert.deepEqual(line(s), ['01: out', '02: out-land hotel dinner', '03:', '04: last hotel-out'])
   assert.deepEqual(s.map((d) => d.stay?.id), [undefined, 'hotel', 'hotel', undefined])
   assert.equal(s[3]!.woke?.id, 'hotel')
+})
+
+test('dropping bags comes before check-in, and a way from there keeps its place', () => {
+  const early = { ...hotel, bags_time: '10:00:00' }
+  const museum = item('museum', { start_time: '11:00:00', address: 'Rua 2' })
+  const day = (items: Item[]) => buildSchedule({ days, items, flights: [] }).find((d) => d.day === '2030-06-02')!
+  const d = day([museum, early])
+  assert.deepEqual(d.entries.map((e) => e.key), ['hotel-bags', 'museum', 'hotel'])
+  assert.equal(wayTo(d, 'museum').from?.id, 'hotel')
+  // A check-in without a time never lands before it.
+  assert.deepEqual(day([museum, { ...early, start_time: null, position: 1 }]).entries.map((e) => e.key), ['hotel-bags', 'hotel', 'museum'])
+  const bags = aftersOn(d)[0]!
+  assert.deepEqual([bags.key, bags.id], ['hotel-bags', undefined])
+  const way = item('way', { kind: 'transport', travel_mode: 'walk', position: placeAfter(d, bags.key) })
+  assert.deepEqual(day([museum, early, way]).entries.map((e) => e.key), ['hotel-bags', 'way', 'museum', 'hotel'])
+  assert.equal(isBack(d, spotsOn(d, 'museum').find((s) => s.item?.id === 'hotel')!, 'museum'), true)
 })
 
 test('unpicked rides show only to people who can edit, before departure and after landing', () => {
@@ -75,6 +91,8 @@ const ids = (h: ReturnType<typeof gaps>) => h.map((x) => x.id)
 
 test('reminds about online check-in and bags on arrival, until they are planned', () => {
   assert.deepEqual(ids(gaps([outItem, hotel], [out])), ['checkin:out', 'bags-in:hotel'])
+  assert.deepEqual(gaps([outItem, hotel], [out])[1]!.change!.to, { bags_time: '07:45' })
+  assert.deepEqual(ids(gaps([outItem, { ...hotel, bags_time: '07:45:00' }], [out])), ['checkin:out'])
   assert.equal(gaps([outItem, hotel], [out])[0]!.add!.day, '2030-05-31')
   assert.deepEqual(ids(gaps([outItem, hotel, item('Drop bags', { start_time: '08:00:00' }), item('Online check-in', { day: '2030-06-01' })], [out])), [])
 })

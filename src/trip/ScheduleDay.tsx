@@ -35,6 +35,7 @@ export function rowOf(e: Entry, d: Day): Row {
     }
     case 'land': return { icon: 'flight', title: `Land in ${cityOf(e.flight.to_airport)}`, when: clockIn(e.flight.arrives_at, e.flight.to_time_zone) }
     case 'layover': return { icon: 'walk', title: `Change in ${cityOf(e.from.to_airport)}`, when: e.minutes < 90 ? `Only ${length(e.minutes)}` : length(e.minutes), tone: e.minutes < 90 ? 'bad' : undefined }
+    case 'bags': return { icon: 'bag', title: `Drop bags at ${e.item.title}`, when: clock(e.item.bags_time ?? null) }
     case 'checkout': return { icon: 'lodging', title: `Check out of ${e.item.title}`, when: clock(e.item.end_time) }
     case 'ride': return { icon: 'transport', title: e.end === 'to_airport' ? `Getting to ${e.flight.from_airport}` : `Getting from ${e.flight.to_airport}`, when: 'Pick a ride', tone: 'todo' }
   }

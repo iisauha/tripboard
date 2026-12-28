@@ -42,6 +42,8 @@ export type Item = {
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
   // Set on a stay: the day you check out. end_time is then the time on that day.
   end_day?: string | null
+  // Set on a stay: when you leave your bags there before check-in, on the same day.
+  bags_time?: string | null
   // How you get here from the stop before.
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
   // Set on a way to get somewhere: the event it follows.

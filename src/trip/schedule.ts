@@ -5,7 +5,7 @@ import { modeName, placeIn } from './modes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
-// is stored: landings, check-outs and layovers come from the flights and stays.
+// is stored: landings, bag drops, check-outs and layovers come from the flights and stays.
 export type End = 'to_airport' | 'from_airport'
 type City = { time_zone: string | null; arrive_on: string | null }
 // The end of a ride that isn't the airport.
@@ -16,6 +16,7 @@ type What =
   | { type: 'land'; flight: Flight }
   | { type: 'layover'; from: Flight; to: Flight; minutes: number }
   | { type: 'checkout'; item: Item }
+  | { type: 'bags'; item: Item }
   | { type: 'ride'; flight: Flight; end: End; group?: OptionGroup }
 // `at` is minutes into that day, on a clock where you are. The instants are missing
 // when nobody set a time.
@@ -138,6 +139,12 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     const over = item.end_time && item.start_time && item.end_time < item.start_time ? shiftDay(item.day, 1) : item.day
     const entry: Entry = { type: 'item', item, ride: group?.leg && rideFlight ? { group, flight: rideFlight, end: group.leg, place: ridePlace(items, rideFlight, group.leg, group) } : undefined, key: item.id, day: item.day, at: sortKey(item), starts,
       ends: item.kind === 'lodging' ? undefined : instant(over, item.end_time) ?? (starts && isRide(item) ? starts + (item.travel_minutes ?? 0) * MIN : undefined) }
+    if (item.kind === 'lodging' && item.bags_time) {
+      const at = sortKey({ start_time: item.bags_time, position: 0 })
+      entries.push({ type: 'bags', item, key: `${item.id}-bags`, day: item.day, at, starts: instant(item.day, item.bags_time) })
+      // Without a time, check-in still comes after the bags.
+      if (!item.start_time) entry.at = Math.max(entry.at, at + 0.5)
+    }
     if (item.after_item_id && !item.start_time) following.push({ entry, after: item.after_item_id })
     else entries.push(entry)
     if (item.kind === 'lodging' && item.end_day && item.end_day > item.day) entries.push({ type: 'checkout', item, key: `${item.id}-out`, day: item.end_day,
@@ -209,6 +216,7 @@ export function wayTo(d: Day, key: string): { prev?: Item; from?: Item } {
     // The first event of a waiting plan is reached from where the plans split.
     if (e.key === key || (spare && (e.type === 'item' && e.item.fork_id === spare.fork_id || e.at > sortKey(spare)))) break
     if (e.type === 'item' && !e.flight) { prev = e.item; if (placed(e.item)) from = e.item }
+    else if (e.type === 'bags') { if (placed(e.item)) from = e.item }
     else if (e.type === 'item' || e.type === 'land') { prev = undefined; from = undefined }
   }
   return { prev, from }

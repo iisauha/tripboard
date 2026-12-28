@@ -45,6 +45,8 @@ export function calendarFile(trip: Trip, items: Item[], flights: Flight[], now =
     }
     if (i.notes) lines.push(`DESCRIPTION:${escape(i.notes)}`)
     lines.push('END:VEVENT')
+    if (i.bags_time) lines.push('BEGIN:VEVENT', `UID:${i.id}-bags@tripboard`, `DTSTAMP:${stamp(now)}`, `DTSTART:${compact(i.day!)}T${time(i.bags_time)}`,
+      'DURATION:PT15M', `SUMMARY:${escape(`Drop bags at ${i.title}`)}`, ...(i.address ? [`LOCATION:${escape(i.address)}`] : []), 'END:VEVENT')
   }
   return [...lines, 'END:VCALENDAR', ''].map(fold).join('\r\n')
 }

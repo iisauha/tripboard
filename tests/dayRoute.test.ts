@@ -22,6 +22,11 @@ const names = (r: ReturnType<typeof route>) => r.stops.map((s) => s.title)
 const mode = (url: string | undefined) => new URL(url!).searchParams.get('travelmode')
 const hotel = item('Hotel', '15:00', 1, { kind: 'lodging', day: '2030-06-03', end_day: '2030-06-05' })
 
+test('stops at the stay to drop bags, and again to check in', () => {
+  const stay = { ...hotel, day: D, bags_time: '08:00' }
+  assert.deepEqual(names(route([stay, item('A', '09:00', 1.01)])), ['Hotel', 'A', 'Hotel'])
+})
+
 test('starts where you slept and follows the order, a new time, and a removal', () => {
   const [a, b, c] = [item('A', '09:00', 1.01), item('B', '10:00', 1.02), item('C', '11:00', 1.03)]
   assert.deepEqual(names(route([hotel, a, b, c])), ['Hotel', 'A', 'B', 'C'])
