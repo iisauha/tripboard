@@ -1,0 +1,145 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fake, item, ME, trip, TRIP } from './fake.ts'
+
+const sheet = (page: Page) => page.getByRole('dialog')
+
+test('a trip needs only a place and dates, and is named after its places', async ({ page }) => {
+  const db = await fake(page, { trips: [] })
+  await page.goto('')
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('Where to?').fill('Rome, Oslo, Bergen')
+  await page.getByLabel('First day').fill('2030-07-01')
+  await page.getByLabel('Last day').fill('2030-07-02')
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Rome, Oslo and Bergen' })).toBeVisible()
+  expect(db.tables.trip_cities!.map((c) => c.name)).toEqual(['Rome', 'Oslo', 'Bergen'])
+})
+
+test('a trip without a place yet still works once it has a name', async ({ page }) => {
+  const db = await fake(page, { trips: [] })
+  await page.goto('')
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await page.getByLabel('First day').fill('2030-07-01')
+  await page.getByLabel('Last day').fill('2030-07-02')
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  expect(db.writes).toEqual([])
+  await sheet(page).getByText('Trip name').click()
+  await page.getByLabel('Trip name').fill('Surprise')
+  await page.getByRole('button', { name: 'Create trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Surprise' })).toBeVisible()
+})
+
+test('finished trips wait in their own section', async ({ page }) => {
+  await fake(page, { trips: [trip({ id: 'old', title: 'Lake weekend', start_date: '2020-07-01', end_date: '2020-07-03' }), trip()] })
+  await page.goto('')
+  await expect(page.getByRole('link', { name: /Sample trip/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Lake weekend/ })).toBeHidden()
+  await page.getByText('Past trips').click()
+  await expect(page.getByRole('link', { name: /Lake weekend/ })).toBeVisible()
+})
+
+test('a document is private and for the whole trip until changed', async ({ page }) => {
+  const m = item({ title: 'Museum' })
+  const db = await fake(page, { items: [m] })
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'Add a document' }).click()
+    await sheet(page).getByRole('button', { name: 'Note', exact: true }).click()
+    await sheet(page).getByRole('textbox', { name: 'Note' }).fill('x')
+    await sheet(page).getByLabel('Name').fill(name)
+  }
+  const save = async () => { await sheet(page).getByRole('button', { name: 'Save' }).click(); await expect(sheet(page)).toHaveCount(0) }
+  await add('Wifi')
+  await expect(sheet(page).getByText('Only me, whole trip')).toBeVisible()
+  await save()
+  await add('Tickets')
+  await sheet(page).getByText('Who and what for').click()
+  await sheet(page).getByLabel('Who sees it').selectOption('Everyone')
+  await sheet(page).getByRole('combobox', { name: 'For' }).selectOption('Museum')
+  await sheet(page).getByText('Who and what for').click()
+  await expect(sheet(page).getByText('Everyone, Museum')).toBeVisible()
+  await save()
+  expect(db.tables.documents).toMatchObject([{ title: 'Wifi', visibility: 'private', item_id: null }, { title: 'Tickets', visibility: 'shared', item_id: m.id }])
+})
+
+test('a list shows what is left, keeps what is done, and is edited on request', async ({ page }) => {
+  const entry = (id: string, done: boolean) => ({ id, trip_id: TRIP, list_id: 'l', label: id, done, created_at: id })
+  const db = await fake(page, { trip_lists: [{ id: 'l', trip_id: TRIP, title: 'Bag', visibility: 'shared', created_by: ME }], list_items: [entry('Coat', true), entry('Shoes', false)] })
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  await expect(page.getByText('Bag, 1 left')).toBeVisible()
+  await page.getByText('Lists', { exact: true }).click()
+  await page.getByRole('button', { name: /^Bag/ }).click()
+  await expect(page.getByLabel('Coat')).toBeHidden()
+  await page.getByLabel('Shoes').click()
+  await expect(page.getByLabel('Shoes')).toBeChecked() // still there, to undo
+  await sheet(page).getByText('Done', { exact: true }).click()
+  await expect(page.getByLabel('Coat')).toBeChecked()
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit list' }).click()
+  await page.getByRole('button', { name: 'Remove Coat' }).click()
+  await expect.poll(() => db.tables.list_items!.map((e) => [e.label, e.done])).toEqual([['Shoes', true]])
+  await expect(page.getByRole('button', { name: 'Delete list' })).toBeVisible()
+})
+
+test('a new list is one tap, and shared', async ({ page }) => {
+  const db = await fake(page)
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  await page.getByText('Lists', { exact: true }).click()
+  await page.getByRole('button', { name: 'New list' }).click()
+  await sheet(page).getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('dialog', { name: 'Packing' }).getByLabel('Water bottle')).toBeVisible()
+  expect(db.tables.trip_lists).toMatchObject([{ title: 'Packing', visibility: 'shared' }])
+})
+
+test('an invite is made for the chosen role', async ({ page }) => {
+  const db = await fake(page)
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: 'People' }).click()
+  await page.getByLabel('They can').selectOption('Can view')
+  await page.getByRole('button', { name: 'Invite someone' }).click()
+  await expect(sheet(page).getByRole('button', { name: /the link$/ })).toBeVisible()
+  expect(db.writes).toEqual([{ method: 'POST', table: 'create_invite', body: { p_trip: TRIP, p_role: 'viewer' } }])
+})
+
+test('only the owner can invite', async ({ page }) => {
+  await fake(page, {}, { role: 'editor' })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: 'People' }).click()
+  await expect(sheet(page).getByText('Sam Sample')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Invite someone' })).toHaveCount(0)
+})
+
+test('popups fit in three quarters of a phone without scrolling', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone sizes only')
+  await page.setViewportSize({ width: 393, height: 760 }) // a regular iPhone inside Safari
+  await fake(page, { documents: [{ id: 'd', trip_id: TRIP, item_id: null, kind: 'note', title: 'Wifi', visibility: 'shared', body: 'x', created_by: ME, created_at: '2030-01-01T00:00:00Z' }] })
+  const fits = async (name: string) => {
+    const box = await sheet(page).evaluate((e) => ({ tall: e.getBoundingClientRect().height / window.innerHeight, hidden: e.scrollHeight - e.clientHeight }))
+    expect(box.tall, name).toBeLessThanOrEqual(.75)
+    expect(box.hidden, name).toBeLessThanOrEqual(1)
+    await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(sheet(page)).toHaveCount(0)
+    await page.waitForFunction(() => !(history.state as { sheet?: boolean } | null)?.sheet)
+  }
+  await page.goto('')
+  await page.getByRole('button', { name: 'New trip' }).click()
+  await fits('New trip')
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: 'People' }).click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
+  await expect(sheet(page).getByRole('button', { name: /the link$/ })).toBeVisible()
+  await fits('People')
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  await page.getByRole('button', { name: 'Add a document' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'ticket.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') })
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
+  await fits('Add a file')
+  await page.getByRole('button', { name: 'Add a document' }).click()
+  await sheet(page).getByRole('button', { name: 'Note', exact: true }).click()
+  await fits('Add a note')
+  await page.getByRole('button', { name: 'Wifi' }).click()
+  await fits('A document')
+  await page.getByText('Lists', { exact: true }).click()
+  await page.getByRole('button', { name: 'New list' }).click()
+  await fits('New list')
+})

@@ -18,7 +18,7 @@ export function Sheets({ open, view, onClose }: { open: Open | null; view: TripV
     case 'travel': return <TravelSheet view={view} item={open.item} to={open.to} onClose={onClose} />
     case 'flight': return <FlightForm trip={trip} day={day} onClose={onClose} onSaved={saved} />
     case 'people': return <People tripId={trip.id} members={members} owner={role === 'owner'} onClose={onClose} />
-    case 'trip': return <EditTrip view={view} onClose={onClose} onSaved={saved} />
+    case 'trip': return <EditTrip view={view} onClose={onClose} />
     case 'places': return <Destinations view={view} onClose={onClose} />
     default: return null
   }
