@@ -1,6 +1,10 @@
 /* The parts of every sheet. See Form.tsx. */
 .pick { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; min-height: 3.75rem; }
+<<<<<<< HEAD
 .pick + .pick, .chosen + .pick, .lines + .pick { border-top: 1px solid var(--line); }
+=======
+.pick + .pick, .chosenplace + .pick, .lines + .pick { border-top: 1px solid var(--line); }
+>>>>>>> origin/claude/project-thread-c5gb4e
 .ask { flex: 0 1 auto; max-width: 50%; margin-right: auto; font-size: 1.0625rem; line-height: 1.25; font-weight: 500; }
 .pill { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 .875rem; border-radius: .75rem; background: var(--field); color: var(--ink); font-size: 1rem; font-weight: 500; }
 .pill:has(> .icon) { padding-right: .625rem; }
@@ -20,10 +24,10 @@ input.pill.typed { max-width: 60%; text-align: center; }
 .big > input { min-height: 3.25rem; padding-left: 2.875rem; border-width: 2px; border-radius: .875rem; }
 .big > input:focus-visible { border-color: var(--ink); box-shadow: none; }
 
-.chosen { grid-column: 1 / -1; display: flex; align-items: center; gap: .875rem; min-height: 4rem; }
-.chosen .name { font-weight: 600; }
-.chosen .name, .chosen small, .lines .name, .lines small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chosen .more { flex: none; font-size: .9375rem; }
+.chosenplace { grid-column: 1 / -1; display: flex; align-items: center; gap: .875rem; min-height: 4rem; }
+.chosenplace .name { font-weight: 600; }
+.chosenplace .name, .chosenplace small, .lines .name, .lines small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chosenplace .more { flex: none; font-size: .9375rem; }
 
 .lines { grid-column: 1 / -1; }
 .lines > li + li { border-top: 1px solid var(--line); }

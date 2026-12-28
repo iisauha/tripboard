@@ -75,9 +75,9 @@ export function DayCard({ view }: { view: TripView }) {
             <Reorder day={id} items={planA} view={view} />
           </div>}
           <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />
-          <RouteRow route={route} />
           {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => { show(id); view.open({ sheet: 'add' }) }}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
+          <RouteRow route={route} />
         </>
       }}</DayPages>
     </section>
