@@ -121,6 +121,10 @@ untrusted there.
   guess: reservations, meals and events with a ticket keep their time. It has nothing to do with how much an event matters. The popup lists every
   change first, `reorder_day` saves all of it or nothing, and Undo stays until you go to another day. Nothing moves past midnight. Plans that wait
   in a fork, and backups, keep their times.
+- **Must-do or optional** (`items.priority`, empty when nobody said) is picked in the event's popup and shades all of that
+  event's rows, green or light red (`src/trip/priority.css`). The word always leads the line under the name, since color alone
+  doesn't work for everyone. It says whether an event can be skipped, never whether its time can move. The older
+  `items.optional` is unused.
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`. Each kind has one name, in `src/kinds.ts`, for every screen.
@@ -138,6 +142,9 @@ untrusted there.
   decides when to leave for a flight. Another place gets a new guess. Older fares are kept, but no longer asked for. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
   dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
+  "Set alarm for" (`src/trip/alarm.ts`) shows the evening before a check-out or flight, counted back from the first thing
+  that morning, the airport ride included. `alarms` keeps only how long before, so the time moves with the plans. The app cannot
+  set a phone's alarm, and the wording says so.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
   data, then kept in `trip_covers` under the same access rules as the trip. An uploaded cover always wins.
 - **Destinations** are the `trip_cities` rows, ordered by date. A day belongs to the place where it ends,
