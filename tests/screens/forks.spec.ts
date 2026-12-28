@@ -28,8 +28,9 @@ test('a plan B for part of a day, on and back off', async ({ page }) => {
     await page.getByRole('button', { name: 'Add to plan B' }).click()
     await page.getByRole('button', { name: 'Activity' }).last().click()
     await page.getByLabel('Name', { exact: true }).fill(title)
-    await page.getByLabel(/^(Starts|Time)$/).fill(time)
-    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: `Just use “${title}”` }).click()
+    await page.getByLabel('Time', { exact: true }).fill(time)
+    await page.getByRole('button', { name: 'Add activity' }).last().click()
     await expect(top(page)).toContainText(title)
   }
   expect(await day(page), 'looking and planning change nothing on the day').toEqual(['Breakfast at the bakery', 'Plan B if it rains', 'Tower with a long view over the river', 'Lunch at the market', 'Dinner by the harbor'])

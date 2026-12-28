@@ -1,4 +1,6 @@
 /* The parts of every sheet. See Form.tsx. */
+/* Turns a whole form off while it saves, without adding any spacing. */
+.bare { display: contents; }
 .pick { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; min-height: 3.75rem; }
 .pick + .pick, .chosenplace + .pick, .lines + .pick { border-top: 1px solid var(--line); }
 .ask { flex: 0 1 auto; max-width: 50%; margin-right: auto; font-size: 1.0625rem; line-height: 1.25; font-weight: 500; }

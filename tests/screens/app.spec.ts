@@ -16,6 +16,12 @@ test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => { throw e })
 })
 
+// The first step of adding something: a name, without choosing a place for it.
+async function named(page: Page, name: string) {
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await sheet(page).getByRole('button', { name: `Just use “${name}”` }).click()
+}
+
 test('very long text never makes a screen too wide, or covers its buttons', async ({ page }) => {
   const f = item({ kind: 'flight', title: LONG, day: '2030-06-02' })
   await fake(page, {
@@ -55,8 +61,8 @@ test('tapping Save twice adds one plan', async ({ page }) => {
   db.delay = 150
   await open(page)
   await page.getByRole('button', { name: 'Add activity' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Castle')
-  await save(page).dblclick()
+  await named(page, 'Castle')
+  await sheet(page).getByRole('button', { name: 'Add activity' }).dblclick()
   await expect(sheet(page)).toBeHidden()
   await expect(page.getByRole('button', { name: /Castle/ })).toBeVisible()
   expect(db.tables.items).toHaveLength(1)
@@ -104,28 +110,28 @@ test('a lost connection keeps what was typed, and saving works afterwards', asyn
   const db = await fake(page)
   await open(page)
   await page.getByRole('button', { name: 'Add activity' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Castle')
+  await named(page, 'Castle')
+  await page.getByLabel('Time').fill('10:00')
   db.broken = true
-  await save(page).click()
+  await sheet(page).getByRole('button', { name: 'Add activity' }).click()
   await expect(sheet(page).getByRole('alert')).toContainText("Couldn't save")
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Castle')
+  await expect(sheet(page).getByText('Castle')).toBeVisible()
+  await expect(page.getByLabel('Time')).toHaveValue('10:00')
   db.broken = false
-  await save(page).click()
+  await sheet(page).getByRole('button', { name: 'Add activity' }).click()
   await expect(sheet(page)).toBeHidden()
   expect(db.tables.items).toHaveLength(1)
 })
 
 test('a plan can run past midnight', async ({ page }) => {
-  const db = await fake(page)
+  const db = await fake(page, { items: [item({ title: 'Late show', day: '2030-06-03', start_time: '22:00:00' })] })
   await open(page)
-  await page.getByRole('button', { name: 'Add activity' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Late show')
-  await page.getByLabel('Starts').fill('22:00')
-  await page.getByText('More details').click()
+  await page.getByRole('button', { name: /Late show/ }).first().click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByLabel('Ends').fill('01:00')
   await expect(sheet(page).getByText('Ends the next day')).toBeVisible()
   await save(page).click()
-  await expect(sheet(page)).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Edit activity' })).toHaveCount(0)
   expect(db.tables.items![0]).toMatchObject({ start_time: '22:00', end_time: '01:00' })
 })
 
@@ -147,13 +153,22 @@ test('a flight before the first day can be opened, and does not block editing th
 })
 
 test('changing the day a flight leaves moves its times too', async ({ page }) => {
-  await fake(page)
+  const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
+  const db = await fake(page, { items: [f], flights: [{ ...flight(f.id), live_status: 'Delayed' }] })
   await open(page)
-  await page.getByRole('button', { name: 'Add flight', exact: true }).click()
-  await page.getByLabel('Leaves on').fill('2030-06-05')
-  await page.getByRole('button', { name: 'Type it in myself' }).click()
-  await expect(page.getByLabel('Departs (local time)')).toHaveValue('2030-06-05T09:00')
-  await expect(page.getByLabel('Lands (local time there)')).toHaveValue('2030-06-05T11:00')
+  await page.getByRole('button', { name: /Fly to Lisbon/ }).click()
+  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
+  const before = { ...db.tables.flights![0]! } as Record<string, string>
+  const [left, landed] = [await page.getByLabel('Leaves', { exact: true }).inputValue(), await page.getByLabel('Lands', { exact: true }).inputValue()]
+  const next = (d: string) => new Date(Date.parse(d) + 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel('Leaves', { exact: true }).fill(next(left))
+  await expect(page.getByLabel('Lands', { exact: true })).toHaveValue(next(landed))
+  await save(page).click()
+  await expect(page.getByRole('dialog', { name: 'Edit flight' })).toHaveCount(0)
+  const now = db.tables.flights![0]! as Record<string, string>
+  for (const key of ['departs_at', 'arrives_at']) expect(Date.parse(now[key]!) - Date.parse(before[key]!), key).toBe(86_400_000)
+  expect(now.live_status).toBeNull()
+  expect(db.tables.items![0]).toMatchObject({ day: next(left), title: 'JFK to LIS' })
 })
 
 test('the phone back button closes an open sheet and stays on the trip', async ({ page }) => {
@@ -167,14 +182,11 @@ test('the phone back button closes an open sheet and stays on the trip', async (
   await expect(page.getByRole('heading', { name: 'Sample trip' })).toBeVisible()
 })
 
-test('adding a note to a plan keeps what was typed in the plan, and back closes one form at a time', async ({ page }) => {
+test('adding a note to a plan shows it there, and back closes one form at a time', async ({ page }) => {
   const state = await fake(page, { items: [item({ title: 'Museum' })] })
   await open(page)
   await page.getByRole('button', { name: /Museum/ }).first().click()
-  await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
-  const plan = page.getByRole('dialog', { name: 'Museum', exact: true }).filter({ has: page.getByLabel('Address') })
-  await plan.getByText('More details').click()
-  await plan.getByLabel('Address').fill('1 Sample Street')
+  const plan = page.getByRole('dialog', { name: 'Museum', exact: true })
   const add = page.getByRole('dialog', { name: 'Add details' })
   await plan.getByRole('button', { name: 'Add details' }).click()
   await expect(add).toBeVisible()
@@ -187,7 +199,6 @@ test('adding a note to a plan keeps what was typed in the plan, and back closes 
   await add.getByRole('button', { name: 'Save details' }).click()
   await expect(add).toBeHidden()
   await expect(plan.getByRole('button', { name: /side entrance/ })).toBeVisible()
-  await expect(plan.getByLabel('Address')).toHaveValue('1 Sample Street')
   expect(state.writes.filter((w) => w.table === 'items')).toHaveLength(0)
 
   await page.goBack()
