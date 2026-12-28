@@ -428,7 +428,7 @@ test('each day is a page: jump, turn, and the screen stays where it is', async (
   await expect(chosen).toHaveAccessibleName('Wednesday, Jun 5')
   await expect(page.getByRole('button', { name: 'Next day', exact: true })).toHaveCount(isMobile ? 0 : 1)
   await shownDay(page).getByRole('button', { name: 'Map of Wednesday, Jun 5' }).click()
-  await expect(page.locator('.routelinks')).toHaveCount(1)
+  await expect(page.locator('.daymapbox')).toHaveCount(1)
   await expect(shownDay(page).locator('h3')).toBeInViewport({ ratio: .99 })
 
   // Other tabs don't lose the page.
