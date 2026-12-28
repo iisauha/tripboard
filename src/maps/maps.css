@@ -3,9 +3,17 @@
 .daymap > p { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; background: var(--field); color: var(--quiet); }
 .daymap button { min-height: 0; border-radius: 0; }
 .daymap .mappin { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .5rem; border: 2px solid #fff; border-radius: 15px; background: var(--accent); color: #fff; font-size: .85rem; line-height: 1; box-shadow: 0 2px 6px rgb(0 0 0 / .35); transition: none; }
+.daymap .mappin.rough { background: #fff; color: var(--accent); border: 2px dashed var(--accent); }
+.daymap .mappin.draft { background: var(--ink); }
+.daymap.placing canvas { cursor: crosshair; }
 .mapname .maplibregl-popup-content { color: var(--ink); font-size: .9rem; white-space: pre-line; padding: .6rem 2rem .6rem .8rem; border-radius: 12px; }
 .daymap .maplibregl-ctrl-attrib { font-size: 10px; }
 .maphint { color: var(--quiet); font-size: .8125rem; line-height: 1.4; padding: .5rem 0 0; text-wrap: pretty; }
+
+/* A stop without a sure spot, and the way to put it on the map by hand. */
+.maphint.handplace { display: flex; align-items: center; gap: .5rem; padding-top: .25rem; }
+.handplace span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.handplace button { flex: none; min-height: 2.75rem; padding: 0 .25rem; background: none; color: var(--accent); font-size: .8125rem; font-weight: 500; }
 
 /* A row of choices where one is on. */
 .choices { display: flex; gap: .125rem; padding: .1875rem; border-radius: .875rem; background: var(--field); }

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Actions, Ask, Chosen, Delete, NameRow, Pick, PickTime, SelectPill, TimePill, doneOnReturn, type Options } from './Form'
 import { FindPlace, type Found } from './maps/FindPlace'
-import { fullAddress, hasPosition } from './maps/routes'
+import { cityFor, nearOn } from './maps/near'
+import { fullAddress } from './maps/routes'
 import { kindNames } from './kinds'
+import type { City } from './places/cities'
 import { Sheet } from './Sheet'
 import { clock, dayAndDate } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
@@ -15,11 +17,11 @@ import type { InFork } from './trip/view'
 const asks: Partial<Record<Kind, string>> = { food: 'Restaurant, or paste a link', lodging: 'Hotel, or paste a link', note: 'What to remember' }
 const MAX_LINKS = 11 // One main link plus ten more.
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
-type Props = { trip: Trip; items: Item[]; days: string[]; item?: Item; fork?: InFork; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { trip: Trip; items: Item[]; cities: City[]; days: string[]; item?: Item; fork?: InFork; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 // Adds or edits one event: which place, which day, what time. Everything else an event can
 // have is added from its own popup, so saving here writes only the fields shown here.
-export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
+export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
   const kind = item?.kind ?? newKind
   const stay = kind === 'lodging'
   const backup = Boolean(item && isBackup(item))
@@ -100,7 +102,7 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
   return (
     <Sheet title={heading} onClose={onClose}>
       {finding ? <FindPlace start={place.title} icon={kind === 'note' ? 'note' : 'pin'} placeholder={asks[kind] ?? 'Place, or paste a link'} keep={place.address ?? (place.lat === undefined ? undefined : 'the same place')} search={kind !== 'note'}
-        near={items.filter((i) => i.day === day).find(hasPosition) ?? items.find(hasPosition)}
+        near={nearOn(day, items, cities)} city={cityFor(day, cities)}
         onFound={(found, renamed) => {
           // A name someone chose stays when the place changes. The place's own name doesn't.
           const chosen = placed ? name.trim() && name !== place.title : item && name

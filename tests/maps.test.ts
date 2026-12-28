@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
+import { nearOn, typedAddress } from '../src/maps/near.ts'
 import { findStop, fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
 import { directionsUrl, fullAddress, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, travelMinutes, type Stop } from '../src/maps/routes.ts'
 
@@ -152,16 +153,16 @@ test('Nominatim is only asked when Photon fails, never after a cancel, and answe
 })
 
 test('a web address is told apart from a place name', () => {
-  for (const link of ['https://example.com', 'see http://user:sample@example.com/a', 'www.example.com', 'example.com/a', 'example.com?code=1', 'example.com:8080/a', 'ftp://example.com/a']) assert.ok(looksLikeLink(link), link)
+  for (const link of ['https://example.com', 'see http://user:sample@example.com/a', 'www.example.com', 'example.com/a', 'example.com?code=1', 'example.com:8080/a', 'example.com/stay?code=A1', 'bit.ly/abc123', 'ftp://example.com/a']) assert.ok(looksLikeLink(link), link)
   for (const name of ['Sample Cafe', 'St. Mary / Old Town', 'Bar 24/7', 'Cafe No.5', 'No. 5/7 Main St.', 'What? Wine Bar', '41.5, 2.5', 'Hotel.com']) assert.ok(!looksLikeLink(name), name)
 })
 
 test('an address is looked up near the day, and a far match is refused', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => Response.json(photon))
   const on = new AbortController().signal
-  assert.deepEqual(await findStop('4 Main St', { lat: 41, lng: 2 }, on), { lat: 41.5, lng: 2.5 })
+  assert.deepEqual(await findStop('4 Main St', { lat: 41, lng: 2 }, on), { lat: 41.5, lng: 2.5, rough: false })
   assert.equal(await findStop('4 Main St', { lat: 10, lng: 2 }, on), null)
-  assert.deepEqual(await findStop('4 Main St', undefined, on), { lat: 41.5, lng: 2.5 })
+  assert.deepEqual(await findStop('4 Main St', undefined, on), { lat: 41.5, lng: 2.5, rough: false })
 })
 
 test('a saved name or address that holds a web address is never looked up', async (t) => {
@@ -191,4 +192,75 @@ test('a travel time is guessed from the distance, and only with both places know
   assert.ok(travelMinutes(airport, center, 'transit')! > 25)
   assert.equal(travelMinutes(center, center, 'taxi'), 5)
   assert.equal(travelMinutes(airport, { title: 'Hotel', address: 'Street 1' }, 'taxi'), null)
+})
+
+const at = (name: string, lat: number, lng: number) => ({ geometry: { coordinates: [lng, lat] }, properties: { name } })
+// Answers each service from a list of [what the address must include, what comes back].
+const services = (t: { mock: typeof import('node:test').mock }, answers: [string, unknown][]) => {
+  const asked: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    asked.push(new URL(url))
+    return Response.json(answers.find(([part]) => decodeURIComponent(url.replace(/\+/g, ' ')).includes(part))?.[1] ?? (url.includes('photon') ? { features: [] } : []))
+  })
+  return asked
+}
+const names = async (q: string, near: Parameters<typeof searchPlaces>[1]) => (await searchPlaces(q, near, new AbortController().signal)).map((p) => p.title)
+
+test('nearby places come first, the rest stay, and one good answer is one request', async (t) => {
+  const asked = services(t, [['photon', { features: [at('Far', 10, 10), at('Close', 41.1, 2.1), at('Close', 41.1, 2.1)] }]])
+  assert.deepEqual(await names('order', { lat: 41.0712345, lng: 2.0312345 }), ['Close', 'Far'])
+  assert.equal(asked.length, 1)
+  // Only a rough area is sent.
+  assert.deepEqual([asked[0]!.searchParams.get('lat'), asked[0]!.searchParams.get('lon')], ['41.1', '2'])
+})
+test('nothing nearby: the second service is asked for this area only, then the name without its kind', async (t) => {
+  const asked = services(t, [['q=Sample market', { features: [at('Sample market inn', 10, 10)] }], ['photon.komoot.io/api/?q=Sample&', { features: [at('Mercat Sample', 41, 2)] }]])
+  assert.deepEqual(await names('Sample market', { lat: 41, lng: 2 }), ['Mercat Sample', 'Sample market inn'])
+  assert.deepEqual(asked.map((u) => u.hostname), ['photon.komoot.io', 'nominatim.openstreetmap.org', 'photon.komoot.io'])
+  assert.equal(asked[1]!.searchParams.get('bounded'), '1')
+  assert.equal(asked[2]!.searchParams.get('osm_tag'), ':marketplace')
+})
+test('a name many far places share does not stop the search for the one nearby', async (t) => {
+  services(t, [['osm_tag', { features: [at('Mercat Sample', 41, 2)] }], ['photon', { features: [at('Sample Market', 10, 10), at('Sample Market', 20, 20)] }]])
+  assert.equal((await names('sample market', { lat: 41, lng: 2 }))[0], 'Mercat Sample')
+})
+test('a far landmark typed by its full name stays the answer', async (t) => {
+  const asked = services(t, [['photon', { features: [at('Sample Tower', 10, 10)] }]])
+  assert.deepEqual(await names('sample tower', { lat: 41, lng: 2 }), ['Sample Tower'])
+  assert.equal(asked.length, 2)
+})
+test('a saved address is never loosened into another place', async (t) => {
+  const asked = services(t, [])
+  assert.equal(await findStop('4 Park Rd, Sampletown', { lat: 41, lng: 2 }, new AbortController().signal), null)
+  assert.deepEqual([...new Set(asked.map((u) => u.searchParams.get('q')))], ['4 Park Rd, Sampletown', 'Park Rd, Sampletown'])
+})
+test('an unknown house number falls back to its street, marked as rough, and a wrong guess is refused', async (t) => {
+  const on = new AbortController().signal
+  const street = { geometry: { coordinates: [2, 41] }, properties: { name: 'Example Road', city: 'Sampletown' } }
+  services(t, [['q=Example Road, Sampletown', { features: [street] }], ['q=7 Other Lane', { features: [at('Sampletown', 41, 2)] }]])
+  assert.deepEqual(await findStop('99 Example Road, Sampletown', { lat: 41, lng: 2 }, on), { lat: 41, lng: 2, rough: true })
+  assert.equal((await findStop('9999 Example Road, Sampletown', { lat: 41, lng: 2 }, on))?.rough, true)
+  assert.equal(await findStop('7 Other Lane, Sampletown', { lat: 41, lng: 2 }, on), null)
+})
+test('a typed address gets the city, unless it already names a place', () => {
+  assert.equal(typedAddress('12 Example St', 'Sampletown'), '12 Example St, Sampletown')
+  for (const full of ['12 Example St, Elsewhere', 'Cafe in sampletown']) assert.equal(typedAddress(full, 'Sampletown'), full)
+  assert.equal(typedAddress('12 Example St', undefined), '12 Example St')
+})
+test('a city known by name is placed once, and a web address in it is never sent', async (t) => {
+  const asked = services(t, [['q=Sampletown', [{ lat: '41', lon: '2', name: 'Sampletown', display_name: 'Sampletown' }]], ['photon', { features: [at('Far', 10, 10), at('Close', 41, 2)] }]])
+  assert.deepEqual(await names('by city', { city: 'Sampletown' }), ['Close', 'Far'])
+  assert.deepEqual(await names('by city again', { city: 'Sampletown' }), ['Close', 'Far'])
+  assert.equal(asked.filter((u) => u.searchParams.get('q') === 'Sampletown').length, 1)
+  await names('by link', { city: 'example.com/stay?code=1' })
+  assert.ok(!asked.some((u) => u.href.includes('example.com')))
+})
+test('where to look first: that day, then its city, then anywhere in the trip', () => {
+  const items = [['2030-06-01', 1], ['2030-06-05', 5]].map(([day, lat]) => ({ day, lat, lng: 0 })) as Parameters<typeof nearOn>[1]
+  const cities = [['One', '2030-06-01', '2030-06-03'], ['Two', '2030-06-07', '2030-06-09']].map(([name, arrive_on, leave_on]) => ({ id: name, name, arrive_on, leave_on, position: 0 })) as Parameters<typeof nearOn>[2]
+  assert.deepEqual(nearOn('2030-06-05', items, cities), { lat: 5, lng: 0 })
+  assert.deepEqual(nearOn('2030-06-02', items, cities), { lat: 1, lng: 0 })
+  assert.deepEqual(nearOn('2030-06-08', items, cities), { city: 'Two' })
+  assert.deepEqual(nearOn('', items, cities), { lat: 1, lng: 0 })
+  assert.equal(nearOn('2030-06-08', [], []), undefined)
 })

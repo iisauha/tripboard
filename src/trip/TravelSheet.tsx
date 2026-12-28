@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Actions, Delete, Pick } from '../Form'
 import { PlacePicker } from '../maps/PlacePicker'
+import { cityFor, nearOn } from '../maps/near'
 import { hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup, type TravelMode } from '../supabase'
@@ -87,8 +88,9 @@ const whereOptions = (spots: Spot[]) => [
 ]
 
 export const Finder = ({ view, onFound }: { view: TripView; onFound: (spot: Spot) => void }) => (
-  <PlacePicker near={view.items.find(hasPosition)} onPick={(p) => {
-    if (p.lat !== undefined && p.lng !== undefined) onFound({ key: FOUND, title: (p.title || p.address || 'Pinned spot').slice(0, 150), address: p.address?.slice(0, 300) ?? null, lat: p.lat, lng: p.lng })
+  <PlacePicker near={nearOn(view.day, view.items, view.cities)} city={cityFor(view.day, view.cities)} onPick={(p) => {
+    // A pasted link can come with only a name, and the search for it follows.
+    if ((p.lat !== undefined && p.lng !== undefined) || (p.address && !p.url)) onFound({ key: FOUND, title: (p.title || p.address || 'Pinned spot').slice(0, 150), address: p.address?.slice(0, 300) ?? null, lat: p.lat ?? null, lng: p.lng ?? null })
   }} />
 )
 

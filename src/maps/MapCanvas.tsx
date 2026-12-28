@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -7,13 +7,27 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 setWorkerUrl(workerUrl)
 
-export type Pin = { label: string; title: string; lat: number; lng: number }
+export type Pin = { label: string; title: string; lat: number; lng: number; rough?: boolean }
 
-export default function MapCanvas({ pins }: { pins: Pin[] }) {
+// While `placing` holds a pin's number, a tap on the map puts that pin there and tells onTap.
+export default function MapCanvas({ pins, placing, onTap }: { pins: Pin[]; placing?: string; onTap?: (at: { lat: number; lng: number }) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   // Live updates hand over new arrays with the same places. Only redraw on a real change.
   const key = JSON.stringify(pins)
+
+  const draft = useRef<Marker>(null)
+  const tapped = useEffectEvent((map: MapView, at: { lat: number; lng: number }) => {
+    if (!placing) return
+    if (!draft.current) {
+      const pin = document.createElement('div')
+      pin.className = 'mappin draft'
+      pin.textContent = placing
+      draft.current = new Marker({ element: pin }).setLngLat(at).addTo(map)
+    } else draft.current.setLngLat(at)
+    onTap?.({ lat: at.lat, lng: at.lng })
+  })
+  useEffect(() => () => { draft.current?.remove(); draft.current = null }, [placing])
 
   useEffect(() => {
     const pins = JSON.parse(key) as Pin[]
@@ -57,7 +71,7 @@ export default function MapCanvas({ pins }: { pins: Pin[] }) {
       markers = groups.map(({ pins: here }, i) => {
         const pin = document.createElement('button')
         pin.type = 'button'
-        pin.className = 'mappin'
+        pin.className = here.some((p) => p.rough) ? 'mappin rough' : 'mappin'
         pin.textContent = now[i]!
         const names = here.map((p) => `${p.label}. ${p.title}`).join('\n')
         pin.setAttribute('aria-label', names)
@@ -66,12 +80,13 @@ export default function MapCanvas({ pins }: { pins: Pin[] }) {
       })
     }
     draw()
+    map.on('click', (e) => tapped(map, e.lngLat))
     map.on('zoomend', draw)
     map.on('resize', draw)
-    return () => map.remove()
+    return () => { draft.current = null; map.remove() }
   }, [key])
 
-  return <div className="daymap">
+  return <div className={placing ? 'daymap placing' : 'daymap'}>
     <div ref={box} />
     {failed && <p role="status">The map couldn't load. The day's route still works.</p>}
   </div>
