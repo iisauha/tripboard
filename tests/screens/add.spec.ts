@@ -168,7 +168,7 @@ test('everything can be added from the end of a day, to that day', async ({ page
   await page.getByRole('button', { name: 'Add to Tuesday, Jun 4', exact: true }).click()
   await expect(sheet(page).getByRole('heading', { name: 'Add to Tuesday' })).toBeVisible()
   const rows = sheet(page).getByRole('listitem').getByRole('button')
-  await expect(rows).toHaveText(['Activity', 'Food', 'Walk, train or taxi', 'Stay', 'Flight'])
+  await expect(rows).toHaveText(['Activity', 'Food', 'Travel', 'Stay', 'Flight'])
   await rows.filter({ hasText: 'Food' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Sample lunch')
   await sheet(page).last().getByRole('button', { name: 'Save', exact: true }).click()

@@ -21,4 +21,5 @@
 .plans { display: flex; gap: .25rem; margin: .25rem 0 .5rem; padding: .25rem; border-radius: 1rem; background: var(--field); }
 .plans button { flex: 1; min-height: 2.75rem; padding: 0 .5rem; border-radius: .75rem; background: none; }
 .plans [aria-pressed=true], .plans [aria-pressed=true]:hover:not(:disabled) { background: var(--card); box-shadow: 0 1px 4px rgb(20 32 34 / .16); }
+.hint:has(+ .textbutton) { margin-bottom: 1rem; }
 .plans small { color: var(--good); font-weight: 600; }

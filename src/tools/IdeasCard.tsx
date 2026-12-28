@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Badge, Icon } from '../Icon'
+import { kindNames } from '../kinds'
 import { Sheet } from '../Sheet'
 import { clock, longDay, shortDay } from '../time'
-import { supabase, type Item, type Kind, type OptionGroup as Group } from '../supabase'
+import { supabase, type Item, type OptionGroup as Group } from '../supabase'
 import { inOrder, type City } from '../places/cities'
 import { ItemRow } from '../trip/ItemRow'
 import type { TripView } from '../trip/view'
@@ -11,7 +12,7 @@ import { asLink, field, nameOf, useRows, useSave } from './live'
 import './tools.css'
 
 type Vote = { item_id: string; user_id: string }
-const KINDS: [Kind, string][] = [['food', 'Food'], ['activity', 'Activity'], ['lodging', 'Stay'], ['transport', 'Transport'], ['note', 'Note']]
+const KINDS = (['food', 'activity', 'lodging', 'transport', 'note'] as const).map((k) => [k, kindNames[k]] as const)
 
 // Everything not on a day yet, sorted by city.
 export function IdeasCard({ view }: { view: TripView }) {

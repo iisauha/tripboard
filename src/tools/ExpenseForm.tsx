@@ -121,7 +121,7 @@ export function ExpenseForm({ view, rows, expense, onClose, onSaved }: {
           <div className="bigamount">
             <SelectPill label="Currency" value={currency} options={currencies.map((c) => [c, c])} onChange={changeCurrency} />
             <input ref={first} aria-label="Amount" type="number" inputMode="decimal" required min="0.01" max="999999999" step="0.01"
-              placeholder="0.00" style={{ width: `${Math.max(4, amount.length) + .25}ch` }} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              placeholder="0.00" style={{ width: `${(amount.length || 4) + .25}ch` }} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <Pick label="For" value={item} onChange={changeItem} options={[...events.map((i) => [i.id, i.day ? `${i.title}, ${dayAndDate(i.day)}` : i.title, i.title] as const), [OTHER, 'Something else']]} />
           {ownName && <input className="wide" aria-label="Name" required maxLength={200} pattern=".*\S.*" title="A name" placeholder="What is it?" value={title} onChange={(e) => setTitle(e.target.value)} />}
