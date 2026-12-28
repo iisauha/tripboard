@@ -7,10 +7,10 @@ import './maps.css'
 
 // What was chosen. No address or position means only a name was typed.
 export type Found = { title: string; address?: string; url?: string; lat?: number; lng?: number }
-const PAUSE = 600 // Suggestions wait for a pause in typing. See places.ts.
 
 // The first step of adding something: type a name or paste a link, then pick the place or
-// just use the name. `keep` is the address it has now, offered when only the name changes.
+// just use the name. Typing sends nothing: only the Find row or Return searches, because the
+// free services don't allow suggestions while someone types. See places.ts. `keep` is the address it has now, offered when only the name changes.
 export function FindPlace({ start, icon, placeholder, keep, near, search = true, onFound }: {
   start: string; icon: IconName; placeholder: string; keep?: string; near?: { lat: number; lng: number }; search?: boolean
   onFound: (found: Found, renamed?: boolean) => void
@@ -21,21 +21,20 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const running = useRef<AbortController>(null)
-  const pause = useRef(0)
   const name = text.trim()
-  useEffect(() => () => { window.clearTimeout(pause.current); running.current?.abort() }, [])
+  useEffect(() => () => running.current?.abort(), [])
 
-  async function look(q: string, suggesting: boolean) {
-    window.clearTimeout(pause.current)
+  async function look(q: string) {
     running.current?.abort()
-    if (!search || q.trim().length < 3 || looksLikeLink(q)) return setBusy(false)
+    if (!search || !q.trim() || looksLikeLink(q)) return setBusy(false)
     const ctl = running.current = new AbortController()
     setBusy(true)
+    setNote('')
     try {
-      const found = await searchPlaces(q, near, ctl.signal, suggesting)
+      const found = await searchPlaces(q, near, ctl.signal)
       if (ctl.signal.aborted) return
       setResults(found)
-      if (!found.length && !suggesting) setNote('No places found. Try adding the city, or just use the name.')
+      if (!found.length) setNote('No places found. Try adding the city, or just use the name.')
     } catch {
       if (!ctl.signal.aborted) setNote("Place search isn't answering. You can just use the name.")
     }
@@ -45,16 +44,13 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
   function type(value: string) {
     setText(value)
     setNote('')
-    window.clearTimeout(pause.current)
+    setResults([])
     running.current?.abort()
     setBusy(false)
-    if (value.trim().length < 3) return setResults([])
-    pause.current = window.setTimeout(() => void look(value, true), PAUSE)
   }
 
   // The keyboard leaves first, so the sheet has settled before the next step shows.
   function use(found: Found, renamed = false) {
-    window.clearTimeout(pause.current)
     running.current?.abort()
     ;(document.activeElement as HTMLElement | null)?.blur()
     onFound({ ...link, ...found, title: found.title.slice(0, 200) }, renamed)
@@ -72,7 +68,7 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
     const typed = looksLikeLink(name) || parsePosition(name) ? '' : name
     setText(typed || title || '')
     setNote(at ? 'Position added. Now give it a name.' : typed || title ? 'Link added.' : 'Link added. Now give it a name.')
-    if (title && !typed && found.lat === undefined) void look(title, true)
+    if (title && !typed && found.lat === undefined) void look(title)
     return true
   }
   const justUse = () => {
@@ -93,10 +89,12 @@ export function FindPlace({ start, icon, placeholder, keep, near, search = true,
             e.preventDefault()
             if (!search) return justUse()
             if (looksLikeLink(text) || parsePosition(text)) justUse()
-            else void look(text, false)
+            else void look(text)
           }} />
       <p role="status">{busy ? 'Searching…' : note}</p>
       {name && <Lines>
+        {search && !results.length && !looksLikeLink(name) && !parsePosition(name) && <li><button type="button" disabled={busy} onClick={() => void look(name)}>
+          <span className="plainicon"><Icon name="search" /></span><span className="name">Find “{name}”</span></button></li>}
         {results.slice(0, 4).map((p) => <li key={`${p.lat},${p.lng},${p.title}`}><button type="button" onClick={() => use(withName(p))}>
           <span className="plainicon"><Icon name="pin" /></span><span className="name">{p.title}<small>{p.address}</small></span></button></li>)}
         {keep && link.lat === undefined && name !== start.trim() && !looksLikeLink(name) && <li><button type="button" onClick={() => use({ title: name }, true)}>
