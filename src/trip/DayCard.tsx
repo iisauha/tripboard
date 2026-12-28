@@ -12,6 +12,8 @@ import { isBackup } from './backups'
 import { Boundary } from './Boundary'
 import { DayPages, type Pager } from './DayPages'
 import { EventSheet } from './EventSheet'
+import { ForkSheet } from './Fork'
+import type { Fork } from './forks'
 import { findGaps } from './gaps'
 import { sortDay } from './order'
 import { buildSchedule, findEvent, nowAndNext, type End } from './schedule'
@@ -35,6 +37,7 @@ function useNow() {
 export function DayCard({ view }: { view: TripView }) {
   const { trip, items, flights, cities, days: tripDays, canEdit } = view
   const groups = useRows<OptionGroup>(trip.id, 'option_groups', '*', 'title')
+  const forks = useRows<Fork>(trip.id, 'forks', '*', 'created_at')
   const hidden = useRows<{ hint: string }>(trip.id, 'hidden_hints', 'hint', 'hint')
   // One map at a time, since each is heavy on a phone.
   const [mapOf, setMapOf] = useState<string | null>(null)
@@ -42,6 +45,7 @@ export function DayCard({ view }: { view: TripView }) {
   const [ride, setRide] = useState<{ flight: Flight; end: End } | null>(null)
   // Sheets over the itinerary. Each closes by itself once what it shows is gone.
   const [eventId, setEventId] = useState<string | null>(null)
+  const [forkId, setForkId] = useState<string | null>(null)
   const [hintDay, setHintDay] = useState<string | null>(null)
   const [booking, setBooking] = useState(false)
   const pager = useRef<Pager>(null)
@@ -73,6 +77,7 @@ export function DayCard({ view }: { view: TripView }) {
   }
   const loose = items.find((i) => i.id === eventId)
   const event = eventId ? findEvent(schedule, eventId) ?? (loose && { item: loose, way: {} }) : undefined
+  const fork = forks.rows?.find((f) => f.id === forkId)
   const dayHints = hints.filter((h) => h.day === hintDay)
   const toBook = [...days, null].flatMap((d) => items.filter((i) => i.day === d && i.status === 'to_book' && !isBackup(i)))
   return (
@@ -95,7 +100,7 @@ export function DayCard({ view }: { view: TripView }) {
             <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
-          <ScheduleDay day={d} items={items} moment={moment} onRide={setRide} onEvent={setEventId} />
+          <ScheduleDay day={d} items={items} forks={forks.rows ?? []} onFork={setForkId} moment={moment} onRide={setRide} onEvent={setEventId} />
           {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => add(id)}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
           <RouteRow route={route} />
@@ -106,7 +111,8 @@ export function DayCard({ view }: { view: TripView }) {
       {booking && toBook.length > 0 && <Sheet title="Still to book" onClose={() => setBooking(false)}>
         <ul className="rows">{toBook.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i, {}), status: null, when: i.day ? shortDay(i.day) : 'No day yet' }} onOpen={() => openEvent(i.id)} /></li>)}</ul></Sheet>}
       {hintDay && dayHints.length > 0 && <HintSheet day={hintDay} hints={dayHints} view={view} onRide={setRide} onDone={() => void hidden.reload()} onClose={() => setHintDay(null)} />}
-      {event && <EventSheet event={event} view={view} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
+      {fork && <ForkSheet key={fork.id} fork={fork} view={view} onEvent={setEventId} onChanged={() => void forks.reload()} onClose={() => setForkId(null)} />}
+      {event && <EventSheet event={event} view={view} onFork={(id) => { setEventId(null); void forks.reload(); setForkId(id) }} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
       {ride && <RideSheet view={view} {...ride} group={groups.rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
         onChanged={groups.reload} onClose={() => setRide(null)} />}
     </section>
