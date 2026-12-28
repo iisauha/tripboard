@@ -3,7 +3,7 @@ import { legEstimate, routeStops } from '../maps/routes.ts'
 import type { Flight, Item, Kind, OptionGroup, TravelMode } from '../supabase'
 import { clock, shortDay } from '../time.ts'
 import { shortBy } from './order.ts'
-import { curb, departs, isRide, layovers, lands, rideStart, shiftDay, type Day, type End } from './schedule.ts'
+import { curb, departs, isRide, isTravel, layovers, lands, rideStart, shiftDay, type Day, type End } from './schedule.ts'
 
 // Things between the plans that are easy to forget, worked out from the trip itself.
 // What airlines and hotels do is only typical, so the wording has to say so.
@@ -79,7 +79,7 @@ export function findGaps({ days, tripDays, items, flights, groups }: {
     const outAt = s.end_time ? Number(s.end_time.slice(0, 2)) * 60 + Number(s.end_time.slice(3, 5)) : 11 * 60
     const day = days.find((d) => d.day === s.end_day)
     const nextStay = stays.find((x) => x !== s && x.day === s.end_day)
-    const later = day?.entries.filter((e) => Number.isFinite(e.at) && e.at >= outAt + 120 && e.type === 'item' && e.item !== nextStay && !e.flight && !isRide(e.item)) ?? []
+    const later = day?.entries.filter((e) => Number.isFinite(e.at) && e.at >= outAt + 120 && e.type === 'item' && e.item !== nextStay && !e.flight && !isRide(e.item) && !isTravel(e.item)) ?? []
     if (later.length && !onDay(s.end_day).some((i) => BAGS.test(`${i.title} ${i.notes ?? ''}`))) hints.push({
       id: `bags-out:${s.id}`, day: s.end_day, icon: 'bag', title: 'Somewhere for your bags after check-out',
       detail: `You still have plans that day. Ask ${s.title} if they hold bags, or look for a locker.`,
@@ -111,26 +111,26 @@ export function findGaps({ days, tripDays, items, flights, groups }: {
     }
   }
 
-  // Too little time, or none at all, to get from one stop to the next.
+  // Too little time to get from one stop to the next.
   for (const { day, entries } of days) {
     const stops = entries.flatMap((e) => (e.type === 'item' && !e.flight && !isRide(e.item) && e.item.kind !== 'note' ? [e.item] : []))
     stops.forEach((item, n) => {
       const prev = stops[n - 1]
-      if (!prev || routeStops([prev, item]).length < 2) return
+      // A walk or train of its own already says how to get on.
+      if (!prev || isTravel(prev) || isTravel(item) || routeStops([prev, item]).length < 2) return
       const id = `travel:${prev.id}:${item.id}`
       const short = shortBy(prev, item)
       if (short) return void hints.push({ id: `${id}:${item.travel_minutes}`, day, icon: 'walk', title: `Tight: ${prev.title} to ${item.title}`,
         detail: `It takes ${span(item.travel_minutes!)} and you have ${span(item.travel_minutes! - short)}.`, open: item })
       if (item.travel_mode || item.travel_minutes) return
       const walk = legEstimate(prev, item)?.walkMinutes
-      if (walk !== undefined && walk < 5) return
-      const easy = walk !== undefined && walk <= 45
-      // The line already shows a walking estimate, so only speak up when it doesn't fit.
-      const gap = easy ? shortBy(prev, { ...item, travel_minutes: walk }) : 0
-      if (easy && !gap) return
-      hints.push({ id, day, icon: 'walk', title: `${easy ? 'Tight: ' : ''}${prev.title} to ${item.title}`,
-        detail: easy ? `Walking is about ${span(walk)}, estimated from the distance, and you have ${span(walk - gap)}.` : 'Too far for a short walk, or not on the map. Add how you get there and how long it takes.',
-        ...(easy ? { change: { item, to: { travel_mode: 'walk', travel_minutes: walk } } } : { open: item }) })
+      // Nobody has to say how they get anywhere, so only speak up about a walk that won't fit.
+      if (walk === undefined || walk < 5 || walk > 45) return
+      const gap = shortBy(prev, { ...item, travel_minutes: walk })
+      if (!gap) return
+      hints.push({ id, day, icon: 'walk', title: `Tight: ${prev.title} to ${item.title}`,
+        detail: `Walking is about ${span(walk)}, estimated from the distance, and you have ${span(walk - gap)}.`,
+        change: { item, to: { travel_mode: 'walk', travel_minutes: walk } } })
     })
   }
   return hints

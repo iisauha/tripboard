@@ -7,6 +7,8 @@ import { Hero } from './trip/Hero'
 import { QuickActions } from './trip/QuickActions'
 import { Sheets } from './trip/Sheets'
 import { useDocuments } from './tools/DocumentsCard'
+import { useRows } from './tools/live'
+import type { Fork } from './trip/forks'
 import { TabBar } from './trip/TabBar'
 import { TopBar } from './trip/TopBar'
 import { useDays, useTripData, type Open, type TripView } from './trip/view'
@@ -16,6 +18,7 @@ export function TripPage({ userId }: { userId: string }) {
   const { data, failed, savedAt, load } = useTripData(id)
   const days = useDays(data?.trip)
   const documents = useDocuments(id!)
+  const forks = useRows<Fork>(id!, 'forks', '*', 'created_at')
   const [open, setOpen] = useState<Open | null>(null)
   const [params, setParams] = useSearchParams()
   const content = useRef<HTMLDivElement>(null)
@@ -27,7 +30,7 @@ export function TripPage({ userId }: { userId: string }) {
 
   const role = data.members.find((m) => m.user_id === userId)?.role
   const view: TripView = {
-    ...data, ...days, userId, role, documents,
+    ...data, ...days, userId, role, documents, forks,
     canEdit: !savedAt && (role === 'owner' || role === 'editor'),
     open: setOpen,
     reload: load,

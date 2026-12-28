@@ -24,15 +24,13 @@ export const ForkRow = ({ fork, onOpen }: { fork: Fork; onOpen: () => void }) =>
 )
 
 // Both plans to look at, and one button to switch. Looking changes nothing for anyone.
-export function ForkSheet({ fork, view, onEvent, onChanged, onClose }: {
-  fork: Fork; view: TripView; onEvent: (id: string) => void; onChanged: () => void; onClose: () => void
-}) {
+export function ForkSheet({ fork, view, onClose }: { fork: Fork; view: TripView; onClose: () => void }) {
   const { busy, error, save } = useSave()
   const [shown, setShown] = useState<Branch>(otherPlan(fork.plan))
   const [warning, setWarning] = useState('')
   const events = planOf(fork, shown, view.items)
   const table = () => supabase.from('forks')
-  const done = () => { onChanged(); view.reload() }
+  const done = () => { void view.forks.reload(); void view.reload() }
 
   async function turnOn() {
     setWarning('')
@@ -53,7 +51,7 @@ export function ForkSheet({ fork, view, onEvent, onChanged, onClose }: {
       <p className="lead">{longDay(fork.day)}{!view.canEdit && fork.reason ? `. Plan B${inWords(fork.reason)}.` : ''}</p>
       <div className="plans" role="group" aria-label="Look at a plan">{(['A', 'B'] as const).map((b) => (
         <button key={b} type="button" aria-pressed={shown === b} onClick={() => { setShown(b); setWarning('') }}>Plan {b}{fork.plan === b && <small>On now</small>}</button>))}</div>
-      <Lines>{events.map((i) => <Line key={i.id} badge={i.kind} title={i.title} note={isHeld(i) ? 'Booked' : null} value={clock(i.start_time)} onClick={() => onEvent(i.id)} />)}</Lines>
+      <Lines>{events.map((i) => <Line key={i.id} badge={i.kind} title={i.title} note={isHeld(i) ? 'Booked' : null} value={clock(i.start_time)} onClick={() => view.open({ sheet: 'event', id: i.id })} />)}</Lines>
       {!events.length && <p className="hint">Nothing in plan {shown} yet. {view.canEdit && 'Add as many events as you like.'}</p>}
       {view.canEdit && <>
         <TextButton onClick={() => { view.pickDay(fork.day); view.open({ sheet: 'add', fork: { fork_id: fork.id, fork_branch: shown } }) }}>Add to plan {shown}</TextButton>

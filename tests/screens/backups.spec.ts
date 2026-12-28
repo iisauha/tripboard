@@ -101,18 +101,18 @@ test('adding a backup, new or saved', async ({ page }) => {
   expect(db.tables.items!.find((i) => i.title === 'Bakery')).toMatchObject({ backup_reason: "If we're tired", kind: 'food', day: null })
 })
 
-test('a saved choice nobody made waits under Not scheduled yet', async ({ page }) => {
+test('a saved choice nobody made waits under No day yet', async ({ page }) => {
   const a = tapas({ title: 'One' })
   const db = await fake(page, { items: [a, tapas({ title: 'Two' })], option_groups: [group({ title: 'First night' })], option_votes: [{ trip_id: TRIP, item_id: a.id, user_id: FRIEND }] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByText('Not scheduled yet').click()
+  await page.getByText('No day yet').click()
   await page.getByRole('button', { name: 'First night' }).click()
   await expect(sheet(page)).toContainText('Sam Sample')
   await page.getByRole('button', { name: 'Vote for Two' }).click()
   await expect.poll(() => db.tables.option_votes!.length).toBe(2)
   await page.getByRole('button', { name: 'Pick Two' }).click()
   await expect(row(page, 'Two')).toBeVisible()
-  await expect(page.getByText('Not scheduled yet')).toHaveCount(0)
+  await expect(page.getByText('No day yet')).toHaveCount(0)
 })
 
 test('a viewer sees backups but cannot swap', async ({ page }) => {

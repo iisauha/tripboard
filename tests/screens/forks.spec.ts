@@ -3,7 +3,7 @@ import { fake, item, TRIP } from './fake.ts'
 
 const row = (page: Page, name: string | RegExp) => page.locator('.itinerary .timeline').getByRole('button', { name })
 const top = (page: Page) => page.getByRole('dialog').last()
-const day = (page: Page) => page.locator('.page:not([inert]) .timeline .stophead .name > span:first-child').allTextContents()
+const day = (page: Page) => page.locator('.page:not([inert]) .timeline .stophead .name').allTextContents()
 const plans = () => [
   item({ title: 'Breakfast at the bakery', kind: 'food', start_time: '09:00:00', lat: 41.4, lng: 2.17 }),
   item({ title: 'Tower with a long view over the river', start_time: '10:30:00', reserved_time: '10:30:00', status: 'booked', cost_per_person: 20, currency: 'USD', lat: 41.41, lng: 2.18 }),

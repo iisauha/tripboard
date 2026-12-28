@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fake, TRIP } from './fake.ts'
+import { fake, ME, TRIP } from './fake.ts'
 
 // The main photo goes round a trip's destinations. Time is faked, so nothing waits.
 const photo = (n: string) => `https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/${n}.jpg/1280px-${n}.jpg`
@@ -66,4 +66,22 @@ test('an uploaded cover stays put', async ({ page }) => {
   await page.clock.runFor(60_000)
   await expect(page.locator('.hero img.cover')).toHaveAttribute('src', image)
   await expect(credit(page)).toHaveCount(0)
+})
+
+for (const width of [320, 393, 440]) test(`nothing covers a long photo credit ${width} wide, however many people are on the trip`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 })
+  await start(page, {
+    trip_cities: [{ ...cities[0]!, name: 'San Lorenzo de El Escorial', photo_credit: 'A Photographer With Quite a Long Name from Some Far Away Place, CC BY-SA 4.0' }],
+    trip_members: ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo'].map((name, n) => ({ trip_id: TRIP, user_id: n ? `u${n}` : ME, role: n ? 'viewer' : 'owner', profiles: { display_name: name } })),
+  })
+  await page.goto(`trip/${TRIP}`)
+  await expect(credit(page)).toBeVisible()
+  await expect(page.locator('.who')).toContainText('+3')
+  const box = (await credit(page).boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(width)
+  for (const other of await page.locator('.hero :is(.round, .who, h1, .title > p), .quick button').all()) {
+    const o = (await other.boundingBox())!
+    expect(o.x < box.x + box.width && box.x < o.x + o.width && o.y < box.y + box.height && box.y < o.y + o.height, await other.textContent() ?? '').toBe(false)
+  }
 })

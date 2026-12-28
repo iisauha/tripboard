@@ -145,7 +145,7 @@ test('an event takes a file, a link and details, each in one step', async ({ pag
     { kind: 'note', title: 'Meet at the north gate', visibility: 'shared', item_id: m.id }])
   await btn(page, 'Viator').click()
   await expect(last.getByRole('link', { name: 'Open link' })).toHaveAttribute('href', 'https://www.viator.com/tours/1')
-  await btn(page, 'Delete').click()
+  await last.getByRole('button', { name: 'Delete', exact: true }).click()
   await btn(page, 'Tap again to delete').click()
   await expect(sheet(page)).toHaveCount(1)
   expect(db.tables.documents).toHaveLength(2)

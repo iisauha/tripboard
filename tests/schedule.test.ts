@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
 import { findGaps } from '../src/trip/gaps.ts'
-import { buildSchedule, curb, layovers, nowAndNext, ridePlace, rideStart, rideUrl } from '../src/trip/schedule.ts'
+import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl } from '../src/trip/schedule.ts'
+import { aftersOn, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
 import { daysBetween } from '../src/time.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: id, notes: null, address: null, url: null, day: '2030-06-02', plan: 'A',
   optional: false, start_time: null, end_time: null, reserved_time: null, position: 0, updated_at: '', cost_per_person: null, currency: null, cost_estimated: false,
-  travel_mode: null, travel_minutes: null, travel_note: null, ...over,
+  travel_mode: null, travel_minutes: null, travel_note: null, after_item_id: null, ...over,
 })
 const flight = (id: string, from: [string, string, string], to: [string, string, string]): Flight => ({
   item_id: id, trip_id: 't', flight_number: 'XX 1', from_airport: from[0], from_time_zone: from[1], departs_at: from[2], to_airport: to[0], to_time_zone: to[1], arrives_at: to[2],
@@ -93,7 +94,7 @@ test('reminds about bags after check-out and about moving between stays', () => 
   assert.deepEqual(ids(gaps([first, second, item('train', { kind: 'transport', start_time: '12:00:00' })])), [])
 })
 
-test('reminds about missing or tight travel between stops', () => {
+test('reminds about tight travel between stops', () => {
   const a = item('a', { start_time: '10:00:00', end_time: '11:00:00', lat: 38.71, lng: -9.14 })
   const b = item('b', { start_time: '11:10:00', lat: 38.72, lng: -9.14 })
   const [walk] = gaps([a, b])
@@ -101,7 +102,7 @@ test('reminds about missing or tight travel between stops', () => {
   assert.match(gaps([a, { ...b, travel_mode: 'walk', travel_minutes: 25 }])[0]!.detail, /25 min and you have 10 min/)
   assert.deepEqual(gaps([a, { ...b, travel_mode: 'walk', travel_minutes: 5 }]), [])
   assert.deepEqual(gaps([a, { ...b, start_time: '12:00:00' }]), []) // the estimate fits
-  assert.deepEqual(ids(gaps([a, { ...b, start_time: '12:00:00', lat: 38.9 }])), ['travel:a:b'])
+  assert.deepEqual(gaps([a, { ...b, start_time: '12:00:00', lat: 38.9 }]), []) // nobody has to say how they get there
 })
 
 test('a picked ride that no longer fits the flight is pointed out', () => {
@@ -125,4 +126,65 @@ test('a ride goes to that day\'s stay, or the place picked instead, and maps nev
   const home = flight('home', ['LIS', PT, '2030-06-04T16:00:00Z'], ['JFK', NY, '2030-06-05T00:00:00Z'])
   assert.equal(ridePlace(items, home, 'to_airport')?.title, 'hotel')
   assert.equal(new URL(rideUrl(home, 'to_airport', ridePlace(items, home, 'to_airport'), 'drive')!).searchParams.get('origin'), 'Rua 1')
+})
+
+const walk = (id: string, after: string | null, over: Partial<Item> = {}) => item(id, { kind: 'transport', travel_mode: 'walk', title: `Walk back to ${id}`, after_item_id: after, ...over })
+
+test('a walk stays behind the event it follows, or the backup that replaced it', () => {
+  const lunch = item('lunch', { start_time: '12:00:00' })
+  const show = item('show', { start_time: '20:00:00' })
+  const keys = (items: Item[]) => line(buildSchedule({ days: ['2030-06-02'], items, flights: [] }))[0]
+  assert.equal(keys([walk('w', 'lunch', { position: 5 }), show, lunch]), '02: lunch w show')
+  assert.equal(keys([walk('w', 'lunch', { position: 5 }), show, { ...lunch, start_time: '21:00:00' }]), '02: show lunch w')
+  assert.equal(keys([walk('w', 'lunch'), walk('w2', 'lunch'), show, lunch]), '02: lunch w w2 show')
+  // Lunch was swapped for its backup, so it lost its day.
+  assert.equal(keys([walk('w', 'lunch'), show, { ...lunch, day: null, option_group_id: 'g' }, item('spare', { start_time: '13:00:00', option_group_id: 'g' })]), '02: spare w show')
+  // Lunch is gone or moved to another day: the walk keeps its own place.
+  assert.equal(keys([walk('w', null, { position: 780 }), show]), '02: w show')
+  assert.equal(keys([walk('w', 'lunch', { position: 780 }), show, { ...lunch, day: '2030-06-03' }]), '02: w show')
+  assert.equal(keys([walk('w', 'lunch', { start_time: '22:00:00' }), show, lunch]), '02: lunch show w')
+})
+
+test('after a landing, a walk comes behind it', () => {
+  const s = buildSchedule({ days, items: [outItem, walk('w', 'out'), hotel], flights: [out] })
+  assert.deepEqual(line(s).slice(0, 2), ['01: out', '02: out-land w hotel'])
+})
+
+test('a walk goes where its place is now', () => {
+  const museum = item('museum', { address: 'New street 2', lat: 2, lng: 2 })
+  const [d] = buildSchedule({ days: ['2030-06-02'], items: [museum, walk('museum-walk', 'museum', { title: 'Walk back to museum', address: 'Old street 1', lat: 1, lng: 1 })], flights: [] })
+  const shown = d!.entries.find((e) => e.key === 'museum-walk')
+  assert.equal(shown?.type === 'item' && shown.item.address, 'New street 2')
+})
+
+test('the way saved on an event shows once', () => {
+  const [d] = buildSchedule({ days: ['2030-06-02'], items: [item('a', { start_time: '09:00:00' }), item('b', { start_time: '10:00:00', travel_mode: 'walk' })], flights: [] })
+  assert.deepEqual(d!.entries.map((_, n) => hasLeg(d!.entries, n)), [false, true])
+  const [e] = buildSchedule({ days: ['2030-06-02'], items: [item('a', { start_time: '09:00:00' }), walk('w', 'a'), item('b', { start_time: '10:00:00', travel_mode: 'walk' })], flights: [] })
+  assert.deepEqual(e!.entries.map((_, n) => hasLeg(e!.entries, n)), [false, false, false])
+})
+
+test('adding travel offers the stay, the events and the airport, and knows the way back', () => {
+  const a = item('a', { start_time: '09:00:00' })
+  const b = item('b', { start_time: '12:00:00' })
+  const home = flight('home', ['LIS', PT, '2030-06-03T20:00:00Z'], ['JFK', NY, '2030-06-04T04:00:00Z'])
+  const items = [hotel, a, b, item('home', { kind: 'flight', day: '2030-06-03' })].map((i) => (i === a || i === b ? { ...i, day: '2030-06-03' } : i))
+  const d = buildSchedule({ days, items, flights: [home] }).find((x) => x.day === '2030-06-03')!
+  assert.deepEqual(aftersOn(d).map((x) => x.id), ['a', 'b', 'home'])
+  const spots = spotsOn(d, 'a')
+  assert.deepEqual(spots.map((s) => [s.key, s.note]), [['hotel', 'your stay'], ['b', 'later today'], ['LIS', undefined]])
+  assert.equal(isBack(d, spots[0]!, 'a'), true) // woke up there
+  assert.equal(isBack(d, spots[1]!, 'a'), false)
+  assert.equal(isBack(d, spotsOn(d, 'b').find((s) => s.key === 'a')!, 'b'), true)
+  assert.equal(nextAfter(d, 'a')?.id, 'b')
+  assert.equal(nextAfter(d, 'b'), undefined)
+  const at = placeAfter(d, 'a')
+  assert.ok(at > 540 && at < 720)
+})
+
+test('Google Maps gets a real start and end, or starts from where you are', () => {
+  const [from, to] = [item('a', { lat: 1, lng: 2 }), item('b', { lat: 3, lng: 4 })]
+  assert.match(wayUrl(from, to, 'walk')!, /origin=1%2C2&destination=3%2C4/)
+  assert.doesNotMatch(wayUrl(item('no place'), to, 'walk')!, /origin/)
+  assert.equal(wayUrl(from, item('no place'), 'walk'), null)
 })
