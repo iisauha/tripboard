@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Actions, Ask, Chosen, Line, Lines, Pick, TextButton, TextPill } from '../Form'
+import { Actions, Ask, Chosen, Line, Lines, NameRow, Pick, TextButton, TextPill } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { FindPlace, type Found } from '../maps/FindPlace'
-import { hasPosition } from '../maps/routes'
+import { fullAddress, hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup } from '../supabase'
 import { shortDay } from '../time'
@@ -76,6 +76,8 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
   const [finding, setFinding] = useState(true)
   const [reason, setReason] = useState('')
   const [place, setPlace] = useState<Found>({ title: '' })
+  const [name, setName] = useState('')
+  const placed = Boolean(place.address) || place.lat !== undefined
   const kind = event?.kind ?? view.items.find((i) => i.option_group_id === group!.id)?.kind ?? 'activity'
   const stay = event ? event.kind === 'lodging' : false
   const free = view.items.filter((i) => !i.option_group_id && !i.fork_id && i.id !== event?.id && i.kind !== 'flight' && (i.kind === 'lodging') === stay && (!i.day || (i.plan === 'B' && i.day === event?.day)))
@@ -89,9 +91,11 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
       if (made.error) return made
       const about = { option_group_id: made.data as string, backup_reason: reason.trim() || null }
       if (saved) return supabase.from('items').update({ ...about, day: null, plan: 'A' }).eq('id', saved)
+      const title = (placed && name.trim()) || place.title
+      const renamed = title !== place.title
       return supabase.from('items').insert({
-        ...about, day: null, trip_id: view.trip.id, kind, city_id: event?.city_id ?? null, title: place.title,
-        address: place.address?.slice(0, 300) ?? null, lat: place.lat ?? null, lng: place.lng ?? null, url: place.url ?? null,
+        ...about, day: null, trip_id: view.trip.id, kind, city_id: event?.city_id ?? null, title, ...(renamed ? { place_name: place.title } : {}),
+        address: (renamed && place.address ? fullAddress(place.title, place.address) : place.address?.slice(0, 300)) ?? null, lat: place.lat ?? null, lng: place.lng ?? null, url: place.url ?? null,
       })
     })) onSaved()
   }
@@ -99,12 +103,13 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
     <Sheet title={event ? 'Add backup' : 'Add an option'} onClose={onClose}>
       {finding ? <>
         <FindPlace start={place.title} icon="pin" placeholder="Place, or paste a link" near={near}
-          onFound={(found) => { setPlace((old) => ({ ...found, url: found.url ?? old.url })); setSaved(''); setFinding(false) }} />
+          onFound={(found) => { setPlace((old) => ({ ...found, url: found.url ?? old.url })); setName(found.title); setSaved(''); setFinding(false) }} />
         {free.length > 0 && <Pick label="Or a saved place" value="" onChange={(v) => { if (v) { setSaved(v); setFinding(false) } }}
           options={[['', 'Choose'], ...free.map((i) => [i.id, i.title] as const)]} />}
       </> : <form onSubmit={(e) => void submit(e)}>
         <fieldset className="bare" disabled={busy}>
           <Chosen icon={old?.kind ?? kind} title={old?.title ?? place.title} note={old ? old.address : place.address} onChange={() => setFinding(true)} />
+          {placed && !old && <NameRow value={name} place={place.title} onChange={setName} />}
           <ReasonPick label="Use it" value={reason} onChange={setReason} />
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}

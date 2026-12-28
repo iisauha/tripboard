@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Actions, Ask, Chosen, Delete, Pick, PickTime, SelectPill, TimePill, doneOnReturn, type Options } from './Form'
+import { Actions, Ask, Chosen, Delete, NameRow, Pick, PickTime, SelectPill, TimePill, doneOnReturn, type Options } from './Form'
 import { FindPlace, type Found } from './maps/FindPlace'
-import { hasPosition } from './maps/routes'
+import { fullAddress, hasPosition } from './maps/routes'
 import { kindNames } from './kinds'
 import { Sheet } from './Sheet'
 import { clock, dayAndDate } from './time'
@@ -26,7 +26,10 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [finding, setFinding] = useState(!item)
-  const [place, setPlace] = useState<Found>({ title: item?.title ?? '', address: item?.address ?? undefined, lat: item?.lat ?? undefined, lng: item?.lng ?? undefined })
+  const [place, setPlace] = useState<Found>({ title: item?.place_name || item?.title || '', address: item?.address ?? undefined, lat: item?.lat ?? undefined, lng: item?.lng ?? undefined })
+  // What the event is called. It starts as the place's own name.
+  const [name, setName] = useState(item?.title ?? '')
+  const placed = Boolean(place.address) || place.lat !== undefined
   const [moved, setMoved] = useState(false) // Another place was chosen, not only another name.
   const [day, setDay] = useState(item ? item.day ?? '' : openDay)
   const [time, setTime] = useState(hm(item?.start_time))
@@ -60,13 +63,16 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
     if (stay && bags && time && bags >= time) return setError('Dropping bags comes before check-in. Check the times.')
     const saved = item ? [item.url, ...(item.links ?? [])].filter((u): u is string => Boolean(u)) : []
     const links = place.url && !saved.includes(place.url) && saved.length < MAX_LINKS ? [...saved, place.url] : saved
+    const title = (placed && name.trim()) || place.title
+    const renamed = placed && title !== place.title
     const row = {
-      title: place.title, day: day || null, start_time: time || null,
+      title, ...(renamed || item?.place_name ? { place_name: renamed ? place.title : null } : {}), day: day || null, start_time: time || null,
       end_time: stay ? (endDay && end) || null : (time && end) || null,
       ...(stay ? { end_day: endDay || null } : {}),
       ...(stay && bags !== hm(item?.bags_time) ? { bags_time: bags || null } : {}),
       position: day && !time ? positionAfter(others, after ?? currentAfter()) : item?.position ?? 0,
       ...(!item || moved ? { address: place.address ?? null, lat: place.lat ?? null, lng: place.lng ?? null } : {}),
+      ...(renamed && place.address ? { address: fullAddress(place.title, place.address) } : {}),
       ...(place.url ? { url: links[0] ?? null, links: links.slice(1) } : {}),
       ...(backup ? { backup_reason: reason.trim() || null } : {}),
       // With a day of its own it's no longer a backup.
@@ -96,13 +102,18 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
       {finding ? <FindPlace start={place.title} icon={kind === 'note' ? 'note' : 'pin'} placeholder={asks[kind] ?? 'Place, or paste a link'} keep={place.address ?? (place.lat === undefined ? undefined : 'the same place')} search={kind !== 'note'}
         near={items.filter((i) => i.day === day).find(hasPosition) ?? items.find(hasPosition)}
         onFound={(found, renamed) => {
-          setPlace((old) => (renamed ? { ...old, title: found.title, url: found.url ?? old.url } : { ...found, url: found.url ?? old.url }))
+          // A name someone chose stays when the place changes. The place's own name doesn't.
+          const chosen = placed ? name.trim() && name !== place.title : item && name
+          const real = Boolean(found.address) || found.lat !== undefined
+          setName(!renamed && real && chosen ? name : found.title)
+          setPlace((old) => (renamed ? { ...old, url: found.url ?? old.url } : { ...found, url: found.url ?? old.url }))
           if (!renamed) setMoved(true)
           setFinding(false)
         }} />
       : <form onSubmit={(e) => void save(e)} onKeyDown={doneOnReturn}>
         <fieldset className="bare" disabled={!canEdit || busy}>
           <Chosen icon={kind} title={place.title} note={place.address} onChange={canEdit ? () => setFinding(true) : undefined} />
+          {placed && <NameRow value={name} place={place.title} onChange={setName} />}
           {stay ? <>
             <Ask label="Check in"><SelectPill label="Check in" value={day} options={daysFrom([...days, day], 'Not sure yet')} onChange={changeDay} />
               <TimePill label="Check-in time" value={time} onChange={setTime} /></Ask>

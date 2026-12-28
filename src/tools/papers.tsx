@@ -5,9 +5,10 @@ import { iconShape, type IconName } from '../Icon'
 import { cityOn, inOrder, route, type City } from '../places/cities'
 import { PlaceArt } from '../places/PlaceArt'
 import { photoOf } from '../places/PlacePhoto'
-import type { OptionGroup } from '../supabase'
+import type { Item, OptionGroup } from '../supabase'
 import { clock, clockIn, dayAndDate, dayCount, longDay, weekdayOf } from '../time'
 import { isBackup } from '../trip/backups'
+import { placeText } from '../maps/routes'
 import { mapsSearch } from '../trip/links'
 import { travelTitle } from '../trip/modes'
 import { modeIcon, rowOf } from '../trip/ScheduleDay'
@@ -18,6 +19,9 @@ import type { Doc } from './DocumentsCard'
 import { CATEGORIES, money } from './ExpensesCard'
 import { inHome, isPayment, settle, spentEach, type Expense } from './money'
 import { EDGE, INNER, loadFont, Paper, WIDTH, type Look } from './pdf'
+
+// An event with a name of its own is found by its place.
+const findable = (i: Item) => (i.place_name ? placeText(i) : `${i.title}, ${i.address}`)
 
 // What goes in each PDF. It holds only what the person can already see in the app.
 const QUIET = '#56666b'
@@ -102,7 +106,7 @@ function detailsOf(view: TripView, e: Entry): Line[] {
     i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `booked for ${clock(i.reserved_time)}`, i.optional && 'optional'])
   const lines: Line[] = []
   if (line) lines.push([line[0]!.toUpperCase() + line.slice(1)])
-  if (i.address && !e.ride) lines.push([i.address, mapsSearch(`${i.title}, ${i.address}`)])
+  if (i.address && !e.ride) lines.push([i.address, mapsSearch(findable(i))])
   for (const words of [i.notes, ...added.map((d) => d.body)]) if (words?.trim()) lines.push([words.trim()])
   return lines
 }
@@ -194,7 +198,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
   }
   if (waiting.length) {
     heading('No day yet')
-    for (const i of waiting) row(p, { icon: i.kind, title: i.title, lines: i.address ? [[i.address, mapsSearch(`${i.title}, ${i.address}`)]] : [] })
+    for (const i of waiting) row(p, { icon: i.kind, title: i.title, lines: i.address ? [[i.address, mapsSearch(findable(i))]] : [] })
   }
   // The licences ask for the author's name and a link.
   const credits = ordered.flatMap((c) => { const { photo } = pictures.get(c.id)!; return photo ? [{ name: c.name, ...photo }] : [] })

@@ -52,6 +52,8 @@ export type Item = {
   after_item_id?: string | null
   // The ones someone crossed off as done.
   crossed?: Crossed[]
+  // The place's own name, set when the title is something else.
+  place_name?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.
   lat?: number | null; lng?: number | null
 }

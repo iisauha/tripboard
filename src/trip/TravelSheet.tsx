@@ -15,7 +15,7 @@ import type { TripView } from './view'
 const OTHER = 'other'
 const FOUND = 'found'
 const START = 'start'
-const place = (s: Spot | Item) => ({ address: s.address, lat: s.lat ?? null, lng: s.lng ?? null })
+const place = (s: Spot | Item) => ({ address: s.address, lat: s.lat ?? null, lng: s.lng ?? null, ...(s.place_name ? { place_name: s.place_name } : {}) })
 
 // A walk, train or taxi. Without `item` or `to` it asks for a new one. `item` is a saved one with
 // its own row, and `to` is an event that has the way there saved on itself.
@@ -98,7 +98,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   const { from } = wayTo(plan, item.id)
   const mode = item.travel_mode ?? 'walk'
   const before = plan.entries[plan.entries.findIndex((e) => e.key === item.id) - 1]?.key
-  const spots = own ? spotsOn(plan, item.id) : [{ key: item.id, title: item.title, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item }, ...spotsOn(plan, item.id)]
+  const spots = own ? spotsOn(plan, item.id) : [{ key: item.id, title: item.title, place_name: item.place_name, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item }, ...spotsOn(plan, item.id)]
   // A name someone wrote stays. One made from the way and the place follows both.
   const name = own ? placeIn(item.title) : item.title
   const current = own ? spots.find((s) => !s.flight && (samePlace(s, item) || (s.title === name && !item.address && !hasPosition(item)))) : spots[0]
@@ -117,7 +117,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
   }).eq('id', item.id))
   async function go(spot: Spot) {
     setFinding(false)
-    const row = { ...place(spot), title: travelTitle(mode, spot.title, isBack(plan, spot, before)).slice(0, 200) }
+    const row = { ...(item.place_name ? { place_name: null } : {}), ...place(spot), title: travelTitle(mode, spot.title, isBack(plan, spot, before)).slice(0, 200) }
     if (own) return void change(() => table.update(row).eq('id', item.id))
     // It no longer leads to the event it was saved on, so it becomes an entry of its own.
     if (await change(async () => {
