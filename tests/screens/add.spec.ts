@@ -11,6 +11,8 @@ const suggest = (page: Page, asked: string[] = []) => page.route('https://photon
     { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample Tavern', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } })
 })
 const start = async (page: Page, what: string) => {
+  // A popup that just closed still steps back in the history, which would cancel the visit.
+  await page.waitForFunction(() => !history.state?.sheet)
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: `Add ${what}`, exact: true }).click()
 }
