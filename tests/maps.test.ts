@@ -162,3 +162,14 @@ test('a saved name or address that holds a web address is never looked up', asyn
   }
   assert.equal(asked.mock.callCount(), 0)
 })
+
+test('place searches keep a second apart, and a cancelled one is never sent', async (t) => {
+  const at: number[] = []
+  t.mock.method(globalThis, 'fetch', async () => { at.push(Date.now()); return Response.json(photon) })
+  const on = new AbortController().signal, off = new AbortController()
+  const cancelled = assert.rejects(searchPlaces('gap 0', undefined, off.signal))
+  off.abort()
+  await Promise.all([cancelled, searchPlaces('gap 1', undefined, on), searchPlaces('gap 2', undefined, on)])
+  assert.equal(at.length, 2)
+  assert.ok(at[1]! - at[0]! >= 1000)
+})

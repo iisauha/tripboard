@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../Icon'
-import { DayMap } from '../maps/DayMap'
+import { DayMap, type Placed } from '../maps/DayMap'
 import { dayRoute } from '../maps/dayRoute.ts'
 import { RouteRow } from '../maps/RouteRow'
-import type { Flight, OptionGroup } from '../supabase'
+import { supabase, type Flight, type OptionGroup } from '../supabase'
 import { longDay, longWeekday, today } from '../time'
 import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
@@ -59,6 +59,13 @@ export function DayCard({ view }: { view: TripView }) {
   const days = schedule.map((d) => d.day)
   // Opens on today during the trip, otherwise on the first day.
   const day = days.includes(picked) ? picked : days.includes(today()) ? today() : days[0] ?? ''
+  // Only fills in what is still missing. An event renamed or moved in the meantime no longer
+  // matches, so it is left alone. If saving fails, the map just looks again next time.
+  async function savePlaces(placed: Placed) {
+    await Promise.allSettled(placed.map(({ stop, spot }) => supabase.from('items').update(spot)
+      .eq('trip_id', trip.id).eq('title', stop.title).eq('address', stop.address ?? '').is('lat', null)))
+    void view.reload()
+  }
   const show = (d: string) => { setPicked(d); view.pickDay(d) }
   return <>
     <section className="card itinerary" aria-label="Itinerary">
@@ -71,7 +78,7 @@ export function DayCard({ view }: { view: TripView }) {
           <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view}
             map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
-            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} /></Boundary>
+            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} onFound={canEdit ? savePlaces : undefined} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
           <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />

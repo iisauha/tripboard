@@ -87,7 +87,8 @@ untrusted there.
   places. Coordinates are the fallback when neither would surely find the right spot. Typed titles
   stay out where possible: "Check in" plus a full address opened the shop next door when tried.
 - **Day map** numbers every stop like the route. Stops with only an address are looked up when the
-  map opens, one a second, and not saved. Airport positions come from OurAirports (public domain).
+  map opens, and an editor's app saves the spot on the event, so each is looked up once. A spot for
+  a vague address is a guess, so it is not saved. All place searches keep 1.1 seconds apart. Airport positions come from OurAirports (public domain).
 - **Route links** hold at most 5 stops on phones and 11 elsewhere, Google's documented limit.
 - **Live sync:** Realtime does not filter delete events by access rules, so they can reveal a
   deleted row's random ID, never its contents.

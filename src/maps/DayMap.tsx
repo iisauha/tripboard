@@ -1,34 +1,46 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react'
 import type { DayStop } from './dayRoute.ts'
 import { findStop } from './places'
-import { hasPosition, placeText } from './routes'
+import { hasPosition, placeText, type Stop } from './routes'
 import './maps.css'
 
 // The map library is large, so it only loads once someone opens the map.
 const MapCanvas = lazy(() => import('./MapCanvas'))
 
 type Spot = { lat: number; lng: number }
-const PAUSE = 1100 // the free search services allow one question a second
+export type Placed = { stop: Stop; spot: Spot }[]
 
 // Pass dayRoute's stops, so the pins are numbered like the route. A stop that only has an
-// address is looked up when the map opens. Nothing is saved, so an edit is never overwritten.
-export function DayMap({ stops }: { stops: DayStop[] }) {
+// address is looked up when the map opens. onFound gets the ones worth saving, all at once,
+// so they are never looked up again.
+export function DayMap({ stops, onFound }: { stops: DayStop[]; onFound?: (placed: Placed) => void }) {
   // null: looked for and not found.
   const [found, setFound] = useState<Record<string, Spot | null>>({})
   const unplaced = JSON.stringify([...new Set(stops.filter((s) => !hasPosition(s)).map(placeText))])
   const near = stops.find((s) => !s.airport && hasPosition(s)) ?? stops.find(hasPosition)
   const lat = near?.lat ?? undefined, lng = near?.lng ?? undefined
 
+  // A spot found for a vague address, such as only a street or a part of town, is a guess. It
+  // would replace the address in Google Maps links, so it only goes on this map.
+  const keep = useEffectEvent((spots: Map<string, Spot>) => {
+    const placed = stops.flatMap((stop) => {
+      const text = placeText(stop), spot = hasPosition(stop) ? undefined : spots.get(text)
+      return spot && !stop.airport && placeText({ ...stop, ...spot }) === text ? [{ stop, spot }] : []
+    })
+    if (placed.length) onFound?.(placed)
+  })
+
   useEffect(() => {
     const ctl = new AbortController()
     void (async () => {
+      const spots = new Map<string, Spot>()
       for (const text of JSON.parse(unplaced) as string[]) {
         const spot = await findStop(text, lat === undefined || lng === undefined ? undefined : { lat, lng }, ctl.signal).catch(() => null)
         if (ctl.signal.aborted) return
         setFound((f) => ({ ...f, [text]: spot }))
-        await new Promise((done) => setTimeout(done, PAUSE))
-        if (ctl.signal.aborted) return
+        if (spot) spots.set(text, spot)
       }
+      keep(spots)
     })()
     return () => ctl.abort()
   }, [unplaced, lat, lng])
