@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { airport } from '../airports'
-import { Actions, Delete, Line } from '../Form'
+import { Actions, Ask, Delete, Line } from '../Form'
 import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
 import { clock, dayAndDate } from '../time'
@@ -9,6 +9,7 @@ import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
 import { ItemBits, ItemLines } from './ItemExtras'
+import { PriorityPick } from './Priority'
 import { isRide } from './schedule'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
@@ -37,8 +38,9 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
-      {flight ? <FlightCard f={flight} view={view} />
-        : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>}
+      {flight ? <><FlightCard f={flight} view={view} />{(view.canEdit || i.priority) && <Ask label="Priority"><PriorityPick item={i} view={view} /></Ask>}</>
+        : <div className="about"><p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>
+          {i.kind !== 'note' && <PriorityPick item={i} view={view} />}</div>}
       <ItemLines item={i} view={view} addNotes before={stay && i.day && <>
         {i.bags_time && <Line icon="bag" title={`Drop bags ${dayAndDate(i.day)}`} value={clock(i.bags_time)} />}
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />

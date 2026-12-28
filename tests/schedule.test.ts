@@ -9,7 +9,7 @@ import { daysBetween } from '../src/time.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: id, notes: null, address: null, url: null, day: '2030-06-02', plan: 'A',
-  optional: false, start_time: null, end_time: null, reserved_time: null, position: 0, updated_at: '', cost_per_person: null, currency: null, cost_estimated: false,
+  start_time: null, end_time: null, reserved_time: null, position: 0, updated_at: '', cost_per_person: null, currency: null, cost_estimated: false,
   travel_mode: null, travel_minutes: null, travel_note: null, after_item_id: null, ...over,
 })
 const flight = (id: string, from: [string, string, string], to: [string, string, string]): Flight => ({
