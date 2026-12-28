@@ -80,8 +80,8 @@ export function PlacePicker({ near, onPick, name }: Props) {
     <div className="placepicker wide">
       <label htmlFor="place-search">{name ? 'Name' : 'Find a place'}</label>
       <div className="placesearch">
-        <input id="place-search" autoComplete="off" value={text}
-          {...(name ? { name: 'title', required: true, maxLength: 200, pattern: '.*\\S.*', title: 'A name', placeholder: 'Name, place or link' }
+        <input id="place-search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
+          {...(name ? { name: 'title', required: true, maxLength: 200, pattern: '.*\\S.*', title: 'A name', placeholder: 'Name, place or link', enterKeyHint: 'done', autoCapitalize: 'words' }
             : { type: 'search', enterKeyHint: 'search', maxLength: 4000, placeholder: 'Name or pasted link' })}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
