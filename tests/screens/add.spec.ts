@@ -11,8 +11,6 @@ const suggest = (page: Page, asked: string[] = []) => page.route('https://photon
     { geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample Tavern', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } })
 })
 const start = async (page: Page, what: string) => {
-  // A popup that just closed still steps back in the history, which would cancel the visit.
-  await page.waitForFunction(() => !history.state?.sheet)
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: `Add ${what}`, exact: true }).click()
 }
@@ -247,6 +245,8 @@ test('an add popup is only as tall as its field, and grows once when someone typ
     expect(await tall(), `${what} while typing`).toBe(typing)
     await sheet(page).getByRole('button', { name: 'Close' }).click()
     await expect(sheet(page)).toHaveCount(0)
+    // Closing steps back in the history a moment later, which would cancel the next visit.
+    await page.waitForFunction(() => !history.state?.sheet)
   }
 })
 
