@@ -283,12 +283,13 @@ test('the date strip shows whole dates edge to edge, and the card fits each day'
 for (const [name, width, height, bottom] of [['iPhone Pro Max', 440, 894, 34], ['iPhone Pro', 402, 812, 34], ['iPhone', 390, 797, 34], ['iPhone mini', 375, 762, 34], ['iPhone SE', 375, 647, 0]] as const)
   test(`a full stay fits its popup without scrolling on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    const stay = item({ title: 'Casa Azul', kind: 'lodging', day: '2030-06-03', end_day: '2030-06-06', bags_time: '09:45:00', start_time: '15:00:00', end_time: '12:00:00', address: 'Carrer de la Sample Llarga 279, 08000 Sampletown del Mar, Spain', links: ['https://www.airbnb.com/rooms/1'] })
+    const stay = item({ title: 'Casa Azul', kind: 'lodging', day: '2030-06-03', end_day: '2030-06-06', bags_time: '09:45:00', start_time: '15:00:00', end_time: '12:00:00', address: 'Carrer de la Sample Llarga 279, 08000 Sampletown del Mar, Spain', links: ['https://www.airbnb.com/rooms/1'], created_by: FRIEND })
     await fake(page, { items: [stay], documents: [{ id: 'd', trip_id: TRIP, item_id: stay.id, kind: 'file', title: 'Casa Azul booking', visibility: 'shared', mime_type: 'application/pdf', path: 'x/d', created_by: ME, created_at: '2030-01-01T00:00:00Z' }] })
     await page.goto(`trip/${TRIP}`)
     await page.evaluate((px) => document.documentElement.style.setProperty('--bottom', px), `${bottom}px`)
     await page.getByRole('button', { name: /Casa Azul/ }).first().click()
     const sheet = page.getByRole('dialog')
+    await expect(sheet.getByText('Added by Sam')).toBeVisible()
     await expect(sheet.getByRole('listitem')).toHaveCount(7)
     const seen = await sheet.evaluate((e) => ({ over: e.scrollHeight - e.clientHeight, share: e.clientHeight / innerHeight,
       taps: Math.min(...[...e.querySelectorAll('.lines button, .lines a, .bits button, .actions > *')].map((b) => b.getBoundingClientRect().height)) }))

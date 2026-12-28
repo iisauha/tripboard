@@ -74,6 +74,10 @@ insert into t.v (k, id) values ('item', gen_random_uuid());
 insert into public.items (id, trip_id, title, kind, created_by)
   select (select id from t.v where k='item'), id, 'Flight', 'flight', (select id from t.v where k='owner') from t.v where k='trip';
 select t.ok((select created_by from public.items) = (select id from t.v where k='editor'), 'author cannot be faked');
+update public.items set created_by = (select id from t.v where k='owner');
+select t.ok((select created_by from public.items) = (select id from t.v where k='editor'), 'author cannot be changed later');
+update public.items set created_by = null;
+select t.ok((select created_by from public.items) = (select id from t.v where k='editor'), 'author cannot be erased');
 insert into public.flights values ((select id from t.v where k='item'), (select id from t.v where k='trip'),
   'XX 1234','JFK','ORD','2030-06-05 10:00-04','2030-06-05 11:00-05','America/New_York','America/Chicago');
 select t.ok((select arrives_at - departs_at from public.flights) = interval '2 hours', 'New York to Chicago is 2 hours');

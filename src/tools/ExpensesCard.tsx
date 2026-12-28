@@ -8,7 +8,7 @@ import { dayAndDate, shortDay, today } from '../time'
 import { supabase } from '../supabase'
 import type { TripView } from '../trip/view'
 import { ExpenseForm } from './ExpenseForm'
-import { field, midSentence, nameOf, useRows, useSave } from './live'
+import { field, midSentence, nameOf, shortName, useRows, useSave } from './live'
 import { cents, inHome, isOpen, isPayment, settle, spentEach, type Debt, type Expense } from './money'
 import './tools.css'
 import './costs.css'
@@ -27,13 +27,6 @@ export const money = (n: number, currency: string) => {
 // In a line of words, whole amounts go without the cents.
 const brief = (n: number, currency: string) => (Number.isInteger(n) ? n.toLocaleString(undefined, { style: 'currency', currency, minimumFractionDigits: 0 }) : money(n, currency))
 
-// Rows have room for a first name. Two people who share one keep their full names.
-function shortName(view: TripView, id: string | null) {
-  const full = nameOf(view, id || null)
-  if (id === view.userId || !view.members.some((m) => m.user_id === id)) return full
-  const first = full.split(' ')[0]!
-  return view.members.filter((m) => m.profiles?.display_name.split(' ')[0] === first).length > 1 ? full : first
-}
 const owes = (view: TripView, d: Debt) => `${shortName(view, d.from)} ${d.from === view.userId ? 'owe' : 'owes'} ${midSentence(shortName(view, d.to))}`
 
 // One line on where a cost stands, in the fewest words.
