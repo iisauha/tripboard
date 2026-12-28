@@ -47,6 +47,25 @@ test('a plan B for part of a day, on and back off', async ({ page }) => {
   expect(db.tables.items!.find((i) => /Tower/.test(i.title as string))).toMatchObject({ status: 'booked', reserved_time: '10:30:00', start_time: '10:30:00' })
 })
 
+test('starting a plan B stays on the trip, however long the history', async ({ page }) => {
+  await fake(page, { items: plans(), forks: [] })
+  // The same trip opened before leaves pages behind that a step too far back would land on.
+  for (const to of ['', `trip/${TRIP}`, '', `trip/${TRIP}`]) await page.goto(to)
+  await page.evaluate(() => { (window as { stayed?: boolean }).stayed = true })
+  await page.route(/\/forks/, async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.fallback() })
+  await row(page, /Tower/).click()
+  await page.getByRole('button', { name: 'Add backup' }).click()
+  await page.getByRole('button', { name: 'Plan B from here' }).click()
+  await page.getByRole('button', { name: 'Start plan B' }).click()
+  await expect(page.getByRole('button', { name: 'Add to plan B' })).toBeVisible()
+  await page.waitForTimeout(600)
+  await expect(page.getByRole('button', { name: 'Add to plan B' })).toBeVisible()
+  expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed), 'the page was never left').toBe(true)
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(TRIP))
+})
+
 test('the route follows the plan that is on', async ({ page }) => {
   const [a, b, c, d] = plans()
   await fake(page, { forks: [fork()], items: [a!, { ...b!, fork_id: 'f', fork_branch: 'A' }, { ...c!, fork_id: 'f', fork_branch: 'B', plan: 'B' }, d!] })
