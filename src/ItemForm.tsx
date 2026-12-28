@@ -5,19 +5,20 @@ import { hasPosition } from './maps/routes'
 import { Sheet } from './Sheet'
 import { clock, dayAndDate } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
-import { ReasonField } from './trip/BackupList'
+import { ReasonPick } from './trip/BackupList'
 import { isBackup } from './trip/backups'
 import { positionAfter, sortDay } from './trip/order'
+import type { InFork } from './trip/view'
 
 const names: Record<Kind, string> = { activity: 'activity', food: 'food', lodging: 'stay', transport: 'travel', note: 'note', flight: 'flight' }
 const asks: Partial<Record<Kind, string>> = { food: 'Restaurant, or paste a link', lodging: 'Hotel, or paste a link', note: 'What to remember' }
 const MAX_LINKS = 11 // One main link plus ten more.
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
-type Props = { trip: Trip; items: Item[]; days: string[]; item?: Item; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { trip: Trip; items: Item[]; days: string[]; item?: Item; fork?: InFork; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 // Adds or edits one event: which place, which day, what time. Everything else an event can
 // have is added from its own popup, so saving here writes only the fields shown here.
-export function ItemForm({ trip, items, days, item, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
+export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
   const kind = item?.kind ?? newKind
   const stay = kind === 'lodging'
   const backup = Boolean(item && isBackup(item))
@@ -71,7 +72,7 @@ export function ItemForm({ trip, items, days, item, kind: newKind, day: openDay,
     setError('')
     const { error } = item
       ? await supabase.from('items').update(row).eq('id', item.id)
-      : await supabase.from('items').insert({ ...row, kind, trip_id: trip.id })
+      : await supabase.from('items').insert({ ...row, ...(day === openDay ? fork : {}), kind, trip_id: trip.id })
     setBusy(false)
     if (error) return setError("Couldn't save. Check your connection, then try again.")
     onSaved()
@@ -110,7 +111,7 @@ export function ItemForm({ trip, items, days, item, kind: newKind, day: openDay,
             {item && placeable && <Pick label="After" value={after ?? currentAfter()} onChange={setAfter}
               options={[['', 'First thing'], ...others.map((i) => [i.id, `${i.start_time ? `${clock(i.start_time)} ` : ''}${i.title}`, i.title] as const)]} />}
           </>}
-          {backup && <ReasonField value={reason} onChange={setReason} />}
+          {backup && <ReasonPick label="Use it" value={reason} onChange={setReason} />}
         </fieldset>
         {error && <p role="alert" className="error">{error}</p>}
         {canEdit && <Actions>
