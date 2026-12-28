@@ -121,7 +121,14 @@ untrusted there.
   the day always follows the event, but an item keeps its own time, booking, files, cost and map pin, so
   swapping back restores it. Nothing is ever cancelled, and the app warns when the event is booked. It can't
   warn about another traveler's private booking. A stay swaps only with a stay, and flights have no backups.
-  A `plan` of B is older: a spare for the whole day, until someone names its event.
+  A `plan` of B without a fork is older: a spare for the whole day, until someone names its event.
+- **Fork in the road:** a `forks` row splits part of a day into two plans, each with any number of events.
+  An event's `fork_branch` says which plan it belongs to and never changes with a switch. `items.plan` says
+  if it is on the itinerary now ('A') or waiting ('B'). Switching is one update of `forks.plan`, and a trigger
+  moves all its events in the same transaction, so the schedule, route, costs and calendar follow without
+  knowing about forks. Another trigger (`sit_in_fork`) keeps each event's day and plan right whoever writes it.
+  Moving an event to another day takes it out of the fork. Removing the fork keeps the plan that is on, and
+  the other plan's events wait without a day. Flights and airport rides stay in both plans.
 - **Voting:** a group where nothing is chosen yet takes votes (`option_votes`), then an editor picks one.
 - **Costs** work like a shared spreadsheet (`src/tools/money.ts`). `save_expense` is the only way to write one, so
   what people paid and what they owe both always add up. Each person has one `expense_shares` row: `paid` is what

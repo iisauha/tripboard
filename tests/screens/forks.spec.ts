@@ -46,6 +46,19 @@ test('a plan B for part of a day, on and back off', async ({ page }) => {
   expect(db.tables.items!.find((i) => /Tower/.test(i.title as string))).toMatchObject({ status: 'booked', reserved_time: '10:30:00', start_time: '10:30:00' })
 })
 
+test('the route follows the plan that is on', async ({ page }) => {
+  const [a, b, c, d] = plans()
+  await fake(page, { forks: [fork()], items: [a!, { ...b!, fork_id: 'f', fork_branch: 'A' }, { ...c!, fork_id: 'f', fork_branch: 'B', plan: 'B' }, d!] })
+  await page.goto(`trip/${TRIP}`)
+  const through = async () => new URL((await page.getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams.get('waypoints')
+  await expect.poll(through).toBe('41.41,2.18')
+  await row(page, 'Plan B if it rains').click()
+  await page.getByRole('button', { name: 'Switch to plan B' }).click()
+  await page.getByRole('button', { name: 'Switch anyway' }).click()
+  await expect.poll(through).toBe('41.42,2.19')
+  await expect(page.getByText('Plan B is on')).toBeVisible()
+})
+
 test('removing a fork keeps every event', async ({ page }) => {
   const [a, b, c, d] = plans()
   const db = await fake(page, { forks: [fork({ plan: 'B' })], items: [a!, { ...b!, fork_id: 'f', fork_branch: 'A', plan: 'B' }, { ...c!, fork_id: 'f', fork_branch: 'B' }, d!] })
