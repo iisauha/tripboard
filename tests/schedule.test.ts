@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
 import { findGaps } from '../src/trip/gaps.ts'
 import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart, rideUrl } from '../src/trip/schedule.ts'
+import { detailOf, hasFile } from '../src/trip/details.ts'
 import { aftersOn, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
 import { daysBetween } from '../src/time.ts'
 
@@ -187,4 +188,19 @@ test('Google Maps gets a real start and end, or starts from where you are', () =
   assert.match(wayUrl(from, to, 'walk')!, /origin=1%2C2&destination=3%2C4/)
   assert.doesNotMatch(wayUrl(item('no place'), to, 'walk')!, /origin/)
   assert.equal(wayUrl(from, item('no place'), 'walk'), null)
+})
+
+test('the line under a name says at most two short things', () => {
+  const at = (i: Item, added = [] as Parameters<typeof detailOf>[1]) => detailOf({ type: 'item', item: i, key: i.id, day: '2030-06-02', at: 0 }, added)
+  const castle = item('castle', { start_time: '11:00:00', end_time: '13:30:00', address: 'Castle gate, Lisbon' })
+  assert.equal(at(castle), 'Until 1:30 PM · Castle gate')
+  assert.equal(at({ ...castle, notes: '\n- Bring water\n- Wear shoes' }), 'Bring water')
+  assert.equal(at(castle, [{ item_id: 'castle', kind: 'note', title: 'Cut…', body: 'Meet at the north gate\nAsk for Sam' }]), 'Meet at the north gate')
+  assert.equal(at(item('Castle', { address: 'Castle, Street 1, Lisbon' })), 'Street 1')
+  assert.equal(at(item('plain')), undefined)
+  assert.equal(at({ ...hotel, day: '2030-06-02' }), '2 nights · Rua 1')
+  assert.equal(at(item('w', { kind: 'transport', travel_mode: 'walk', address: 'Rua 1' })), undefined) // its name says where
+  const s = buildSchedule({ days, items: [outItem], flights: [out], canEdit: true })
+  assert.deepEqual(s.flatMap((d) => d.entries).map((e) => detailOf(e)), ['Be there by 3:00 PM', 'XX 1 · lands Sun 6:00 AM', 'XX 1', 'Out around 7:00 AM'])
+  assert.equal(hasFile('castle', [{ item_id: 'castle', kind: 'link', title: 'x' }]), false)
 })

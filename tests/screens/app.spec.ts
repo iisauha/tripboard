@@ -611,7 +611,7 @@ test('walking back somewhere is an entry that follows its event', async ({ page 
   await expect(sheet(page).getByRole('combobox', { name: 'Where to' }).locator('option:checked')).toHaveText('Sample flat, your stay')
   await sheet(page).getByRole('button', { name: 'Add walk' }).click()
   await expect(sheet(page)).toHaveCount(0)
-  const rows = () => shownDay(page).locator('.timeline .name').allTextContents()
+  const rows = () => shownDay(page).locator('.timeline .name > span:first-child').allTextContents()
   await expect.poll(rows).toEqual(['Museum', 'Dinner', 'Walk back to Sample flat', 'Show'])
   await expect(shownDay(page).getByRole('link', { name: /Walk back to Sample flat/ })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=walking/)
 
@@ -631,4 +631,19 @@ test('walking back somewhere is an entry that follows its event', async ({ page 
   await sheet(page).getByRole('button', { name: 'Really delete?' }).click()
   await expect.poll(rows).toEqual(['Museum', 'Show', 'Dinner'])
   expect(db.tables.items).toHaveLength(4)
+})
+
+test('details show on one short line under the name, and a waiting ticket has its icon', async ({ page }) => {
+  const [castle, plain] = [item({ title: 'Castle', start_time: '11:00:00', end_time: '13:30:00', address: 'Gate street 4, Sampletown' }), item({ title: 'Walk around', start_time: '15:00:00' })]
+  const doc = (over: object) => ({ trip_id: TRIP, item_id: castle.id, visibility: 'shared', created_at: '2030-01-01T00:00:00Z', ...over })
+  await fake(page, { items: [castle, plain], documents: [doc({ id: 'f', kind: 'file', title: 'Ticket', mime_type: 'application/pdf' }), doc({ id: 'n', kind: 'note', title: 'Meet', body: `Meet at the north gate ${LONG}\nSecond line` })] })
+  await open(page)
+  const line = shownDay(page).getByRole('button', { name: /^Castle/ }).locator('small')
+  await expect(line).toContainText('Meet at the north gate')
+  await expect(line).not.toContainText('Second line')
+  await expect(line.locator('svg')).toBeVisible()
+  await expect(shownDay(page).getByRole('button', { name: /^Walk around/ }).locator('small')).toHaveCount(0)
+  expect(new Set(await shownDay(page).locator('.timeline > li').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([56]))
+  expect((await line.boundingBox())!.height, 'one line').toBeLessThan(22)
+  await fits(page)
 })

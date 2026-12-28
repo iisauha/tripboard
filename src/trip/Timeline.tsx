@@ -15,17 +15,20 @@ export function price(i: Item) {
 
 export type Row = {
   icon: IconName; title: string; done?: boolean
+  // One short line under the name, and whether a ticket or photo is inside.
+  detail?: string; file?: boolean
   // On the right: a time, or the one thing that needs a look, in color.
   when?: ReactNode; tone?: 'good' | 'todo' | 'bad'
   // A way to get somewhere has its route there instead, one tap from Google Maps.
   route?: string | null
 }
 
-// Every event looks like this, whatever it is: one line, always as tall. The rest is a tap away.
+// Every event looks like this, whatever it is, and is always as tall. The rest is a tap away.
 export const EventRow = ({ row: r, onOpen }: { row: Row; onOpen: () => void }) => (
   <div className="stop">
     <button className={r.done ? 'stophead done' : 'stophead'} onClick={onOpen}>
-      <Badge name={r.icon} /><span className="name">{r.title}</span>
+      <Badge name={r.icon} /><span className="name"><span>{r.title}</span>
+        {(r.detail || r.file) && <small>{r.file && <Icon name="ticket" />}{r.detail ?? 'Ticket or file'}</small>}</span>
       {r.when && !r.route && <span className={r.tone ? `when ${r.tone}` : 'when'}>{r.when}</span>}
     </button>
     {r.route && <a className="routelink" href={r.route} target="_blank" rel="noopener noreferrer" aria-label={`Route: ${r.title}, in Google Maps`}><Icon name="directions" />Route</a>}
