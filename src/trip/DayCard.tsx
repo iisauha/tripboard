@@ -8,6 +8,7 @@ import { longDay, longWeekday, today } from '../time'
 import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
+import { useCrossDays } from './crossDays'
 import { findAlarms, type Alarm } from './alarm'
 import { DayExtras } from './DayExtras'
 import { DayPages, type Pager } from './DayPages'
@@ -41,6 +42,7 @@ export function DayCard({ view }: { view: TripView }) {
   const [ride, setRide] = useState<{ flight: Flight; end: End } | null>(null)
   const pager = useRef<Pager>(null)
   const now = useNow()
+  const crossing = useCrossDays(view)
 
   // A ride or a backup was picked somewhere else, so its group changed too.
   const { rows, reload } = groups
@@ -73,19 +75,21 @@ export function DayCard({ view }: { view: TripView }) {
   const show = (d: string) => { setPicked(d); view.pickDay(d) }
   return <>
     <section className="card itinerary" aria-label="Itinerary">
-      <DayPages ref={pager} days={days} day={day} onDay={show}>{(id) => {
+      <DayPages ref={pager} days={days} day={day} onDay={show} isDone={crossing.isDone}>{(id) => {
         const d = schedule.find((x) => x.day === id)!
         const planA = sortDay(items.filter((i) => i.day === id && i.plan === 'A' && !isTravel(i)))
         const route = dayRoute(d)
         const open = mapOf === id
         return <>
           <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view}
+            done={crossing.isDone(id)} onCross={crossing.cross && (() => void crossing.cross!(id))}
             map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
             <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} onFound={canEdit ? savePlaces : undefined} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
-          <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />
+          {crossing.errorOn(id) && <p role="alert" className="error">{crossing.errorOn(id)}</p>}
+          <ScheduleDay day={d} done={crossing.isDone(id)} now={moment.now} view={view} onRide={setRide} />
           {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => { show(id); view.open({ sheet: 'add' }) }}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
           <RouteRow route={route} />

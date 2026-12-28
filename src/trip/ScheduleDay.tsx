@@ -12,7 +12,7 @@ import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
 import { travelTitle } from './modes'
 import { hasLeg, isTravel, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
-import { EventRow, length, type Row } from './Timeline'
+import { CrossIcon, CrossOff, EventRow, length, type Row } from './Timeline'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
 import './schedule.css'
@@ -44,7 +44,7 @@ export function rowOf(e: Entry, d: Day): Row {
 }
 const stopRow = (i: Item): Row => ({ icon: i.kind, title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time) })
 
-export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: string; view: TripView; onRide: OpenRide }) {
+export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; done: boolean; now?: string; view: TripView; onRide: OpenRide }) {
   const added = view.documents.rows
   const { error, save } = useSave()
   // Shown right away, until the saved trip says the same.
@@ -61,7 +61,8 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
     if (await save(() => supabase.from('items').update({ crossed: withCross(now, part, on) }).eq('id', id))) await view.reload()
     setMarks(({ [mark]: _, ...rest }) => rest)
   }
-  const crosses = (at: { id: string; part: Crossed } | null) => at && view.canEdit ? () => void cross(at.id, at.part) : undefined
+  // On a day that is crossed off, every row is. Its own cross waits underneath.
+  const crosses = (at: { id: string; part: Crossed } | null) => at && view.canEdit && !done ? () => void cross(at.id, at.part) : undefined
   const spots = forkSpots(d, view.forks.rows ?? [])
   const split = (key: string) => spots.get(key)?.map((f) => <li key={f.id}><ForkRow fork={f} onOpen={() => view.open({ sheet: 'fork', id: f.id })} /></li>)
   // Saved for the whole day before forks existed.
@@ -81,12 +82,12 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
         // A stay's files belong to all its rows: dropping bags, checking in and checking out.
         const id = 'item' in e ? e.item.id : e.type === 'land' ? e.flight.item_id : ''
         const at = crossOf(e)
-        const row: Row = { ...rowOf(e, d), done: Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added), priority: view.items.find((i) => i.id === id)?.priority }
+        const row: Row = { ...rowOf(e, d), done: done || Boolean(at && markOf(at.id, at.part)), detail: detailOf(e, added), file: hasFile(id, added), priority: view.items.find((i) => i.id === id)?.priority }
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         return <Fragment key={e.key}>
           {split(e.key)}
           {e.type === 'item' && hasLeg(d.entries, n) && <li className={inplan}><EventRow onOpen={() => view.open({ sheet: 'travel', to: e.item })} onCross={crosses({ id: e.item.id, part: 'way' })}
-            row={{ done: markOf(e.item.id, 'way'), icon: modeIcon(e.item.travel_mode), title: travelTitle(e.item.travel_mode!, e.item.title), route: wayUrl(wayTo(d, e.key).from, e.item, e.item.travel_mode!) }} /></li>}
+            row={{ done: done || markOf(e.item.id, 'way'), icon: modeIcon(e.item.travel_mode), title: travelTitle(e.item.travel_mode!, e.item.title), route: wayUrl(wayTo(d, e.key).from, e.item, e.item.travel_mode!) }} /></li>}
           <li className={inplan} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
         </Fragment>
       })}{split('')}</ol>}
@@ -97,13 +98,14 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
   )
 }
 
-export function DayHeading({ day, number, view, map }: {
-  day: string; number: number; view: TripView; map?: { open: boolean; toggle: () => void }
+export function DayHeading({ day, number, view, done, onCross, map }: {
+  day: string; number: number; view: TripView; done: boolean; onCross?: () => void; map?: { open: boolean; toggle: () => void }
 }) {
   // On a travel day, both places.
   const places = citiesOn(view.cities, day).slice(-2).map((c) => c.name).join(' to ')
   return (
-    <header className="dayhead">
+    <header className={done ? 'dayhead done' : 'dayhead'}>
+      {onCross ? <CrossOff icon="calendar" done={done} title={longDay(day)} onCross={onCross} /> : <CrossIcon icon="calendar" done={done} />}
       <h3 aria-label={longDay(day)}>{longWeekday(day)}<small>{places || (number > 0 && `Day ${number}`)}</small></h3>
       {map && <button className="mapbutton" aria-expanded={map.open} aria-label={`Map of ${longDay(day)}`} onClick={map.toggle}><Icon name="pin" /><span>Map</span></button>}
     </header>

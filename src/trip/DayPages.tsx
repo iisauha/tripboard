@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from '../Icon'
 import { longDay, weekdayOf } from '../time'
+import { RedX } from './Timeline'
 
 export type Pager = { toTop: () => void }
 const SEEN = 'tripboard:turned-page'
@@ -24,8 +25,8 @@ type Drag = { x: number; y: number; grabbed: number; from: number; px: number; s
 // Up and down the whole screen scrolls, since a scroller inside a scroller feels stuck on a
 // phone. Turning a page never moves the screen up or down. Only when the next day is too short
 // to reach that far does it open higher up, already in place while it slides in.
-export function DayPages({ days, day, onDay, ref, children }: {
-  days: string[]; day: string; onDay: (day: string) => void; ref: Ref<Pager>; children: (day: string) => ReactNode
+export function DayPages({ days, day, onDay, isDone, ref, children }: {
+  days: string[]; day: string; onDay: (day: string) => void; isDone: (day: string) => boolean; ref: Ref<Pager>; children: (day: string) => ReactNode
 }) {
   const bar = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
@@ -348,13 +349,14 @@ export function DayPages({ days, day, onDay, ref, children }: {
   })
   const arrow = (to: string | undefined, side: 'before' | 'after') =>
     <button className={`round small arrow ${side}`} aria-label={side === 'before' ? 'Previous day' : 'Next day'} disabled={!to} onClick={() => go(to!)}><Icon name="right" /></button>
+  const date = (d: string) => <>{weekdayOf(d)}<b>{Number(d.slice(8))}{isDone(d) && <RedX />}</b></>
+  const look = (d: string) => isDone(d) ? 'crossed' : undefined
   return <>
     <div className="daybar" ref={bar}>
       {arrow(days[at - 1], 'before')}
       <div className="days" role="group" aria-label="Day" ref={strip} onTouchMove={unglide}>
-        {days.map((d) => <button key={d} aria-pressed={d === day} aria-label={longDay(d)} onClick={() => go(d)}>
-          {weekdayOf(d)}<b>{Number(d.slice(8))}</b></button>)}
-        <div className="lit" aria-hidden="true" ref={lit}>{days.map((d) => <span key={d}>{weekdayOf(d)}<b>{Number(d.slice(8))}</b></span>)}</div>
+        {days.map((d) => <button key={d} aria-pressed={d === day} aria-label={`${longDay(d)}${isDone(d) ? ', done' : ''}`} className={look(d)} onClick={() => go(d)}>{date(d)}</button>)}
+        <div className="lit" aria-hidden="true" ref={lit}>{days.map((d) => <span key={d} className={look(d)}>{date(d)}</span>)}</div>
       </div>
       {arrow(days[at + 1], 'after')}
       {days.length > 1 && <div className="dots" aria-hidden="true">{dots}</div>}
