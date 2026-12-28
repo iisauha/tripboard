@@ -558,6 +558,20 @@ test('the way to an event is a row of its own, and minutes from another way are 
   expect(saved()).toMatchObject({ travel_mode: null })
 })
 
+test('an event is deleted from its popup in two taps, and its file and cost stay', async ({ page }) => {
+  const museum = item({ title: 'Museum', start_time: '10:00:00', address: 'Rua 1' })
+  const db = await fake(page, { items: [museum], documents: [{ id: 'd', trip_id: TRIP, item_id: museum.id, kind: 'note', title: 'Ticket', visibility: 'shared', body: 'x', created_at: '2030-01-01T00:00:00Z' }], expenses: [cost('Museum', 20, [share(ME, 20, 20)])] })
+  await open(page)
+  await shownDay(page).getByRole('button', { name: /^Museum/ }).click()
+  await sheet(page).getByRole('button', { name: 'Delete' }).click()
+  await page.waitForTimeout(300)
+  expect(db.tables.items, 'one tap deletes nothing').toHaveLength(1)
+  await sheet(page).getByRole('button', { name: 'Sure?' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(shownDay(page).getByRole('button', { name: /^Museum/ })).toHaveCount(0)
+  expect(db.writes.map((w) => [w.method, w.table])).toEqual([['DELETE', 'items']])
+})
+
 test('walking back somewhere is an entry that follows its event', async ({ page }) => {
   const stay = item({ kind: 'lodging', title: 'Sample flat', day: '2030-06-02', end_day: '2030-06-06', address: 'Rua 1', lat: 38.7, lng: -9.1 })
   const dinner = item({ title: 'Dinner', start_time: '19:00:00', lat: 38.71, lng: -9.12 })

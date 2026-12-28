@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { airport } from '../airports'
-import { Actions, Line } from '../Form'
+import { Actions, Delete, Line } from '../Form'
 import { Sheet } from '../Sheet'
-import type { Item } from '../supabase'
+import { supabase, type Item } from '../supabase'
 import { clock, dayAndDate } from '../time'
+import { useSave } from '../tools/live'
 import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
@@ -24,6 +25,7 @@ function when(i: Item) {
 // What it costs is in Costs. Ways to get somewhere have their own sheets, TravelSheet and Transfers.
 export function EventSheet({ id, view, onClose }: { id: string; view: TripView; onClose: () => void }) {
   const [backups, setBackups] = useState(false)
+  const { busy, error, save } = useSave()
   const i = view.items.find((x) => x.id === id)
   if (!i) return null
   const flight = view.flights.find((f) => f.item_id === i.id)
@@ -31,6 +33,8 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const spares = backupsOf(i, view.items)
   const backable = view.canEdit && !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && i.kind !== 'note' && !isRide(i)
   const maps = flight || i.kind === 'note' ? null : wayUrl(undefined, i, i.travel_mode ?? 'transit')
+  // Its files stay in Documents, and what it cost stays in Costs.
+  const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
       {flight ? <FlightCard f={flight} view={view} />
@@ -43,9 +47,11 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
       </ItemLines>
       <BackupFor item={i} view={view} onDone={onClose} />
       <ItemBits item={i} view={view} onBackup={backable ? () => setBackups(true) : undefined} />
+      {error && <p role="alert" className="error">{error}</p>}
       <Actions>
         {maps && <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Directions</a>}
         {view.canEdit && <button className={maps ? undefined : 'wide'} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
+        {view.canEdit && <Delete sure="Sure?" disabled={busy} onDelete={() => void remove()} />}
       </Actions>
       {backups && <BackupsSheet event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }}
         onFork={(id) => { setBackups(false); void view.forks.reload(); view.open({ sheet: 'fork', id }) }} onClose={() => setBackups(false)} />}
