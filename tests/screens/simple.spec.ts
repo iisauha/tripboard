@@ -178,7 +178,7 @@ test("an event's files come last, under their own heading", async ({ page }) => 
     doc('1', 'file', 'Booking confirmation for a stay with a very long name', { mime_type: 'application/pdf', path: 'x/1' }), doc('2', 'file', 'Front door', { mime_type: 'image/jpeg', path: 'x/2' }), doc('3', 'note', 'Ring twice', { body: 'Ring twice' })] })
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: /Casa Azul/ }).first().click()
-  await expect(sheet(page).getByRole('listitem')).toHaveText([/^Check in/, /^Check out/, 'Airbnb', 'Notes: Ring twice', 'Notes: Drop off bags only', /^Booking confirmation.*PDF$/, 'Front doorPhoto'])
+  await expect(sheet(page).getByRole('listitem')).toHaveText([/^Check in/, /^Check out/, /^Priority/, 'Airbnb', 'Notes: Ring twice', 'Notes: Drop off bags only', /^Booking confirmation.*PDF$/, 'Front doorPhoto'])
   const files = sheet(page).locator('section', { has: page.getByRole('heading', { name: 'Attached files' }) })
   await expect(files.getByRole('listitem')).toHaveCount(2)
   await files.getByRole('button', { name: /Front door/ }).click()
