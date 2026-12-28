@@ -85,14 +85,17 @@ test('an event without a time can be put after another one', async ({ page }) =>
   expect(Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeLessThan(2)
 })
 
-test('places are suggested after a pause, and picking one puts it on the map', async ({ page }) => {
+test('typing sends nothing, Find searches once, and picking a place puts it on the map', async ({ page }) => {
   const db = await fake(page)
   const asked: string[] = []
   await suggest(page, asked)
   await start(page, 'food')
   await sheet(page).getByLabel('Name').pressSequentially('tavern', { delay: 40 })
+  await page.waitForTimeout(1000)
+  expect(asked, 'nothing is sent while typing').toEqual([])
+  await sheet(page).getByRole('button', { name: 'Find “tavern”' }).click()
   await sheet(page).getByRole('button', { name: /^Sample Tavern/ }).click()
-  expect(asked, 'one request, not one for each letter').toEqual(['tavern'])
+  expect(asked, 'one search').toEqual(['tavern'])
   await expect(sheet(page).getByText('Sample Street 4, Sampletown')).toBeVisible()
   await sheet(page).getByRole('button', { name: 'Add food' }).click()
   await expect(sheet(page)).toHaveCount(0)
@@ -109,6 +112,7 @@ test('a pasted link is kept and never sent to the place search', async ({ page }
   for (const link of ['www.example.com/stay?code=1', 'example.com/stay/1', 'https://www.google.com/search?q=https%3A%2F%2Fexample.com%2Fa']) {
     await name.fill(link)
     await page.waitForTimeout(700)
+    await expect(sheet(page).getByRole('button', { name: /^Find/ })).toHaveCount(0)
     await name.press('Enter')
     await expect(name).toBeVisible()
   }

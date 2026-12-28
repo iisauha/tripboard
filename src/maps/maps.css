@@ -34,7 +34,7 @@
 .placepicker [role=status]:empty { display: none; }
 .placepicker ul li button { display: grid; justify-items: start; justify-content: stretch; gap: .125rem; width: 100%; padding: .625rem 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
 .placepicker li span { color: var(--quiet); font-size: .8125rem; font-weight: 400; overflow-wrap: anywhere; }
-/* Suggestions come and go while someone types, so this step keeps one height throughout. */
+/* Places found come and go, so this step keeps one height throughout. */
 dialog:has(.findplace) { height: 75dvh; }
 @media (min-width: 700px) and (min-height: 481px) { dialog:has(.findplace) { height: min(75dvh, 34rem); } }
 @media (max-height: 600px) { [data-typing] dialog:has(.findplace) { height: 100dvh; } }
