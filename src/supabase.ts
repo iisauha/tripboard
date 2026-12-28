@@ -33,6 +33,8 @@ export type Role = 'owner' | 'editor' | 'viewer'
 export type Kind = 'activity' | 'food' | 'flight' | 'lodging' | 'transport' | 'note'
 export type Status = 'idea' | 'to_book' | 'booked' | 'done'
 export type TravelMode = 'walk' | 'transit' | 'taxi' | 'drive' | 'bike' | 'train' | 'ferry' | 'shuttle'
+// The rows an event can have in the itinerary. `way` is how you get to it.
+export type Crossed = 'event' | 'way' | 'bags' | 'checkout' | 'land' | 'layover'
 export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string; countries?: string[] }
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null }
 export type Item = {
@@ -48,6 +50,8 @@ export type Item = {
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
   // Set on a way to get somewhere: the event it follows.
   after_item_id?: string | null
+  // The ones someone crossed off as done.
+  crossed?: Crossed[]
   // From a chosen place or a pasted link. Clear both when the address is retyped.
   lat?: number | null; lng?: number | null
 }

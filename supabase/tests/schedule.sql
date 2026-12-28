@@ -47,6 +47,18 @@ select t.touches('select place_title from public.option_groups', 0, 'outsider ca
 select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip'), t.id('flight')), 'outsider cannot add rides');
 select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip2'), t.id('flight')), 'cannot tie rides to another trip''s flight through my own');
 
+-- crossing off
+select t.login('editor');
+select t.touches(format('update public.items set crossed = array[''event'', ''bags''] where id = %L', t.id('dinner')), 1, 'editor crosses off what is done');
+select t.denied(format('update public.items set crossed = array[''anything''] where id = %L', t.id('dinner')), 'only known rows can be crossed off');
+select t.denied(format('update public.items set crossed = null where id = %L', t.id('dinner')), 'and never nothing at all');
+select t.login('viewer');
+select t.touches(format('select 1 from public.items where id = %L and crossed = array[''event'', ''bags'']', t.id('dinner')), 1, 'viewer sees what is done');
+select t.touches(format('update public.items set crossed = ''{}'' where id = %L', t.id('dinner')), 0, 'viewer cannot bring it back');
+select t.login('outsider');
+select t.touches('select crossed from public.items where crossed <> ''{}''', 0, 'outsider sees nothing crossed off');
+select t.touches(format('update public.items set crossed = ''{}'' where id = %L', t.id('dinner')), 0, 'outsider cannot change it');
+
 -- ways that follow an event
 select t.login('editor');
 insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;
