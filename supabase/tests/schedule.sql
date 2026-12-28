@@ -38,6 +38,25 @@ select t.touches('select place_title from public.option_groups', 0, 'outsider ca
 select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip'), t.id('flight')), 'outsider cannot add rides');
 select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id,leg) values (%L,''x'',%L,''from_airport'')', t.id('trip2'), t.id('flight')), 'cannot tie rides to another trip''s flight through my own');
 
+-- ways that follow an event
+select t.login('editor');
+insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;
+insert into public.items (id, trip_id, title) values (t.id('show'), t.id('trip'), 'Show');
+insert into public.items (id, trip_id, title, kind, day, travel_mode, after_item_id)
+  values (t.id('walk'), t.id('trip'), 'Walk back to the hotel', 'transport', '2030-06-01', 'walk', t.id('show'));
+select t.denied(format('update public.items set after_item_id = id where id = %L', t.id('walk')), 'nothing follows itself');
+select t.login('viewer');
+select t.touches(format('update public.items set after_item_id = null where id = %L', t.id('walk')), 0, 'viewer cannot change what a walk follows');
+select t.login('outsider');
+insert into public.items (id, trip_id, title) values (t.id('theirs'), t.id('trip2'), 'Theirs');
+select t.touches(format('select after_item_id from public.items where trip_id = %L', t.id('trip')), 0, 'outsider cannot see what a walk follows');
+select t.touches(format('update public.items set after_item_id = null where id = %L', t.id('walk')), 0, 'nor change it');
+select t.denied(format('update public.items set after_item_id = %L where id = %L', t.id('show'), t.id('theirs')), 'my own walk cannot follow another trip''s event');
+select t.login('editor');
+select t.touches(format('delete from public.items where id = %L', t.id('show')), 1, 'the event a walk follows can be deleted');
+select t.ok((select after_item_id is null and trip_id = t.id('trip') and day = '2030-06-01' from public.items where id = t.id('walk')), 'and the walk stays on its day');
+delete from public.items where id = t.id('walk');
+
 -- reminders
 select t.login('editor');
 insert into public.hidden_hints (trip_id, hint) values (t.id('trip'), 'checkin:1');

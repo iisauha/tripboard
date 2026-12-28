@@ -17,7 +17,7 @@ let made = 0
 export const item = (over: Row = {}): Row => ({
   id: randomUUID(), trip_id: TRIP, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: 'Stop', notes: null,
   address: null, url: null, links: [], day: '2030-06-03', plan: 'A', optional: false, start_time: null, end_time: null, reserved_time: null,
-  position: 0, cost_per_person: null, currency: null, cost_estimated: false, travel_mode: null, travel_minutes: null, travel_note: null,
+  position: 0, cost_per_person: null, currency: null, cost_estimated: false, travel_mode: null, travel_minutes: null, travel_note: null, after_item_id: null,
   lat: null, lng: null, created_at: new Date(1_900_000_000_000 + ++made).toISOString(), updated_at: `v${made}`, ...over,
 })
 export const flight = (itemId: unknown, over: Row = {}): Row => ({

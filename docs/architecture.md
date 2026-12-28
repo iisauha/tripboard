@@ -88,12 +88,16 @@ untrusted there.
   delete the trip first, and that also applies before deleting an account.
 - **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
   minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
-- **Travel** is stored on the stop you arrive at: how you got there from the stop before.
+- **Travel** to the next event is stored on that event, and shows as its own row above it. Any other way,
+  such as "Walk back to the hotel", is an item of its own: `kind` transport with a `travel_mode`. It follows
+  the event in `after_item_id`, or the backup that replaced it, so it moves when that event's time does. When the event is
+  deleted or on another day, it keeps its own place. Both open in `src/trip/TravelSheet.tsx`; names are in `modes.ts`.
 - **Whole-trip schedule** (`src/trip/schedule.ts`) is worked out on the device from flights, stays and
   stops. Landings, layovers and check-outs are never stored. "Now" uses the time zone of the last
   place flown to, or of the city due by that day.
 - **One list, one row:** the itinerary is the only place an event shows. Every event is an `EventRow` of the
-  same height (`src/trip/Timeline.tsx`) with at most one status, and everything else is in `EventSheet.tsx`.
+  same height, one line (`src/trip/Timeline.tsx`), and everything else is in `EventSheet.tsx`. Under the day sit
+  "Easy to forget" and "No day yet" (`DayExtras.tsx`).
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`.
@@ -103,9 +107,9 @@ untrusted there.
   highlight slide with it; every date is drawn dark and light so none changes while it moves. Only the current day and the two beside it are drawn.
 - **Stays** end on `end_day`, and `end_time` is then the check-out time.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
-  `choose_option`. How and where to are plain `select` lists, the same between events (`src/trip/Choice.tsx`). The other end is that day's
+  `choose_option`. The sheet (`src/trip/Transfers.tsx`) asks the same as any other travel. The other end is that day's
   stay, or the place saved in `place_*`. Google Maps gets its position or address, never just a name.
-  Times and fares are typed in; nothing looks them up. Deleting the flight deletes its rides.
+  Older times and fares are kept, but no longer asked for. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone
   dismissed are kept, in `hidden_hints`, for the whole trip. Airline and hotel habits are worded as typical.
 - **Cover photos** someone uploads are shrunk and redrawn on the device, which drops hidden location
