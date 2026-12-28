@@ -115,6 +115,8 @@ untrusted there.
 - **Crossing off:** a row's icon is its checkbox, and the red X shows for everyone on the trip. `items.crossed` lists which
   of an event's rows are done (`src/trip/crossed.ts`), since a stay or flight has several. It changes nothing else: costs, the
   day's route and the order stay. Editors only, and not on the offline copy. `status` 'done' is older and unused.
+  A whole day is a row in `crossed_days`, crossed off with the icon beside its name. Every event that day then shows an X, but
+  keeps its own underneath, so bringing the day back changes none of them.
 - **Running late or early** (`src/trip/late.ts`): when an event really started or ended at another time, later events that day move
   by the same amount, in whole five minutes. That stops at the first one that keeps its time, which takes up the delay. If you'd get there too late, it says so.
   Flights, airport rides and stays never move. For the rest, `items.time_fixed` holds what someone locked or let go in that popup. Empty means a

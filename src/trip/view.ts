@@ -28,7 +28,7 @@ export type Open =
   | { sheet: 'trip' }
   | { sheet: 'places' }
 
-export type TripData = { trip: Trip; members: Member[]; items: Item[]; flights: Flight[]; cover: string | null; cities: City[] }
+export type TripData = { trip: Trip; members: Member[]; items: Item[]; flights: Flight[]; cover: string | null; cities: City[]; crossedDays: string[] }
 
 // Everything a card on the trip page can use. Every card takes just this.
 export type TripView = TripData & {
@@ -47,7 +47,7 @@ export type TripView = TripData & {
   reload: () => Promise<void>
 }
 
-const LIVE_TABLES = ['items', 'flights', 'trip_members', 'trip_cities']
+const LIVE_TABLES = ['items', 'flights', 'trip_members', 'trip_cities', 'crossed_days']
 
 // undefined while loading, null when there is no access.
 export function useTripData(id: string | undefined) {
@@ -60,11 +60,11 @@ export function useTripData(id: string | undefined) {
   const load = useCallback(async () => {
     const showCopy = async () => {
       const copy = id ? await savedTrip(id) : undefined
-      if (copy) { live.current = false; setData({ ...copy.data, cities: copy.data.cities ?? [] }); setSavedAt(copy.savedAt) }
+      if (copy) { live.current = false; setData({ ...copy.data, cities: copy.data.cities ?? [], crossedDays: copy.data.crossedDays ?? [] }); setSavedAt(copy.savedAt) }
       return Boolean(copy)
     }
     if (!navigator.onLine && await showCopy()) return
-    const [t, m, i, f, c, p] = await Promise.all([
+    const [t, m, i, f, c, p, x] = await Promise.all([
       supabase.from('trips').select('*').eq('id', id).maybeSingle<Trip>(),
       supabase.from('trip_members').select('user_id, role, profiles(display_name)').eq('trip_id', id).order('joined_at').overrideTypes<Member[], { merge: false }>(),
       supabase.from('items').select('*').eq('trip_id', id).order('created_at').overrideTypes<Item[], { merge: false }>(),
@@ -73,8 +73,9 @@ export function useTripData(id: string | undefined) {
         .eq('trip_id', id).order('departs_at').overrideTypes<Flight[], { merge: false }>(),
       supabase.from('trip_covers').select('image').eq('trip_id', id).maybeSingle<{ image: string }>(),
       supabase.from('trip_cities').select('*').eq('trip_id', id).overrideTypes<City[], { merge: false }>(),
+      supabase.from('crossed_days').select('day').eq('trip_id', id).overrideTypes<{ day: string }[], { merge: false }>(),
     ])
-    // A missing cover photo or destination is not worth failing the page for.
+    // A missing cover photo, destination or crossed off day is not worth failing the page for.
     if (t.error || m.error || i.error || f.error) {
       // Keep showing live data through a hiccup. Fall back to the copy only without any.
       if (live.current || !await showCopy()) setFailed(true)
@@ -83,7 +84,7 @@ export function useTripData(id: string | undefined) {
     setFailed(false)
     setSavedAt(undefined)
     live.current = true
-    const next = t.data && { trip: t.data, members: m.data, items: i.data, flights: f.data, cover: c.data?.image ?? null, cities: inOrder(p.data ?? []) }
+    const next = t.data && { trip: t.data, members: m.data, items: i.data, flights: f.data, cover: c.data?.image ?? null, cities: inOrder(p.data ?? []), crossedDays: (x.data ?? []).map((d) => d.day) }
     setData(next)
     if (next) void updateSaved(next)
     else if (id) void forgetTrip(id) // no longer a member, or the trip was deleted
