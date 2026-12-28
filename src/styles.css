@@ -129,6 +129,11 @@ dialog:focus { outline: 0; }
 .statusband { display: none; }
 @media (display-mode: standalone) {
   .statusband { display: block; position: fixed; z-index: 2147483647; inset: 0 0 auto; height: 12px; background-color: var(--bar); -webkit-background-clip: text; background-clip: text; pointer-events: none; }
+  /* An icon added before that change still draws under the status bar, and only there is the top inset
+     over 0. The blur reaches past the inset, so everything starts lower and scrolls away behind a
+     plain strip. The blur has nothing to smear then. */
+  :root { --top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 1.75rem)); }
+  body::before { content: ""; position: fixed; z-index: 19; inset: 0 0 auto; height: var(--top); background: var(--bar); }
 }
 
 /* Trip page */
@@ -377,6 +382,6 @@ button.signout { justify-self: center; margin: 0; padding: 0 1rem; color: #d3dee
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 /* Installed on a phone: the photo rises out of the status bar's color. See .statusband. */
 @media (display-mode: standalone) and (max-width: 999px) {
-  .hero .cover { mask-image: linear-gradient(transparent, #000 3rem, #000 calc(var(--top) + 7rem), rgb(0 0 0 / .5) calc(var(--top) + 12rem), transparent 98%); }
-  .signin .cover { mask-image: linear-gradient(transparent, #000 3rem, #000 55%, transparent); }
+  .hero .cover { mask-image: linear-gradient(transparent var(--top), #000 calc(var(--top) + 3rem), #000 calc(var(--top) + 7rem), rgb(0 0 0 / .5) calc(var(--top) + 12rem), transparent 98%); }
+  .signin .cover { mask-image: linear-gradient(transparent var(--top), #000 calc(var(--top) + 3rem), #000 55%, transparent); }
 }

@@ -324,3 +324,39 @@ test('an installed app has the strip that keeps the system from blurring its top
   await expect(page.locator('.topbar')).toHaveAttribute('data-shown', 'true')
   expect(await strip(), 'scrolled').toEqual(good)
 })
+
+test('an icon added earlier shows nothing where the system blurs', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones only')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } })
+  await page.route(/\.css/, async (r) => { const file = await r.fetch(); await r.fulfill({ response: file, body: (await file.text()).replace(/\(display-mode: ?standalone\)/g, '(min-width:1px)') }) })
+  await fake(page, { items: Array.from({ length: 9 }, (_, i) => item({ title: `Stop ${i}`, start_time: `1${i}:00:00` })) })
+  // One color across the whole top, whatever is behind it.
+  const plain = async (name: string) => {
+    const png = (await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 88 }, ...(process.env.SHOTS ? { path: `${process.env.SHOTS}/${name}-top.png` } : {}) })).toString('base64')
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
+    const colors = await page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      canvas.drawImage(image, 0, 0)
+      const { data: px } = canvas.getImageData(0, 0, image.width, image.height)
+      const seen = new Set<string>()
+      for (let i = 0; i < px.length; i += 4) seen.add(`${px[i]},${px[i + 1]},${px[i + 2]}`)
+      return [...seen]
+    }, png)
+    expect(colors, name).toEqual(['18,47,56'])
+  }
+  await page.goto(`trip/${TRIP}`)
+  await expect(page.getByRole('button', { name: /^Stop 3/ }).first()).toBeVisible()
+  await plain('itinerary')
+  for (const by of [120, 120, 300]) { await page.mouse.wheel(0, by); await page.waitForTimeout(500); await plain(`scrolled${by}`) }
+  await page.goto(`trip/${TRIP}?tab=costs`)
+  await expect(page.locator('.topbar')).toHaveAttribute('data-shown', 'true')
+  await page.waitForTimeout(400)
+  await plain('costs')
+  await page.goto('')
+  await expect(page.locator('.home')).toBeVisible()
+  await plain('home')
+})
