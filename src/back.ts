@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 // Lets the phone's back button or swipe close the top sheet instead of leaving the trip.
 // Every open sheet has its own step in the history, on the same address, numbered by how
@@ -10,29 +10,33 @@ const addStep = () => { if (step() < sheets.length) window.history.pushState({ .
 
 // Going back takes a moment. Sheets that close together must share one trip back: if each
 // made its own, they would add up and leave the trip.
-let settling = false
+let waiting = false
+let returning = false // on our own way back, not one the person asked for
 function settle() {
-  if (settling) return
-  settling = true
+  if (waiting || returning) return
+  waiting = true
   // One sheet can hand over to the next, so wait and see whether another opened.
   window.setTimeout(() => {
-    if (step() > sheets.length) window.history.go(sheets.length - step())
-    else settling = false
+    waiting = false
+    if (step() <= sheets.length) return
+    returning = true
+    window.history.go(sheets.length - step())
   })
 }
 
 window.addEventListener('popstate', () => {
-  if (!settling) { for (const close of sheets.slice(step()).reverse()) close(); return }
+  if (!returning) { for (const close of sheets.slice(step()).reverse()) close(); return }
   // Our own trip back is over. Sheets may have opened or closed in the meantime.
-  settling = false
+  returning = false
   addStep()
-  if (step() > sheets.length) settle()
+  settle()
 })
 
 export function useBackToClose(close: () => void) {
   const latest = useRef(close)
   useEffect(() => { latest.current = close })
-  useEffect(() => {
+  // Before the sheet shows, so going back right away already finds it.
+  useLayoutEffect(() => {
     const own = () => latest.current()
     sheets.push(own)
     addStep()
