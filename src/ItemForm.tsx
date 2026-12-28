@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Actions, Ask, Chosen, Delete, Pick, PickTime, SelectPill, TimePill, doneOnReturn, type Options } from './Form'
 import { FindPlace, type Found } from './maps/FindPlace'
 import { hasPosition } from './maps/routes'
+import { kindNames } from './kinds'
 import { Sheet } from './Sheet'
 import { clock, dayAndDate } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
@@ -11,7 +12,6 @@ import { positionAfter, sortDay } from './trip/order'
 import { isTravel } from './trip/schedule'
 import type { InFork } from './trip/view'
 
-const names: Record<Kind, string> = { activity: 'activity', food: 'food', lodging: 'stay', transport: 'travel', note: 'note', flight: 'flight' }
 const asks: Partial<Record<Kind, string>> = { food: 'Restaurant, or paste a link', lodging: 'Hotel, or paste a link', note: 'What to remember' }
 const MAX_LINKS = 11 // One main link plus ten more.
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
@@ -87,7 +87,7 @@ export function ItemForm({ trip, items, days, item, fork, kind: newKind, day: op
     onSaved()
   }
 
-  const heading = `${item ? 'Edit' : 'Add'} ${names[kind]}`
+  const heading = `${item ? 'Edit' : 'Add'} ${kindNames[kind].toLowerCase()}`
   return (
     <Sheet title={heading} onClose={onClose}>
       {finding ? <FindPlace start={place.title} icon={kind === 'note' ? 'note' : 'pin'} placeholder={asks[kind] ?? 'Place, or paste a link'} keep={place.address ?? (place.lat === undefined ? undefined : 'the same place')} search={kind !== 'note'}

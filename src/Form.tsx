@@ -92,7 +92,7 @@ export const AddBits = ({ bits }: { bits: { label: string; onClick: () => void }
   <div className="bits">{bits.map((b) => <button type="button" key={b.label} aria-label={`Add ${b.label.toLowerCase()}`} onClick={b.onClick}><Icon name="plus" />{b.label}</button>)}</div>
 )
 
-// A quiet button in words across the sheet, such as "Add a place" or "Delete trip".
+// A quiet button in words across the sheet, such as "Add place" or "Delete trip".
 export const TextButton = ({ danger, children, onClick, disabled }: { danger?: boolean; children: ReactNode; onClick: () => void; disabled?: boolean }) => (
   <button type="button" className={danger ? 'textbutton danger' : 'textbutton'} disabled={disabled} onClick={onClick}>{children}</button>
 )

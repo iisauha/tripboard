@@ -24,7 +24,7 @@ export function Destinations({ view, onClose }: { view: TripView; onClose: () =>
   const cities = view.cities
   const [panel, setPanel] = useState<Panel>(cities.length ? 'list' : 'new')
   const back = () => { setPanel('list'); view.reload() }
-  const title = panel === 'list' ? 'Places' : panel === 'new' ? 'Add a place' : panel.photos ? 'Photo' : panel.city.name
+  const title = panel === 'list' ? 'Places' : panel === 'new' ? 'Add place' : panel.photos ? 'Photo' : panel.city.name
   return (
     <Sheet title={title} onClose={onClose}>
       {panel === 'new' ? <Form view={view} onDone={back} />
@@ -40,7 +40,7 @@ function List({ view, onPick }: { view: TripView; onPick: (panel: Panel) => void
   return <>
     <Lines>{view.cities.map((c) => <Line key={c.id} icon="pin" title={c.name} value={datesOf(c)} onClick={view.canEdit ? () => onPick({ city: c }) : undefined} />)}</Lines>
     {view.cities.length === 0 && <p className="empty">No places yet.</p>}
-    {view.canEdit && <TextButton onClick={() => onPick('new')}>Add a place</TextButton>}
+    {view.canEdit && <TextButton onClick={() => onPick('new')}>Add place</TextButton>}
   </>
 }
 

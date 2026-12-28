@@ -61,7 +61,7 @@ export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { even
         </div></li>))}</ul>
       {asking && <HeldWarning why={asking.why} what="Swapping" busy={busy} go="Swap anyway" onGo={() => void swap(asking.to)} stay="Don't swap" onStay={() => setAsking(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
-      {view.canEdit && !asking && <TextButton onClick={() => setStep('add')}>Add a backup</TextButton>}
+      {view.canEdit && !asking && <TextButton onClick={() => setStep('add')}>Add backup</TextButton>}
       {(event.fork_id || (view.canEdit && replaceable(event, view.items).length > 0)) && !asking && <Lines>
         <Line icon="fork" title={event.fork_id ? 'Plan A and plan B' : 'Plan B from here'} note={event.fork_id ? 'For this part of the day' : 'Change more than this one event'}
           onClick={() => (event.fork_id ? onFork(event.fork_id) : setStep('fork'))} /></Lines>}
@@ -96,7 +96,7 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
     })) onSaved()
   }
   return (
-    <Sheet title={event ? 'Add a backup' : 'Add an option'} onClose={onClose}>
+    <Sheet title={event ? 'Add backup' : 'Add an option'} onClose={onClose}>
       {finding ? <>
         <FindPlace start={place.title} icon="pin" placeholder="Place, or paste a link" near={near}
           onFound={(found) => { setPlace((old) => ({ ...found, url: found.url ?? old.url })); setSaved(''); setFinding(false) }} />

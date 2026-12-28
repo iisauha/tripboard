@@ -79,7 +79,7 @@ function Paper({ view, options }: { view: TripView; options: Options }) {
               <td><b>{i.kind === 'lodging' ? `Check in: ${i.title}` : i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
                 {flight && <p>{flight.flight_number}, {flight.from_airport} to {flight.to_airport}, arrives {clockIn(flight.arrives_at, flight.to_time_zone)} on {shortDay(new Date(flight.arrives_at).toLocaleDateString('en-CA', { timeZone: flight.to_time_zone }))}{flight.from_terminal && `. Leaves from terminal ${flight.from_terminal}`}</p>}
                 {i.reserved_time && <p>Reserved for {clock(i.reserved_time)}</p>}
-                {(mode || i.travel_minutes) && <p>Getting there: {[mode, i.travel_minutes && `${i.travel_minutes} min`, i.travel_note].filter(Boolean).join(', ')}</p>}
+                {(mode || i.travel_minutes) && <p>Travel: {[mode, i.travel_minutes && `${i.travel_minutes} min`, i.travel_note].filter(Boolean).join(', ')}</p>}
                 {i.address && <p>{i.address}</p>}
                 {options.costs && i.cost_per_person && i.currency && <p>{money(Number(i.cost_per_person), i.currency)} each</p>}
                 {options.bookings.filter((b) => b.item_id === i.id).map((b) => <p key={b.id}>{nameOf(view, b.traveler_id)}: {[b.provider, b.confirmation_code, b.seat && `seat ${b.seat}`].filter(Boolean).join(', ')}</p>)}
