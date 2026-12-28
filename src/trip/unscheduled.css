@@ -1,7 +1,0 @@
-.unscheduled { padding-block: 0; }
-.unscheduled summary { display: flex; align-items: center; gap: .875rem; min-height: 4rem; cursor: pointer; list-style: none; }
-.unscheduled summary::-webkit-details-marker { display: none; }
-.unscheduled summary h2 { flex: 1; min-width: 0; }
-.unscheduled summary span:not(.badge) { color: var(--quiet); font-size: .9375rem; }
-.unscheduled summary > .icon { color: var(--quiet); transition: transform .2s var(--ease); }
-.unscheduled[open] summary > .icon { transform: rotate(180deg); }

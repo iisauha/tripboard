@@ -9,7 +9,7 @@ import type { InFork, Open, TripView } from './view'
 export const adds: { label: string; icon: IconName; to: Open }[] = [
   { label: kindNames.activity, icon: 'activity', to: { sheet: 'item', kind: 'activity' } },
   { label: kindNames.food, icon: 'food', to: { sheet: 'item', kind: 'food' } },
-  { label: kindNames.transport, icon: 'walk', to: { sheet: 'item', kind: 'transport' } },
+  { label: kindNames.transport, icon: 'walk', to: { sheet: 'travel' } },
   { label: kindNames.lodging, icon: 'lodging', to: { sheet: 'item', kind: 'lodging' } },
   { label: kindNames.flight, icon: 'flight', to: { sheet: 'flight' } },
 ]

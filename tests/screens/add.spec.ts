@@ -44,7 +44,7 @@ test('editing opens the details that are filled in, and saving keeps every one',
     url: 'https://example.com/a', links: ['https://example.com/b'], cost_per_person: 12.5, currency: 'EUR', cost_estimated: true, travel_mode: 'walk', travel_minutes: 15, travel_note: 'Uphill', optional: true }
   const db = await fake(page, { items: [item(full)] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByRole('button', { name: /Castle/ }).first().click()
+  await page.getByRole('button', { name: /^Castle/ }).first().click()
   await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(page.getByLabel('Address')).toBeVisible()
   // Folding it and changing the type must not drop anything either.
