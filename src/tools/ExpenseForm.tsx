@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Actions, Ask, Delete, Pick, PickDate, SelectPill, TextPill } from '../Form'
+import { startTyping } from '../keyboard'
 import { Sheet } from '../Sheet'
 import { dayAndDate, today } from '../time'
 import { supabase, type Item } from '../supabase'
@@ -26,6 +27,9 @@ export function ExpenseForm({ view, rows, expense, onClose, onSaved }: {
   const { busy, error, setError, save } = useSave()
   const [more, setMore] = useState(Boolean(expense))
   const home = trip.home_currency
+  // A new cost starts with its amount.
+  const first = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (!expense) startTyping(first.current!) }, [expense])
   const before = expense?.expense_shares ?? []
   // People already on the expense stay listed even if they have left the trip.
   const people = [...new Set([...members.map((m) => m.user_id), ...before.map((s) => s.user_id)])].filter((p): p is string => Boolean(p))
@@ -116,8 +120,7 @@ export function ExpenseForm({ view, rows, expense, onClose, onSaved }: {
         <fieldset disabled={busy}>
           <div className="bigamount">
             <SelectPill label="Currency" value={currency} options={currencies.map((c) => [c, c])} onChange={changeCurrency} />
-            {/* The sheet puts the cursor in this field as it opens. */}
-            <input ref={(e) => { if (!expense) e?.setAttribute('autofocus', '') }} aria-label="Amount" type="number" inputMode="decimal" required min="0.01" max="999999999" step="0.01"
+            <input ref={first} aria-label="Amount" type="number" inputMode="decimal" required min="0.01" max="999999999" step="0.01"
               placeholder="0.00" style={{ width: `${Math.max(4, amount.length) + .25}ch` }} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <Pick label="For" value={item} onChange={changeItem} options={[...events.map((i) => [i.id, i.day ? `${i.title}, ${dayAndDate(i.day)}` : i.title, i.title] as const), [OTHER, 'Something else']]} />

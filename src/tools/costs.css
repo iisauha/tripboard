@@ -17,12 +17,13 @@
 .costnote { margin-top: .5rem; padding: .75rem 1rem; border-radius: .875rem; background: var(--field); white-space: pre-wrap; user-select: text; max-height: 6rem; overflow-y: auto; }
 
 /* The amount is the one big thing to type. */
-.bigamount { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .625rem; min-height: 4rem; }
+.bigamount { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .625rem; min-height: 5.5rem; }
 .bigamount .pill { flex: none; }
-.bigamount > input { flex: 0 1 auto; min-height: 3.25rem; padding: 0; border: 0; background: none; box-shadow: none; caret-color: var(--accent); font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bigamount > input { flex: 0 1 auto; min-height: 3.25rem; padding: 0; border: 0; background: none; caret-color: var(--accent); font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bigamount > input:focus-visible { background: none; box-shadow: none; }
 .costform fieldset { row-gap: 0; }
 .costform .pick + .wide, .costform .askmore + .wide { margin-bottom: .5rem; }
-.costform textarea { min-height: 3.25rem; margin-top: .25rem; padding: .8125rem 1rem; }
+.costform textarea { min-height: 3.25rem; margin-top: .25rem; padding: .8125rem 1rem; resize: none; field-sizing: content; max-height: 8rem; }
 .costform .askmore + .pick, .costform .wide + .pick { border-top: 1px solid var(--line); }
 .askmore { grid-column: 1 / -1; margin-bottom: .5rem; padding: 0 .875rem; border-radius: .875rem; background: var(--field); }
 .askmore li, .askmore label { display: flex; align-items: center; gap: .75rem; min-height: 3rem; color: var(--ink); font-size: 1rem; font-weight: 500; }
