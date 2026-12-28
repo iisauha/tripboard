@@ -6,11 +6,10 @@ import { supabase } from '../supabase'
 import { linkName } from '../trip/links'
 import type { TripView } from '../trip/view'
 import type { Doc } from './DocumentsCard'
+import { FileButtons } from './FileButtons'
 import { BUCKET, download, fileType, MAX_BYTES, PHOTO_OR_PDF, pickFile } from './files'
 import { asLink, midSentence, nameOf, useSave } from './live'
 
-// An installed app has no tabs to open a PDF in. Its share button does that job.
-const installed = () => window.matchMedia('(display-mode: standalone)').matches
 export const seenBy = [['private', 'Only me'], ['shared', 'Everyone']] as const
 export type Visibility = Doc['visibility']
 // With `itemId` it is for that event. Without, the person picks, or leaves it on the whole trip.
@@ -158,9 +157,6 @@ export function OpenDocument({ doc, view, onClose, onChanged, onDeleted }: { doc
   const mine = doc.created_by === view.userId
   const canChange = doc.visibility === 'shared' ? view.canEdit : mine
   const item = view.items.find((i) => i.id === doc.item_id)
-  // A phone's share menu also saves the file, so a phone needs no download button.
-  const canShare = file && window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file.file] })
-  const inTab = doc.mime_type === 'application/pdf' && !installed()
 
   useEffect(() => {
     if (!doc.path || !doc.mime_type) return
@@ -201,12 +197,7 @@ export function OpenDocument({ doc, view, onClose, onChanged, onDeleted }: { doc
       {mine && view.canEdit && <Pick label="Who sees it" value={visibility} options={seenBy} disabled={busy} onChange={(v) => void share(v)} />}
       {error && <p role="alert" className="error">{error}</p>}
       {doc.url && <Actions><a className="button primary" href={doc.url} target="_blank" rel="noopener noreferrer">Open link</a></Actions>}
-      {file && <Actions>
-        {inTab && <a className="button primary" href={file.url} target="_blank" rel="noopener">Open</a>}
-        {canShare
-          ? <button className={inTab ? undefined : 'primary'} onClick={() => void navigator.share({ files: [file.file] }).catch(() => {})}>{installed() ? 'Open or share' : 'Share'}</button>
-          : <a className={inTab ? 'button second' : 'button primary'} href={file.url} download={file.file.name}>Download</a>}
-      </Actions>}
+      {file && <FileButtons file={file.file} url={file.url} />}
       {canChange && <div className="last"><TextButton danger disabled={busy} onClick={() => void remove()}>{confirming ? 'Tap again to delete' : 'Delete'}</TextButton></div>}
     </Sheet>
   )

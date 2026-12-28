@@ -53,6 +53,9 @@ export type IconName = keyof typeof paths | Kind
 // Travel of no particular kind is someone walking, like its button.
 const shape = (name: IconName) => (name === 'transport' ? 'walk' : name)
 
+// For drawing one outside the page, such as in a PDF.
+export const iconShape = (name: IconName) => ({ path: paths[shape(name)], offset: offset[shape(name)] ?? [0, 0] as [number, number] })
+
 export const Icon = ({ name }: { name: IconName }) => (
   <svg viewBox={`${(offset[shape(name)] ?? [0, 0]).join(' ')} 24 24`} width="20" height="20" aria-hidden="true" className="icon"><path d={paths[shape(name)]} /></svg>
 )

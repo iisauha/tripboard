@@ -73,6 +73,8 @@
 .chosen svg { width: 1rem; height: 1rem; }
 
 .preview { display: block; width: 100%; max-height: 60dvh; object-fit: contain; border-radius: .875rem; background: var(--field); }
+/* The first page of a PDF the app made. Short enough to leave the buttons in view. */
+.preview.front { width: auto; max-width: 100%; height: 36dvh; margin: 0 auto; border-radius: .375rem; background: none; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgb(20 32 34 / .14); }
 .notebody { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; line-height: 1.5; }
 .lead + .notebody { padding: 1rem; border-radius: .875rem; background: var(--field); }
 .bookings { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
