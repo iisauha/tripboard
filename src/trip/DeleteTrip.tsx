@@ -27,7 +27,7 @@ export function DeleteTrip({ trip, onKeep }: { trip: Trip; onKeep: () => void })
 
   return (
     <form className="confirm" onSubmit={(e) => void remove(e)}>
-      <p className="lead">This erases it for everyone on the trip: the itinerary, bookings, costs, lists, journal and uploaded files, including other people's private ones. It can't be undone.</p>
+      <p className="lead">This erases everything saved in it, for everyone on the trip: the itinerary, costs, lists and documents, including other people's private ones. It can't be undone.</p>
       <label>Type "{trip.title}" to confirm<input value={typed} autoComplete="off" disabled={busy} onChange={(e) => setTyped(e.target.value)} /></label>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="actions">
