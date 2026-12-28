@@ -1,0 +1,44 @@
+import { expect, test } from '@playwright/test'
+import { fake, item, TRIP } from './fake.ts'
+
+const stops = (n: number) => Array.from({ length: n }, (_, i) => item({ title: `Stop ${i + 1}`, start_time: `${String(9 + i).padStart(2, '0')}:00:00`, lat: 41 + i / 100, lng: 2 }))
+const at = (n: number) => `${41 + (n - 1) / 100},2`
+
+test('one tap opens the whole day, and it follows a new time and a swapped backup', async ({ page }) => {
+  const [a, b, c] = stops(3) as [ReturnType<typeof item>, ReturnType<typeof item>, ReturnType<typeof item>]
+  const spare = item({ title: 'Spare', day: null, option_group_id: 'g', lat: 41.5, lng: 2 })
+  const db = await fake(page, { items: [a, b, Object.assign(c, { option_group_id: 'g' }), spare, item({ title: 'Lunch', start_time: '11:30:00' })],
+    option_groups: [{ id: 'g', trip_id: TRIP, title: 'Stop 3', day: '2030-06-03', start_time: '11:00:00', chosen_item_id: c.id }] })
+  await page.goto(`trip/${TRIP}`)
+  const row = page.getByRole('link', { name: /Whole day route/ })
+  const link = async () => { const q = new URL((await row.getAttribute('href'))!).searchParams; return [q.get('origin'), q.get('waypoints'), q.get('destination')] }
+  await expect(row).toContainText('Lunch has no place yet')
+  expect(await link()).toEqual([at(1), at(2), at(3)])
+
+  // Moved by hand, in the event itself.
+  await page.getByRole('button', { name: /^Stop 1/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByLabel('Starts').fill('10:30')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(link).toEqual([at(2), at(1), at(3)])
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.getByRole('button', { name: /^Stop 3/ }).click()
+  await page.getByRole('button', { name: 'Backup: Spare' }).click()
+  await page.getByRole('button', { name: 'Use Spare' }).click()
+  await expect.poll(link).toEqual([at(2), at(1), '41.5,2'])
+  expect(db.tables.items!.find((i) => i.title === 'Spare')!.day).toBe('2030-06-03')
+})
+
+test('a long day says how it opens and loses no stop', async ({ page, isMobile }) => {
+  await fake(page, { items: stops(8) })
+  await page.goto(`trip/${TRIP}`)
+  if (!isMobile) return expect(page.getByRole('link', { name: /Whole day route/ })).toHaveAttribute('href', /waypoints=/)
+  await page.getByRole('button', { name: /Whole day route/ }).click()
+  const sheet = page.getByRole('dialog')
+  const all = new URL((await sheet.getByRole('link', { name: 'Open all 8 stops' }).getAttribute('href'))!).searchParams
+  expect(all.get('waypoints')!.split('|')).toEqual([2, 3, 4, 5, 6, 7].map(at))
+  await expect(sheet.locator('.routeparts a')).toHaveCount(2)
+  const height = (await sheet.boundingBox())!.height
+  expect(height).toBeLessThanOrEqual(page.viewportSize()!.height * .75)
+})
