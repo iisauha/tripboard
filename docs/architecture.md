@@ -164,8 +164,9 @@ untrusted there.
 - **Attachments:** a ticket, file, link or note can belong to one event (`documents.item_id`) or the
   whole trip. Deleting an event keeps them and moves them to the whole trip. `src/tools/Attachments.tsx`
   has the rows and buttons for any sheet about an event. Files start private, because tickets carry names
-  and codes. A link or details added on an event start shared, and the popup says so. Whoever added
-  something can change who sees it later.
+  and codes. A link or note added on an event starts shared, and the popup says so. Whoever added
+  something can change who sees it later. An event's notes have their own section, between its links and
+  its files (`src/trip/EventNotes.tsx`). They show only there, not in Documents, until the event is deleted.
 - **Trip settings** (`src/trip/EditTrip.tsx`) save one thing at a time. A trip's countries and home currency
   are kept in the database but no longer asked for. New trips use USD.
 - **Files:** a stored file can be reached only through its `documents` row, so both follow the

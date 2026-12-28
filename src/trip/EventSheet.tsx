@@ -39,7 +39,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
       {flight ? <FlightCard f={flight} view={view} />
         : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>}
-      <ItemLines item={i} view={view} before={stay && i.day && <>
+      <ItemLines item={i} view={view} addNotes before={stay && i.day && <>
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />
         {i.end_day && <Line icon="calendar" title={`Check out ${dayAndDate(i.end_day)}`} value={clock(i.end_time)} />}
       </>}>

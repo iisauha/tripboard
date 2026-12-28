@@ -34,8 +34,7 @@ export function PrintTrip({ view, onClose }: { view: TripView; onClose: () => vo
   const pages = useRef<HTMLDivElement>(null)
   const closed = useRef(false)
   const free = useRef<(() => void) | null>(null)
-  // An event's shared details print with the itinerary instead.
-  const docs = byDay(view).filter((d) => !(d.kind === 'note' && d.item_id && d.visibility === 'shared'))
+  const docs = byDay(view)
   const ownOnly = docs.some((d) => d.visibility === 'private' && d.created_by === userId)
 
   useEffect(() => {
