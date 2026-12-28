@@ -59,7 +59,7 @@ function Hints({ hints, view, onRide, onDone }: { hints: Hint[]; view: TripView;
         <Icon name={h.icon in icons ? icons[h.icon as keyof typeof icons] : h.icon} />
         <p className="name">{h.title}<small>{h.detail}</small></p>
         <div>
-          {(h.add || h.change) && <button disabled={busy} aria-label={`${h.add ? 'Add' : 'Update'}: ${h.title}`} onClick={() => void accept(h)}>{busy && working === h.id ? 'Saving…' : h.add ? 'Add' : h.change!.to.travel_minutes ? 'Add the walk' : 'Update'}</button>}
+          {(h.add || h.change) && <button disabled={busy} aria-label={`${h.add || h.change!.to.bags_time ? 'Add' : 'Update'}: ${h.title}`} onClick={() => void accept(h)}>{busy && working === h.id ? 'Saving…' : h.add || h.change!.to.bags_time ? 'Add' : h.change!.to.travel_minutes ? 'Add the walk' : 'Update'}</button>}
           {h.open && <button aria-label={`Edit: ${h.title}`} onClick={() => view.open({ sheet: 'item', kind: h.open!.kind, item: h.open })}>Edit</button>}
           {h.ride && <button aria-label={`Pick a ride: ${h.title}`} onClick={() => onRide(h.ride!)}>Pick a ride</button>}
           <button className="dismiss" disabled={busy} aria-label={`Dismiss: ${h.title}`} onClick={() => void run(h, () => hide(h))}>Dismiss</button>

@@ -64,6 +64,8 @@ test('the calendar keeps end times, also past midnight', () => {
   const item = { id: 'i', kind: 'activity', title: 'x', notes: null, address: null, day: '2030-06-30', start_time: '22:00:00', end_time: '23:30:00', plan: 'A' }
   assert.match(calendarFile(trip, [item] as never, []), /DTEND:20300630T233000/)
   assert.match(calendarFile(trip, [{ ...item, end_time: '01:00:00' }] as never, []), /DTEND:20300701T010000/)
+  // A bag drop gets an entry of its own.
+  assert.match(calendarFile(trip, [{ ...item, kind: 'lodging', bags_time: '10:00:00' }] as never, []), /DTSTART:20300630T100000\r\nDURATION:PT15M\r\nSUMMARY:Drop bags at /)
   assert.match(calendarFile(trip, [{ ...item, end_time: null }] as never, []), /DURATION:PT1H/)
 })
 

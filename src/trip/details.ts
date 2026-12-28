@@ -34,7 +34,7 @@ export function detailOf(e: Entry, added: Added[] = []): string | undefined {
       const [from, to] = [e.from.to_terminal, e.to.from_terminal]
       return from && to && from !== to ? `Terminal ${from} to ${to}` : undefined
     }
-    case 'checkout': return street(e.item)
+    case 'bags': case 'checkout': return street(e.item)
     case 'ride': return airportTime(e.flight, e.end, e.group)
   }
 }

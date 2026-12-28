@@ -27,6 +27,15 @@ select t.denied(format('insert into public.option_groups (trip_id,title,flight_i
 select t.denied(format('insert into public.option_groups (trip_id,title,flight_item_id) values (%L,''x'',%L)', t.id('trip'), t.id('flight')), 'rides must say which end');
 select t.denied(format('insert into public.items (trip_id,title,travel_mode) values (%L,''x'',''rocket'')', t.id('trip')), 'unknown ways to travel are refused');
 select t.denied(format('insert into public.items (trip_id,title,kind,day,end_day) values (%L,''x'',''lodging'',''2030-06-03'',''2030-06-02'')', t.id('trip')), 'check-out cannot come before check-in');
+select t.denied(format('insert into public.items (trip_id,title,kind,bags_time) values (%L,''x'',''food'',''10:00'')', t.id('trip')), 'only a stay has a time to drop bags');
+insert into t.v (k, id) values ('bagstay', gen_random_uuid());
+insert into public.items (id, trip_id, title, kind, day, bags_time) values (t.id('bagstay'), t.id('trip'), 'Flat', 'lodging', '2030-06-01', '10:00');
+select t.login('viewer');
+select t.touches(format('update public.items set bags_time = ''11:00'' where id = %L', t.id('bagstay')), 0, 'viewer cannot change when bags are dropped');
+select t.login('outsider');
+select t.touches('select bags_time from public.items', 0, 'outsider cannot see when bags are dropped');
+select t.login('editor');
+select t.touches(format('delete from public.items where id = %L', t.id('bagstay')), 1, 'editor can delete that stay');
 select t.touches(format('update public.option_groups set place_title = ''Museum'', place_lat = 1, place_lng = 2 where id = %L', t.id('group')), 1, 'editor picks where a ride ends');
 select t.denied(format('update public.option_groups set place_title = ''Museum'', place_address = null, place_lat = null, place_lng = null where id = %L', t.id('group')), 'a ride cannot end somewhere a map cannot find');
 select t.denied(format('insert into public.option_groups (trip_id,title,place_title,place_address) values (%L,''x'',''Museum'',''Street 1'')', t.id('trip')), 'only rides have a place');
