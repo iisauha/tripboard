@@ -119,6 +119,7 @@ untrusted there.
 - **Airport rides** are options in an `option_groups` row tied to one end of a flight. Picking one uses
   `choose_option`. The sheet (`src/trip/Transfers.tsx`) asks the same as any other travel. The other end is that day's
   stay, or the place saved in `place_*`. Google Maps gets its address or position, never just a name.
+  When to leave or be at the airport is picked as a time but saved as `buffer_minutes`, so it moves along with the flight.
   `travel_minutes` starts as a guess from the distance (`travelMinutes` in `src/maps/routes.ts`), can be changed, and
   decides when to leave for a flight. Another place gets a new guess. Older fares are kept, but no longer asked for. Deleting the flight deletes its rides.
 - **Easy to forget** (`src/trip/gaps.ts`) reminders are worked out, not stored. Only the ones someone

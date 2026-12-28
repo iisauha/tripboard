@@ -528,7 +528,7 @@ test.describe('far from the trip', () => {
   })
 })
 
-test('a ride from the airport asks three things, and Google Maps gets the real place', async ({ page }) => {
+test('a ride from the airport asks a few things, and Google Maps gets the real place', async ({ page }) => {
   const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
   const stay = item({ kind: 'lodging', title: 'Sample flat', day: '2030-06-03', end_day: '2030-06-06', start_time: '15:00:00' })
   const other = item({ kind: 'lodging', title: 'Other flat', day: '2030-06-06', address: 'Rua 9', lat: 38.7, lng: -9.1 })
@@ -539,7 +539,7 @@ test('a ride from the airport asks three things, and Google Maps gets the real p
   await day.getByRole('button', { name: /Getting from LIS/ }).click()
   const [how, to] = ['How', 'Where to'].map((name) => sheet(page).getByRole('combobox', { name, exact: true })) as [Locator, Locator]
   await expect(how.locator('option:checked')).toHaveText('Taxi/Uber')
-  await expect(sheet(page).getByRole('combobox')).toHaveCount(3)
+  await expect(sheet(page).getByRole('combobox')).toHaveCount(4)
   // The stay has no address yet, so nothing vague goes to Google.
   await sheet(page).getByRole('button', { name: 'Add Taxi/Uber' }).click()
   await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to Sample flat' })).toBeVisible()
@@ -556,9 +556,14 @@ test('a ride from the airport asks three things, and Google Maps gets the real p
   const time = sheet(page).getByRole('combobox', { name: 'Est. travel time' })
   await expect(time.locator('option:checked')).toHaveText(/min$/)
   await time.selectOption('45 min')
-  await expect(sheet(page)).toContainText('Out around 11:00 AM, there around 11:45 AM')
+  await expect(sheet(page)).toContainText('You get there around 11:45 AM')
+  // So does leaving the airport sooner.
+  const leave = sheet(page).getByRole('combobox', { name: 'Leave airport' })
+  await expect(leave.locator('option:checked')).toHaveText('11:00 AM, 1 h after landing')
+  await leave.selectOption('10:30 AM, 30 min after landing')
+  await expect(sheet(page)).toContainText('You get there around 11:15 AM')
   await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('11:00 AM')
+  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('10:30 AM')
   await expect(day.getByRole('button', { name: /Getting from LIS/ })).toHaveCount(0)
   // The taxi is kept for whoever goes back to it.
   expect(db.tables.items!.filter((i) => i.option_group_id)).toHaveLength(2)
@@ -569,6 +574,23 @@ test('a ride from the airport asks three things, and Google Maps gets the real p
   await sheet(page).getByRole('button', { name: 'Really delete?' }).click()
   await expect(sheet(page)).toHaveCount(0)
   await expect(day.getByRole('button', { name: /Getting from LIS/ })).toBeVisible()
+})
+
+test('when to be at the airport can be changed, and decides when to leave', async ({ page }) => {
+  const f = item({ kind: 'flight', title: 'JFK to LIS', day: '2030-06-02', start_time: '22:00:00' })
+  const home = item({ kind: 'lodging', title: 'Sample flat', day: '2030-06-01', end_day: '2030-06-02', address: 'Street 1', lat: 40.7, lng: -73.9 })
+  await fake(page, { items: [f, home], flights: [flight(f.id)], option_groups: [] })
+  await open(page)
+  await page.locator('.days').getByRole('button', { name: 'Sunday, Jun 2', exact: true }).click()
+  await shownDay(page).getByRole('button', { name: /Getting to JFK/ }).click()
+  await sheet(page).getByRole('combobox', { name: 'Est. travel time' }).selectOption('30 min')
+  await expect(sheet(page)).toContainText('Leave by 6:30 PM')
+  await sheet(page).getByRole('combobox', { name: 'Be at airport' }).selectOption('8:00 PM, 2 h before the flight')
+  await expect(sheet(page)).toContainText('Leave by 7:30 PM')
+  await sheet(page).getByRole('button', { name: 'Add Taxi/Uber' }).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to JFK' })).toBeVisible()
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(shownDay(page).getByRole('button', { name: /Taxi\/Uber to JFK/ })).toContainText('7:30 PM')
 })
 
 test('the way to an event is a row of its own, and minutes from another way are dropped', async ({ page }) => {
