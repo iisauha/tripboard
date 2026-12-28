@@ -65,3 +65,12 @@ export async function searchPlaces(text: string, near: Near, signal: AbortSignal
   seen.set(key, found)
   return found
 }
+
+// Where a stop that only has an address is, for the day map. Null when nothing fits.
+// A match far from the rest of the day is a different place with the same name.
+const FAR = 2 // degrees
+export async function findStop(text: string, near: Near, signal: AbortSignal) {
+  const [found] = await searchPlaces(text, near, signal)
+  if (!found || (near && (Math.abs(found.lat - near.lat) > FAR || Math.abs(found.lng - near.lng) > FAR))) return null
+  return { lat: found.lat, lng: found.lng }
+}

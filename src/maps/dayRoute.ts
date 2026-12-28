@@ -1,5 +1,6 @@
 import type { Flight, Item, TravelMode } from '../supabase'
 import type { Day } from '../trip/schedule'
+import { airportSpots } from './airportSpots.ts'
 import { legEstimate, MOST_STOPS, routeParts, routeStops, type Leg, type Stop } from './routes.ts'
 
 export type DayStop = Stop & { airport?: boolean }
@@ -14,7 +15,10 @@ export type DayRoute = {
 }
 
 const FAR_ON_FOOT = 45 // minutes
-const airport = (code: string): DayStop => ({ title: `${code} airport`, address: `${code} airport`, airport: true, travel_mode: 'drive' })
+const airport = (code: string): DayStop => {
+  const [lat, lng] = airportSpots[code.toUpperCase()] ?? []
+  return { title: `${code} airport`, address: `${code} airport`, lat, lng, airport: true, travel_mode: 'drive' }
+}
 
 // One Google Maps link holds one way of travelling. A day that mixes them opens by car,
 // since transit takes no stops in between and walking may not get there at all.
