@@ -229,3 +229,37 @@ test('everything can be added from the end of a day, to that day', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(db.tables.items!.map((i) => [i.title, i.kind, i.day])).toEqual([['Sample lunch', 'food', '2030-06-04']])
 })
+
+test('an add popup is only as tall as its field, and grows once when someone types', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone sizes only')
+  await page.setViewportSize({ width: 393, height: 800 })
+  await fake(page)
+  const tall = () => sheet(page).evaluate((e) => e.getBoundingClientRect().height / innerHeight)
+  for (const what of ['activity', 'food', 'stay']) {
+    await start(page, what)
+    expect(await tall(), what).toBeLessThan(.3)
+    await expect(sheet(page).getByRole('button', { name: 'Close' })).not.toBeFocused()
+    await sheet(page).getByLabel('Name').tap()
+    const typing = await tall()
+    await page.keyboard.type('Sample')
+    expect(await tall(), `${what} while typing`).toBe(typing)
+    await sheet(page).getByRole('button', { name: 'Close' }).click()
+    await expect(sheet(page)).toHaveCount(0)
+  }
+})
+
+test('travel to another place finds it in the same kind of field', async ({ page }) => {
+  const db = await fake(page, { items: [item({ title: 'Museum', start_time: '10:00:00' })] })
+  await page.route(/photon\.komoot\.io/, (r) => r.fulfill({ json: { features: [{ geometry: { coordinates: [-9.1, 38.7] }, properties: { name: 'Sample cafe', city: 'Lisbon', country: 'Portugal' } }] } }))
+  await start(page, 'travel')
+  await sheet(page).getByRole('combobox', { name: 'Where to' }).selectOption('other')
+  await sheet(page).getByLabel('Find a place').fill('Sample cafe')
+  await sheet(page).getByRole('button', { name: 'Find “Sample cafe”' }).click()
+  await sheet(page).getByRole('button', { name: /Sample cafe.*Lisbon/ }).click()
+  // The field makes way for the answer.
+  await expect(sheet(page).getByLabel('Find a place')).toHaveCount(0)
+  await expect(sheet(page).getByRole('combobox', { name: 'Where to' }).locator('option:checked')).toHaveText('Sample cafe')
+  await sheet(page).getByRole('button', { name: 'Add walk' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.items!.find((i) => i.kind === 'transport')).toMatchObject({ title: 'Walk to Sample cafe', lat: 38.7, lng: -9.1 })
+})
