@@ -115,6 +115,12 @@ untrusted there.
 - **Crossing off:** a row's icon is its checkbox, and the red X shows for everyone on the trip. `items.crossed` lists which
   of an event's rows are done (`src/trip/crossed.ts`), since a stay or flight has several. It changes nothing else: costs, the
   day's route and the order stay. Editors only, and not on the offline copy. `status` 'done' is older and unused.
+- **Running late or early** (`src/trip/late.ts`): when an event really started or ended at another time, later events that day move
+  by the same amount, in whole five minutes. That stops at the first one that keeps its time, which takes up the delay. If you'd get there too late, it says so.
+  Flights, airport rides and stays never move. For the rest, `items.time_fixed` holds what someone locked or let go in that popup. Empty means a
+  guess: reservations, meals and events with a ticket keep their time. It has nothing to do with how much an event matters. The popup lists every
+  change first, `reorder_day` saves all of it or nothing, and Undo stays until you go to another day. Nothing moves past midnight. Plans that wait
+  in a fork, and backups, keep their times.
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`. Each kind has one name, in `src/kinds.ts`, for every screen.

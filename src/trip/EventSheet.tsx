@@ -9,6 +9,7 @@ import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
 import { ItemBits, ItemLines } from './ItemExtras'
+import { canRunLate } from './late'
 import { isRide } from './schedule'
 import { wayUrl } from './travel'
 import type { TripView } from './view'
@@ -39,11 +40,11 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
       {flight ? <FlightCard f={flight} view={view} />
         : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>}
-      <ItemLines item={i} view={view} addNotes before={stay && i.day && <>
+      <ItemLines item={i} view={view} addNotes before={<>{view.canEdit && !flight && canRunLate(i) && <Line icon="clock" title="Running late or early?" onClick={() => view.open({ sheet: 'late', id })} />}{stay && i.day && <>
         {i.bags_time && <Line icon="bag" title={`Drop bags ${dayAndDate(i.day)}`} value={clock(i.bags_time)} />}
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />
         {i.end_day && <Line icon="calendar" title={`Check out ${dayAndDate(i.end_day)}`} value={clock(i.end_time)} />}
-      </>}>
+      </>}</>}>
         {spares.length > 0 && <Line icon="bulb" title={`${spares.length === 1 ? 'Backup' : 'Backups'}: ${spares.map((b) => b.title).join(', ')}`} onClick={() => setBackups(true)} />}
       </ItemLines>
       <BackupFor item={i} view={view} onDone={onClose} />

@@ -10,6 +10,7 @@ import { Reorder } from '../tools/Reorder'
 import { Boundary } from './Boundary'
 import { DayExtras } from './DayExtras'
 import { DayPages, type Pager } from './DayPages'
+import { UndoTimes } from './LateSheet'
 import { findGaps } from './gaps'
 import { sortDay } from './order'
 import { buildSchedule, isRide, isTravel, nowAndNext, type End } from './schedule'
@@ -66,7 +67,7 @@ export function DayCard({ view }: { view: TripView }) {
       .eq('trip_id', trip.id).eq('title', stop.title).eq('address', stop.address ?? '').is('lat', null)))
     void view.reload()
   }
-  const show = (d: string) => { setPicked(d); view.pickDay(d) }
+  const show = (d: string) => { setPicked(d); view.pickDay(d); if (view.moved && view.moved.day !== d) view.setMoved(null) }
   return <>
     <section className="card itinerary" aria-label="Itinerary">
       <DayPages ref={pager} days={days} day={day} onDay={show}>{(id) => {
@@ -81,6 +82,7 @@ export function DayCard({ view }: { view: TripView }) {
             <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} onFound={canEdit ? savePlaces : undefined} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
+          {canEdit && view.moved?.day === id && <UndoTimes moved={view.moved} view={view} />}
           <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />
           {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => { show(id); view.open({ sheet: 'add' }) }}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}

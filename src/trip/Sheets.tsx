@@ -6,6 +6,7 @@ import { AddSheet } from './AddSheet'
 import { EditTrip } from './EditTrip'
 import { EventSheet } from './EventSheet'
 import { ForkSheet } from './Fork'
+import { LateSheet } from './LateSheet'
 import { TravelSheet } from './TravelSheet'
 import type { Open, TripView } from './view'
 
@@ -21,6 +22,7 @@ export function Sheets({ open, view, onClose }: { open: Open | null; view: TripV
         onSaved={open.fork ? () => { view.open({ sheet: 'fork', id: open.fork!.fork_id }); void view.reload() } : saved} />
     }
     case 'event': return <EventSheet id={open.id} view={view} onClose={onClose} />
+    case 'late': return <LateSheet id={open.id} view={view} onClose={onClose} />
     case 'fork': {
       const fork = view.forks.rows?.find((f) => f.id === open.id)
       return fork ? <ForkSheet key={fork.id} fork={fork} view={view} onClose={onClose} /> : null

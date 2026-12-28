@@ -52,6 +52,8 @@ export type Item = {
   after_item_id?: string | null
   // The ones someone crossed off as done.
   crossed?: Crossed[]
+  // Keeps its time when the day runs late or early. Empty means nobody said (src/trip/late.ts).
+  time_fixed?: boolean | null
   // The place's own name, set when the title is something else.
   place_name?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.

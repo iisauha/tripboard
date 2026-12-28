@@ -8,7 +8,8 @@ export type Change = Pick<Item, 'id' | 'start_time' | 'end_time' | 'position' | 
 // Moving these would break a promise or make no sense, so they can't be freed.
 export const cannotMove = (i: Item) => i.kind === 'flight' || i.kind === 'note' || Boolean(i.reserved_time) || !hasPosition(i)
 // Held in place unless the person frees them: bookings, stays and meals with a set time.
-export const usuallyFixed = (i: Item) => cannotMove(i) || i.status === 'booked' || i.status === 'done' || Boolean(i.crossed?.includes('event')) || i.kind === 'lodging' || (i.kind === 'food' && Boolean(i.start_time))
+export const usuallyFixed = (i: Item) => cannotMove(i) || i.status === 'done' || Boolean(i.crossed?.includes('event')) || i.kind === 'lodging'
+  || (i.time_fixed ?? (i.status === 'booked' || (i.kind === 'food' && Boolean(i.start_time))))
 
 const km = (a: Item | undefined, b: Item) => (a ? legEstimate(a, b)?.km ?? 0 : 0)
 export function dayLength(items: Item[]) {
