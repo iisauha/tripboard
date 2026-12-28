@@ -7,7 +7,7 @@ import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup } from '../supabase'
 import { shortDay } from '../time'
 import { nameOf, useRows, useSave } from '../tools/live'
-import { about, backupsOf, isHeld, type Choice } from './backups'
+import { about, backupsOf, choiceName, isHeld, type Choice } from './backups'
 import { NewFork } from './Fork'
 import { replaceable } from './forks'
 import { heldWhy } from './held'
@@ -150,7 +150,7 @@ export function UndecidedRows({ view, choices, onChanged }: { view: TripView; ch
   return <>
     {choices.map(({ group, options }) => (
       <li key={group.id}><button onClick={() => setOpen(group.id)}><Badge name={options[0]!.kind} />
-        <span className="name">{group.title}<small>{options.length} {options.length === 1 ? 'option' : 'options'} to pick from</small></span>
+        <span className="name">{choiceName(options)}<small>{options.length > 1 ? `${options.length} to pick from` : 'Tap to put it on a day'}</small></span>
         <span className="when">{group.day ? shortDay(group.day) : ''}</span></button></li>))}
     {shown && <PickSheet view={view} {...shown} onChanged={onChanged} onClose={() => setOpen('')} />}
   </>
@@ -182,7 +182,7 @@ function PickSheet({ view, group, options, onChanged, onClose }: { view: TripVie
   }
   if (adding) return <AddBackup view={view} group={group} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); view.reload() }} />
   return (
-    <Sheet title={group.title} onClose={onClose}>
+    <Sheet title={options.length > 1 ? 'Pick one' : choiceName(options)} onClose={onClose}>
       {view.canEdit && <label>Day<select value={day} disabled={busy} onChange={(e) => setDay(e.target.value)}>
         <option value="" disabled>Choose a day to pick one</option>{[...new Set([...view.days, ...(day ? [day] : [])])].sort().map((d) => <option key={d} value={d}>{shortDay(d)}</option>)}</select></label>}
       <ul className="rows">{[...options].sort((a, b) => tally(b).length - tally(a).length || a.title.localeCompare(b.title)).map((i) => {
@@ -196,7 +196,7 @@ function PickSheet({ view, group, options, onChanged, onClose }: { view: TripVie
         </li>
       })}</ul>
       {error && <p role="alert" className="error">{error}</p>}
-      {view.canEdit && <><p className="hint">The one you pick goes on that day. The rest become its backups.</p>
+      {view.canEdit && <>{options.length > 1 && <p className="hint">The one you pick goes on that day. The rest become its backups.</p>}
           <div className="cardlinks"><button className="more" onClick={() => setAdding(true)}>Add an option</button>
             <button className="more quiet" disabled={busy} onClick={() => void remove()}>{deleting ? 'Tap again to split them up' : 'Keep as separate places'}</button></div></>}
     </Sheet>
