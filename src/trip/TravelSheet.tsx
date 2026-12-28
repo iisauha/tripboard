@@ -140,7 +140,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
       {own && <ItemLines item={item} view={view} />}
       {!maps && <p className="hint">{own ? 'Pick a place so Google Maps can find the way.' : `${item.title} has no address yet, so Google Maps can't find it.`}</p>}
       {error && <p role="alert" className="error">{error}</p>}
-      {own && <ItemBits item={item} view={view} details={false} />}
+      {own && <ItemBits item={item} view={view} />}
       <Actions>
         {maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Open Google Maps</a>
           : !own && view.canEdit && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: item.kind, item })}>Add address</button>}

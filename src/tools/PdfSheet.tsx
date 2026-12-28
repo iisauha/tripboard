@@ -27,8 +27,7 @@ export function PdfSheet({ view, onClose }: { view: TripView; onClose: () => voi
   const [ready, setReady] = useState<Ready | null>(null)
   const [message, setMessage] = useState('')
   const closed = useRef(false)
-  // An event's shared details are in the itinerary instead.
-  const docs = byDay(view).filter((d) => !(d.kind === 'note' && d.item_id && d.visibility === 'shared'))
+  const docs = byDay(view)
   const ownOnly = docs.some((d) => d.visibility === 'private' && d.created_by === userId)
 
   useEffect(() => {

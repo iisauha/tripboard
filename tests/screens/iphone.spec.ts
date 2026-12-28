@@ -47,7 +47,8 @@ async function realTrip(page: Page) {
     trip_cities: ['Barcelona', 'San Sebastián / Donostia', 'Palma de Mallorca'].map((name, n) => ({ id: `c${n}`, trip_id: TRIP, name, position: n, time_zone: 'Europe/Madrid', arrive_on: `2030-06-0${4 + n * 2}`, leave_on: `2030-06-0${6 + n}` })),
     trip_lists: [{ id: 'l', trip_id: TRIP, title: 'Packing for the beach and the mountains', visibility: 'shared' }],
     list_items: [{ id: 'e', trip_id: TRIP, list_id: 'l', label: 'European plug adapters, two per person, plus the charging bricks', done: false }],
-    documents: [{ id: 'd', trip_id: TRIP, item_id: f.id, kind: 'note', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'private', body: long, created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
+    documents: [{ id: 'd', trip_id: TRIP, item_id: f.id, kind: 'note', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'private', body: long, created_by: ME, created_at: '2030-01-01T00:00:00Z' },
+      { id: 'd2', trip_id: TRIP, item_id: f.id, kind: 'link', title: 'Boarding passes for both of us, Delta confirmation', visibility: 'shared', url: 'https://www.example.com', created_by: ME, created_at: '2030-01-02T00:00:00Z' }],
     journal_entries: [{ id: 'j', trip_id: TRIP, day: '2030-06-03', body: long, visibility: 'shared', user_id: ME }],
     expenses: [
       cost('Dinner at the restaurant on the harbor', 1284.55, [share(FRIEND, 642.28), share(ME, 642.27, 1284.55)], { category: 'food', currency: 'EUR', home_rate: 1.0862 }),

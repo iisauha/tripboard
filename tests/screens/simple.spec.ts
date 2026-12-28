@@ -119,7 +119,7 @@ test('a note takes its name from its first line, and its author can share it lat
   await expect.poll(() => db.tables.documents![0]!.visibility).toBe('shared')
 })
 
-test('an event takes a file, a link and details, each in one step', async ({ page }) => {
+test('an event takes a file, a link and notes, each in one step', async ({ page }) => {
   const m = item({ title: 'Museum' })
   const db = await fake(page, { items: [m] })
   await page.goto(`trip/${TRIP}`)
@@ -136,9 +136,9 @@ test('an event takes a file, a link and details, each in one step', async ({ pag
   await page.getByLabel('Paste a link').fill('Look at this https://www.viator.com/tours/1')
   await btn(page, 'Save link').click()
   await expect(sheet(page)).toHaveCount(1)
-  await btn(page, 'Add details').click()
-  await last.getByLabel('Details').fill('Meet at the north gate')
-  await btn(page, 'Save details').click()
+  await btn(page, 'Add notes').click()
+  await last.getByLabel('Notes').fill('Meet at the north gate')
+  await btn(page, 'Save').click()
   await expect(sheet(page)).toHaveCount(1)
   expect(db.tables.documents).toMatchObject([
     { kind: 'file', visibility: 'private', item_id: m.id }, { kind: 'link', title: 'Viator', url: 'https://www.viator.com/tours/1', visibility: 'shared', item_id: m.id },
@@ -169,6 +169,59 @@ test('a list shows what is left, keeps what is done at the end, and is edited on
   await btn(page, 'Remove Coat').click()
   await expect.poll(() => db.tables.list_items!.map((e) => e.label)).toEqual(['Shoes', 'Hat'])
   await expect(btn(page, 'Delete list')).toBeVisible()
+})
+
+test("an event's files come last, under their own heading", async ({ page }) => {
+  const stay = item({ title: 'Casa Azul', kind: 'lodging', day: '2030-06-03', end_day: '2030-06-05', notes: 'Drop off bags only', links: ['https://www.airbnb.com/rooms/1'] })
+  const doc = (id: string, kind: string, title: string, over = {}) => ({ id, trip_id: TRIP, item_id: stay.id, kind, title, visibility: 'shared', url: null, body: null, mime_type: null, path: null, created_by: ME, created_at: id, ...over })
+  await fake(page, { items: [stay], documents: [
+    doc('1', 'file', 'Booking confirmation for a stay with a very long name', { mime_type: 'application/pdf', path: 'x/1' }), doc('2', 'file', 'Front door', { mime_type: 'image/jpeg', path: 'x/2' }), doc('3', 'note', 'Ring twice', { body: 'Ring twice' })] })
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: /Casa Azul/ }).first().click()
+  await expect(sheet(page).getByRole('listitem')).toHaveText([/^Check in/, /^Check out/, 'Airbnb', /^Booking confirmation.*PDF$/, 'Front doorPhoto'])
+  const files = sheet(page).locator('section', { has: page.getByRole('heading', { name: 'Attached files' }) })
+  await expect(files.getByRole('listitem')).toHaveCount(2)
+  // Links, then notes, then files.
+  await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText(['Notes', 'Attached files'])
+  await expect(btn(page, 'Ring twice')).toBeVisible()
+  const left = (at: string) => sheet(page).locator(at).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().left)))
+  expect(new Set(await left('.eventnotes button span')).size, 'notes line up on the left').toBe(1)
+  await expect(btn(page, 'Drop off bags only')).toBeVisible()
+  await expect(btn(page, 'Add notes')).toHaveCount(0)
+  await files.getByRole('button', { name: /Front door/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Front door' })).toBeVisible()
+})
+
+test("an event's notes stay on the event and out of Documents", async ({ page }) => {
+  const m = item({ title: 'Museum' })
+  const note = (id: string, title: string, over = {}) => ({ id, trip_id: TRIP, item_id: null, kind: 'note', title, body: title, visibility: 'shared', url: null, mime_type: null, path: null, created_by: ME, created_at: id, ...over })
+  const db = await fake(page, { items: [m], documents: [note('1', 'Meet at the gate', { item_id: m.id }), note('2', 'Ask for Sam', { item_id: m.id, visibility: 'private' }), note('3', 'House wifi'),
+    // Its event is gone, so it must not disappear with it.
+    note('4', 'Left behind', { item_id: 'gone' })] })
+  await page.goto(`trip/${TRIP}?tab=documents`)
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Documents' }) })
+  await expect(card.getByRole('listitem')).toHaveText([/^House wifi/, /^Left behind/])
+  // A note added here is for the whole trip.
+  await btn(page, 'Add document').click()
+  await btn(page, 'Note').click()
+  await expect(sheet(page).getByLabel('Note')).toBeVisible()
+  await expect(sheet(page).getByLabel('For')).toHaveCount(0)
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: /^Museum/ }).click()
+  await page.getByRole('button', { name: /^Ask for Sam/ }).click()
+  const open = page.getByRole('dialog', { name: 'Notes', exact: true })
+  await expect(open.getByLabel('Who sees it')).toHaveValue('private')
+  await open.getByLabel('Notes').fill('Ask for Sam\nAt the side door')
+  await btn(page, 'Save').click()
+  await expect(open).toHaveCount(0)
+  // Rewriting it keeps it private, and leaves the shared one alone.
+  expect(db.tables.documents).toMatchObject([{ body: 'Meet at the gate', visibility: 'shared' }, { title: 'Ask for Sam', body: 'Ask for Sam\nAt the side door', visibility: 'private' }, {}, {}])
+  // Emptied, it is gone.
+  await btn(page, 'Meet at the gate').click()
+  await open.getByLabel('Notes').fill('')
+  await btn(page, 'Save').click()
+  await expect(open).toHaveCount(0)
+  expect(db.tables.documents!.map((d) => d.id)).toEqual(['2', '3', '4'])
 })
 
 test('a new list starts filled in, and shared', async ({ page }) => {
