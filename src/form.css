@@ -1,7 +1,7 @@
 /* The parts of every sheet. See Form.tsx. */
 .pick { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; min-height: 3.75rem; }
 .pick + .pick, .chosen + .pick, .lines + .pick { border-top: 1px solid var(--line); }
-.ask { flex: 1 0 auto; max-width: 50%; font-size: 1.0625rem; line-height: 1.25; font-weight: 500; }
+.ask { flex: 0 1 auto; max-width: 50%; margin-right: auto; font-size: 1.0625rem; line-height: 1.25; font-weight: 500; }
 .pill { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 .875rem; border-radius: .75rem; background: var(--field); color: var(--ink); font-size: 1rem; font-weight: 500; }
 .pill:has(> .icon) { padding-right: .625rem; }
 .pill.none { color: #5b6669; }

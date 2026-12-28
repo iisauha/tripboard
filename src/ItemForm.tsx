@@ -9,7 +9,7 @@ import { withScheme } from './trip/links'
 import { ReasonField } from './trip/BackupList'
 import { isBackup } from './trip/backups'
 import { positionAfter, sortDay } from './trip/order'
-import { travelModes } from './trip/Timeline'
+import { modeOptions } from './trip/modes'
 import type { TripView } from './trip/view'
 import { AttachmentsSection } from './tools/Attachments'
 import { Bookings } from './tools/Bookings'
@@ -171,7 +171,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             </div>
 
             <label>Getting there<select name="mode" defaultValue={item?.travel_mode ?? ''}>
-              <option value="">Not set</option>{travelModes.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
+              <option value="">Not set</option>{modeOptions(item?.travel_mode).map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
             <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="2880" step="1" defaultValue={item?.travel_minutes ?? ''} /></label>
             <label className="wide">Travel note<input name="travelNote" maxLength={200} placeholder="Leave time to explore on the way" defaultValue={item?.travel_note ?? ''} /></label>
             {item?.plan === 'B' && <label className="wide">Plan<select value={plan} onChange={(e) => setPlan(e.target.value as 'A' | 'B')}>

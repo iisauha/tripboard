@@ -1,63 +1,56 @@
-import type { ReactNode } from 'react'
-import { Icon, type IconName } from '../Icon'
+import { useState } from 'react'
+import { airport } from '../airports'
+import { Actions, Line } from '../Form'
 import { Sheet } from '../Sheet'
 import type { Item } from '../supabase'
-import { clock, longDay } from '../time'
-import { AttachmentsSection } from '../tools/Attachments'
-import { Bookings } from '../tools/Bookings'
+import { clock, dayAndDate } from '../time'
 import { BackupFor, Backups } from './BackupList'
+import { backupsOf, isBackup } from './backups'
 import { FlightCard } from './FlightCard'
-import { linkName, linksOf, mapsSearch } from './links'
-import type { Event } from './schedule'
-import { statusOf } from './ScheduleDay'
-import { length, price } from './Timeline'
-import { Travel } from './Travel'
+import { ItemBits, ItemLines } from './ItemExtras'
+import { isRide } from './schedule'
+import { wayUrl } from './travel'
 import type { TripView } from './view'
 
-const Fact = ({ icon, href, note, children }: { icon: IconName; href?: string; note?: ReactNode; children: ReactNode }) => {
-  const text = <><Icon name={icon} /><span className="name">{children}{note && <small>{note}</small>}</span></>
-  return <li>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : <div>{text}</div>}</li>
-}
-
-function Notes({ text }: { text: string }) {
-  const lines = text.split('\n').map((l) => l.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean)
-  if (lines.length === 1) return <p className="notes">{lines[0]}</p>
-  return <ul className="notes">{lines.map((l, n) => <li key={n}>{l}</li>)}</ul>
-}
-
-// Everything about one event. The itinerary shows only a row for it. Airport rides have their
-// own sheet, in Transfers.tsx.
-export function EventSheet({ event: { item: i, flight, way, layover }, view, onSwapped, onClose }: {
-  event: Event; view: TripView; onSwapped: (now: Item) => void; onClose: () => void
-}) {
-  const stay = i.kind === 'lodging'
-  const travels = !flight && i.kind !== 'note' && Boolean(i.day) && (view.canEdit || Boolean(i.travel_mode || i.travel_minutes || way.from))
-  const status = statusOf(i)
-  const cost = price(i)
+function when(i: Item) {
+  if (!i.day) return isBackup(i) ? i.backup_reason ?? 'A backup' : 'No day yet'
   const hours = i.start_time && `${clock(i.start_time)}${i.end_time ? ` to ${clock(i.end_time)}` : ''}`
+  // An older reservation can have a time of its own.
+  const held = i.reserved_time && i.reserved_time.slice(0, 5) !== i.start_time?.slice(0, 5) && `reserved for ${clock(i.reserved_time)}`
+  return `${dayAndDate(i.day)}${hours ? ` at ${hours}` : ''}${held ? `, ${held}` : ''}`
+}
+
+// One event: when, where, and what was added to it. It takes any item, with or without a day.
+// What it costs is in Costs. Ways to get somewhere have their own sheets, TravelSheet and Transfers.
+export function EventSheet({ id, view, onClose }: { id: string; view: TripView; onClose: () => void }) {
+  const [backups, setBackups] = useState(false)
+  const i = view.items.find((x) => x.id === id)
+  if (!i) return null
+  const flight = view.flights.find((f) => f.item_id === i.id)
+  const stay = i.kind === 'lodging'
+  const spares = backupsOf(i, view.items)
+  const backable = view.canEdit && !flight && !stay && Boolean(i.day) && i.plan === 'A' && i.kind !== 'note' && !isRide(i)
+  const maps = flight || i.kind === 'note' ? null : wayUrl(undefined, i, i.travel_mode ?? 'transit')
   return (
-    <Sheet title={i.title} onClose={onClose}>
-      {flight && <FlightCard f={flight} view={view} />}
-      <ul className="facts">
-        {!flight && i.day && (stay ? <>
-          <Fact icon="calendar" note={i.start_time && `From ${clock(i.start_time)}`}>Check in {longDay(i.day)}</Fact>
-          {i.end_day && <Fact icon="calendar" note={i.end_time && `By ${clock(i.end_time)}`}>Check out {longDay(i.end_day)}</Fact>}
-        </> : <Fact icon="calendar" note={hours}>{longDay(i.day)}</Fact>)}
-        {layover && <Fact icon="walk" note={layover.minutes < 90 ? <b className="bad">That's short. Check that both flights are on one booking.</b> : undefined}>
-          {length(layover.minutes)} to change planes at {layover.from.to_airport}</Fact>}
-        {i.address && <Fact icon="pin" href={mapsSearch(i.address)}>{i.address}</Fact>}
-        {(status || i.optional || i.status === 'done') && <Fact icon="check" note={i.optional && "Only if there's time"}>
-          {status ? <b className={status.tone}>{status.text}</b> : i.status === 'done' ? 'Done' : 'Optional'}</Fact>}
-        {cost && <Fact icon="wallet">{cost}</Fact>}
-        {linksOf(i).map((u) => <Fact key={u} icon="link" href={u}>{linkName(u)}</Fact>)}
-      </ul>
-      {travels && <Travel key={`travel-${i.id}`} item={i} way={way} view={view} />}
-      <Backups key={`backups-${i.id}`} event={i} view={view} onSwapped={onSwapped} />
+    <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
+      {flight ? <FlightCard f={flight} view={view} />
+        : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}</span>}</p>}
+      <ItemLines item={i} view={view} before={stay && i.day && <>
+        <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />
+        {i.end_day && <Line icon="calendar" title={`Check out ${dayAndDate(i.end_day)}`} value={clock(i.end_time)} />}
+      </>}>
+        {spares.length > 0 && <Line icon="bulb" title={spares.length === 1 ? `Backup: ${spares[0]!.title}` : `${spares.length} backups`} onClick={() => setBackups(true)} />}
+      </ItemLines>
       <BackupFor item={i} view={view} onDone={onClose} />
-      {i.notes && <Notes text={i.notes} />}
-      {i.kind !== 'note' && <Bookings key={i.id} item={i} view={view} />}
-      <AttachmentsSection itemId={i.id} view={view} />
-      {view.canEdit && <div className="editbar"><button className="primary" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button></div>}
+      <ItemBits item={i} view={view} onBackup={backable ? () => setBackups(true) : undefined} />
+      <Actions>
+        {maps && <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Directions</a>}
+        {view.canEdit && <button className={maps ? undefined : 'wide'} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
+      </Actions>
+      {backups && <Sheet title="Backups" onClose={() => setBackups(false)}>
+        <p className="under">In case {i.title} doesn't work out.</p>
+        <Backups event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }} />
+      </Sheet>}
     </Sheet>
   )
 }

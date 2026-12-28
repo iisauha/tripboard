@@ -1,6 +1,6 @@
 import { supabase, type Flight, type Item, type OptionGroup, type TravelMode } from '../supabase'
 import { bufferOf, rideAirport, rideStart, type End, type Place } from './schedule'
-import { travelTitle } from './travel'
+import { modeName, travelTitle } from './modes'
 import type { TripView } from './view'
 
 // Saving the way to or from one flight's airport. Its options share an option group.
@@ -34,7 +34,7 @@ export async function addRide({ mode, place, ...ride }: RideOf & { mode: TravelM
   const code = rideAirport(ride.flight, ride.end)
   const added = await supabase.from('items').insert({
     id, trip_id: ride.view.trip.id, kind: 'transport', option_group_id: made.id, travel_mode: mode, ...arrives(ride, place),
-    title: ride.end === 'to_airport' ? travelTitle(mode, code) : `${travelTitle(mode, '').replace(/ to $/, '')} from ${code}`,
+    title: ride.end === 'to_airport' ? travelTitle(mode, code) : `${modeName(mode)} from ${code}`,
   })
   return added.error ? added : pickRide(ride, made.id, { id, travel_minutes: null })
 }

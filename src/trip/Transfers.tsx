@@ -9,7 +9,7 @@ import { ItemBits, ItemLines } from './ItemExtras'
 import { addRide, ensureGroup, pickRide, saveRidePlace, type RideOf } from './rides'
 import { bufferOf, curb, rideAirport, ridePlace, rideTitle, rideUrl, type End, type Place } from './schedule'
 import { length } from './Timeline'
-import { modeName, modeOptions } from './travel'
+import { modeName, modeOptions } from './modes'
 import { Finder } from './TravelSheet'
 import type { TripView } from './view'
 

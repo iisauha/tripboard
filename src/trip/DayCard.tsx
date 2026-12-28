@@ -1,22 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Icon } from '../Icon'
+import { Icon } from '../Icon'
 import { DayMap } from '../maps/DayMap'
 import { DayRoute } from '../maps/DayRoute'
 import { routeStops } from '../maps/routes'
 import type { Flight, OptionGroup } from '../supabase'
-import { Sheet } from '../Sheet'
-import { longDay, longWeekday, shortDay, today } from '../time'
+import { longDay, longWeekday, today } from '../time'
 import { useRows } from '../tools/live'
 import { Reorder } from '../tools/Reorder'
-import { isBackup } from './backups'
 import { Boundary } from './Boundary'
+import { DayExtras } from './DayExtras'
 import { DayPages, type Pager } from './DayPages'
-import { EventSheet } from './EventSheet'
 import { findGaps } from './gaps'
 import { sortDay } from './order'
-import { buildSchedule, findEvent, nowAndNext, type End } from './schedule'
-import { DayHeading, HintSheet, ScheduleDay, stopRow } from './ScheduleDay'
-import { EventRow } from './Timeline'
+import { buildSchedule, isRide, isTravel, nowAndNext, type End } from './schedule'
+import { DayHeading, ScheduleDay } from './ScheduleDay'
 import { RideSheet } from './Transfers'
 import type { TripView } from './view'
 
@@ -40,54 +37,36 @@ export function DayCard({ view }: { view: TripView }) {
   const [mapOf, setMapOf] = useState<string | null>(null)
   const [picked, setPicked] = useState('')
   const [ride, setRide] = useState<{ flight: Flight; end: End } | null>(null)
-  // Sheets over the itinerary. Each closes by itself once what it shows is gone.
-  const [eventId, setEventId] = useState<string | null>(null)
-  const [hintDay, setHintDay] = useState<string | null>(null)
-  const [booking, setBooking] = useState(false)
   const pager = useRef<Pager>(null)
   const now = useNow()
 
+  // A ride or a backup was picked somewhere else, so its group changed too.
+  const { rows, reload } = groups
+  const behind = Boolean(rows) && items.some((i) => i.day && i.option_group_id && !rows!.some((g) => g.id === i.option_group_id && (!isRide(i) || g.chosen_item_id === i.id)))
+  useEffect(() => { if (behind) void reload() }, [behind, items, reload])
+
   const schedule = useMemo(() => buildSchedule({
-    days: tripDays, items, flights, groups: groups.rows, cities, canEdit: canEdit && Boolean(groups.rows),
-  }), [tripDays, items, flights, groups.rows, cities, canEdit])
+    days: tripDays, items, flights, groups: rows, cities, canEdit: canEdit && Boolean(rows),
+  }), [tripDays, items, flights, rows, cities, canEdit])
   // Waits for the dismissed ones, so they don't flash up first.
   const hints = useMemo(() => {
-    if (!canEdit || !hidden.rows || !groups.rows) return []
+    if (!canEdit || !hidden.rows || !rows) return []
     const gone = new Set(hidden.rows.map((h) => h.hint))
-    return findGaps({ days: schedule, tripDays, items, flights, groups: groups.rows }).filter((h) => !gone.has(h.id))
-  }, [schedule, tripDays, items, flights, groups.rows, hidden.rows, canEdit])
+    return findGaps({ days: schedule, tripDays, items, flights, groups: rows }).filter((h) => !gone.has(h.id))
+  }, [schedule, tripDays, items, flights, rows, hidden.rows, canEdit])
   const moment = useMemo(() => nowAndNext(schedule, now), [schedule, now])
 
   const days = schedule.map((d) => d.day)
   // Opens on today during the trip, otherwise on the first day.
   const day = days.includes(picked) ? picked : days.includes(today()) ? today() : days[0] ?? ''
   const show = (d: string) => { setPicked(d); view.pickDay(d) }
-  const at = moment.now ?? moment.next
-  const toMoment = () => pager.current?.go(schedule.find((d) => d.entries.some((e) => e.key === at))!.day, moment.now ? 'now' : 'next')
-
-  const add = (d: string) => { show(d); view.open({ sheet: 'add' }) }
-  const openEvent = (id: string) => {
-    const to = findEvent(schedule, id)?.ride
-    if (to) setRide(to)
-    else setEventId(id)
-  }
-  const loose = items.find((i) => i.id === eventId)
-  const event = eventId ? findEvent(schedule, eventId) ?? (loose && { item: loose, way: {} }) : undefined
-  const dayHints = hints.filter((h) => h.day === hintDay)
-  const toBook = [...days, null].flatMap((d) => items.filter((i) => i.day === d && i.status === 'to_book' && !isBackup(i)))
-  return (
-    <section className="card itinerary">
-      <header><Badge name="calendar" /><h2>Itinerary</h2>
-        <div className="headlinks">
-          {toBook.length > 0 && <button className="more" onClick={() => setBooking(true)}>{toBook.length} to book</button>}
-          {at && <button className="more" onClick={toMoment}>{moment.now ? 'Go to now' : 'Go to next'}</button>}
-        </div></header>
+  return <>
+    <section className="card itinerary" aria-label="Itinerary">
       <DayPages ref={pager} days={days} day={day} onDay={show}>{(id) => {
         const d = schedule.find((x) => x.day === id)!
-        const planA = sortDay(items.filter((i) => i.day === id && i.plan === 'A'))
+        const planA = sortDay(items.filter((i) => i.day === id && i.plan === 'A' && !isTravel(i)))
         const places = planA.filter((i) => i.kind !== 'flight' && i.kind !== 'note')
         const open = mapOf === id
-        const checks = hints.filter((h) => h.day === id).length
         return <>
           <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view}
             map={routeStops(places).length ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
@@ -96,19 +75,14 @@ export function DayCard({ view }: { view: TripView }) {
             <DayRoute items={places} />
             <Reorder day={id} items={planA} view={view} />
           </div>}
-          <ScheduleDay day={d} items={items} moment={moment} onRide={setRide} onEvent={setEventId} />
-          {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => add(id)}>
+          <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />
+          {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => { show(id); view.open({ sheet: 'add' }) }}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
-          {checks > 0 && <button className="checks" aria-label={`Easy to forget on ${longDay(id)}, ${checks}`} onClick={() => setHintDay(id)}>
-            <Icon name="bulb" />{checks} easy to forget</button>}
         </>
       }}</DayPages>
-      {booking && toBook.length > 0 && <Sheet title="Still to book" onClose={() => setBooking(false)}>
-        <ul className="rows">{toBook.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i, {}), status: null, when: i.day ? shortDay(i.day) : 'No day yet' }} onOpen={() => openEvent(i.id)} /></li>)}</ul></Sheet>}
-      {hintDay && dayHints.length > 0 && <HintSheet day={hintDay} hints={dayHints} view={view} onRide={setRide} onDone={() => void hidden.reload()} onClose={() => setHintDay(null)} />}
-      {event && <EventSheet event={event} view={view} onSwapped={(now) => { setEventId(now.id); void groups.reload() }} onClose={() => setEventId(null)} />}
-      {ride && <RideSheet view={view} {...ride} group={groups.rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
-        onChanged={groups.reload} onClose={() => setRide(null)} />}
     </section>
-  )
+    <DayExtras view={view} hints={hints.filter((h) => h.day === day)} groups={rows ?? []} onRide={setRide} onHidden={() => void hidden.reload()} onGroups={() => void reload()} />
+    {ride && <RideSheet view={view} {...ride} group={rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
+      onChanged={reload} onClose={() => setRide(null)} />}
+  </>
 }

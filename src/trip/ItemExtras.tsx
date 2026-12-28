@@ -1,27 +1,29 @@
-import { useState } from 'react'
-import { AddBits, Actions, Line, Lines } from '../Form'
+import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Actions, Line, Lines } from '../Form'
+import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
-import { iconOf, NewDocument, OpenDocument } from '../tools/DocumentsCard'
+import { AttachmentButtons, AttachmentRows } from '../tools/Attachments'
 import { useSave } from '../tools/live'
 import { linkName, linksOf } from './links'
 import type { TripView } from './view'
 
-// What was added to an event, one row each: its files, links and details. `children` go last.
-export function ItemLines({ item, view, children }: { item: Item; view: TripView; children?: React.ReactNode }) {
-  const [open, setOpen] = useState('')
-  const docs = view.documents.rows?.filter((d) => d.item_id === item.id) ?? []
-  const doc = docs.find((d) => d.id === open)
-  const close = () => setOpen('')
+const firstLine = (text: string) => text.split('\n').find((l) => l.trim())?.replace(/^\s*[-*•]\s+/, '')
+
+// What was added to an event, one row each: its files, links and details. Older links and
+// notes are saved on the event itself. `before` and `children` are more rows around them.
+export function ItemLines({ item, view, before, children }: { item: Item; view: TripView; before?: ReactNode; children?: ReactNode }) {
+  const [reading, setReading] = useState(false)
   return <>
     <Lines>
-      {docs.map((d) => <Line key={d.id} icon={iconOf(d)} title={d.title} value={d.visibility === 'private' && 'Only you'} onClick={() => setOpen(d.id)} />)}
+      {before}
+      <AttachmentRows itemId={item.id} view={view} />
       {linksOf(item).map((u) => <Line key={u} icon="link" title={linkName(u)} href={u} />)}
-      {item.notes && <Line icon="note" title={item.notes.split('\n').find((l) => l.trim())?.replace(/^\s*[-*•]\s+/, '')} onClick={() => setOpen('notes')} />}
+      {item.notes && <Line icon="note" title={firstLine(item.notes)} onClick={() => setReading(true)} />}
       {children}
     </Lines>
-    {doc && <OpenDocument doc={doc} view={view} onClose={close} onDeleted={() => { close(); void view.documents.reload() }} />}
-    {open === 'notes' && item.notes !== null && <Notes item={item} view={view} onClose={close} />}
+    {reading && item.notes !== null && createPortal(<Notes item={item} view={view} onClose={() => setReading(false)} />, document.body)}
   </>
 }
 
@@ -42,17 +44,9 @@ function Notes({ item, view, onClose }: { item: Item; view: TripView; onClose: (
   )
 }
 
-// The small buttons that add one more thing to an event.
-export function ItemBits({ item, view, details = true, more = [] }: { item: Item; view: TripView; details?: boolean; more?: { label: string; onClick: () => void }[] }) {
-  const [adding, setAdding] = useState<'file' | 'link' | 'note'>()
-  // No rows means they couldn't load, such as while offline, so adding would fail too.
-  if (!view.canEdit || !view.documents.rows) return null
-  const close = () => setAdding(undefined)
-  return <>
-    <AddBits bits={[
-      { label: 'File', onClick: () => setAdding('file') }, { label: 'Link', onClick: () => setAdding('link') },
-      ...(details ? [{ label: 'Details', onClick: () => setAdding('note') }] : []), ...more,
-    ]} />
-    {adding && <NewDocument view={view} itemId={item.id} start={adding} onClose={close} onSaved={() => { close(); void view.documents.reload() }} />}
-  </>
+// The small buttons that add one more thing to an event. Viewers can add files of their own.
+export function ItemBits({ item, view, details = true, onBackup }: { item: Item; view: TripView; details?: boolean; onBackup?: () => void }) {
+  if (!view.documents.rows && !onBackup) return null
+  return <div className="bits"><AttachmentButtons itemId={item.id} view={view} details={details} />
+    {onBackup && <button type="button" aria-label="Add backup" onClick={onBackup}><Icon name="plus" />Backup</button>}</div>
 }

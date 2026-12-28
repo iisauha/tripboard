@@ -22,7 +22,7 @@
   --focus: #0a84ff;
   --pad: 1rem;
   /* Every row in every list is this tall. Apple's sizes: 17px names, 13px under them, 15px values. */
-  --row: 3.75rem;
+  --row: 3.5rem;
   --top: env(safe-area-inset-top, 0px);
   --bar: #122f38;
   --bottom: env(safe-area-inset-bottom, 0px);

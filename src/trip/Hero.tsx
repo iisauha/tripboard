@@ -4,7 +4,7 @@ import { Initial } from '../Form'
 import { Icon } from '../Icon'
 import { Credit } from '../places/PlacePhoto'
 import { SlideBackdrop, SlideCover, useSlides } from '../places/rotation'
-import { countdown, dayCount, dayRange } from '../time'
+import { dayRange } from '../time'
 import type { TripView } from './view'
 
 export const Hero = ({ view: { trip, cover, cities, canEdit, members, open } }: { view: TripView }) => {
@@ -22,9 +22,6 @@ export const Hero = ({ view: { trip, cover, cities, canEdit, members, open } }: 
       <div className="title">
         <Flags countries={trip.countries ?? []} />
         <h1>{trip.title}</h1>
-        {(cities.length > 0 || canEdit) && <button className="route" onClick={() => open({ sheet: 'places' })}>
-          {cities.map((c) => c.name).join(', ') || 'Add destinations'}</button>}
-        <p><strong>{countdown(trip.start_date, trip.end_date)} • {dayCount(trip.start_date, trip.end_date)}-day trip</strong></p>
         <p>{dayRange(trip.start_date, trip.end_date)}</p>
       </div>
     </div>

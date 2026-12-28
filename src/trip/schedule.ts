@@ -1,6 +1,7 @@
 import type { Flight, Item, OptionGroup, TravelMode } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
 import { directionsUrl, routeStops } from '../maps/routes.ts'
+import { modeName } from './modes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
@@ -82,7 +83,6 @@ function zoneFinder(flights: Flight[], cities: City[]) {
 export const stayOn = (items: Item[], night: string) => items.find((i) => i.kind === 'lodging' && i.plan === 'A' && i.day
   && (i.end_day ? i.day <= night && night < i.end_day : i.day === night))
 
-export const rideModes: [TravelMode, string][] = [['taxi', 'Taxi or Uber'], ['transit', 'Transit'], ['train', 'Train'], ['shuttle', 'Shuttle'], ['drive', 'Drive']]
 export const rideAirport = (f: Flight, end: End) => (end === 'to_airport' ? f.from_airport : f.to_airport)
 
 // Where a ride starts or ends: the place someone picked, or else the stay that night.
@@ -99,8 +99,8 @@ export function rideUrl(f: Flight, end: End, place: Place | undefined, mode: Tra
   return directionsUrl(end === 'to_airport' ? [place, airport] : [airport, place], mode)
 }
 export function rideTitle(item: Item, { flight, end, place }: Ride) {
-  const how = rideModes.find(([m]) => m === item.travel_mode)?.[1]
-  if (!how) return item.title
+  if (!item.travel_mode) return item.title
+  const how = modeName(item.travel_mode)
   return end === 'to_airport' ? `${how} to ${flight.from_airport}` : place ? `${how} to ${place.title}` : `${how} from ${flight.to_airport}`
 }
 
@@ -162,7 +162,7 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
     let to = entries.findIndex((e) => about(e)?.id === after)
     if (to < 0 && group) to = entries.findIndex((e) => about(e)?.option_group_id === group)
     if (to >= 0) entry.at = entries[to]!.at
-    else to = entries.findLastIndex((e) => e.day < entry.day || (e.day === entry.day && e.at <= entry.at))
+    else to = entries.filter((e) => e.day < entry.day || (e.day === entry.day && e.at <= entry.at)).length - 1
     while (entries[to + 1]?.day === entry.day && following.some((f) => f.entry === entries[to + 1])) to++
     entries.splice(to + 1, 0, entry)
   }

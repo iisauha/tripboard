@@ -1,8 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from '../Icon'
-import { longDay, shortDay, weekdayOf } from '../time'
+import { longDay, weekdayOf } from '../time'
 
-export type Pager = { go: (day: string, row?: string) => void; toTop: () => void }
+export type Pager = { toTop: () => void }
 const SEEN = 'tripboard:turned-page'
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)) } catch { return true } }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -41,7 +41,6 @@ export function DayPages({ days, day, onDay, ref, children }: {
   const drag = useRef<Drag | null>(null)
   const touching = useRef(false)
   const timer = useRef(0)
-  const wanted = useRef<string | undefined>(undefined)
   const [nudge, setNudge] = useState(() => days.length > 1 && !seen())
   const at = days.indexOf(day)
   // Days still sliding out of sight stay drawn, however far off they are.
@@ -193,7 +192,7 @@ export function DayPages({ days, day, onDay, ref, children }: {
     finish()
     prepare()
     goal.current = day
-    if (from < 0 || wanted.current || !pages.current!.clientWidth) {
+    if (from < 0 || !pages.current!.clientWidth) {
       finish()
       return mark()
     }
@@ -209,21 +208,13 @@ export function DayPages({ days, day, onDay, ref, children }: {
     onDay(to)
   }
 
-  const reveal = (row: string) => pages.current!.querySelector(`[data-moment=${row}]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
   useLayoutEffect(() => {
     if (day !== goal.current) turned()
     else { resized(); mark() }
-    if (wanted.current) reveal(wanted.current)
-    wanted.current = undefined
   }, [day, days.join()])
 
-  function go(to: string, row?: string) {
-    if (!days.includes(to)) return
-    if (to === day) return row && reveal(row)
-    wanted.current = row
-    turn(to)
-  }
-  useImperativeHandle(ref, () => ({ go, toTop: () => scrollBy(-depth()) }))
+  const go = (to: string) => { if (to !== day) turn(to) }
+  useImperativeHandle(ref, () => ({ toTop: () => scrollBy(-depth()) }))
 
   // Takes hold of the pages where they are.
   function grab() {
@@ -355,8 +346,6 @@ export function DayPages({ days, day, onDay, ref, children }: {
     const more = (n === 0 && first > 0) || (n === all.length - 1 && first + most < days.length)
     return <i key={n} className={d === day ? 'on' : more ? 'more' : undefined} />
   })
-  const other = (to: string | undefined, side: 'before' | 'after') => to
-    ? <button className={side} aria-label={`${side === 'before' ? 'Previous' : 'Next'} day, ${longDay(to)}`} onClick={() => go(to)}><Icon name="right" /><span>{weekdayOf(to)}, {shortDay(to)}</span></button> : <span />
   const arrow = (to: string | undefined, side: 'before' | 'after') =>
     <button className={`round small arrow ${side}`} aria-label={side === 'before' ? 'Previous day' : 'Next day'} disabled={!to} onClick={() => go(to!)}><Icon name="right" /></button>
   return <>
@@ -374,7 +363,7 @@ export function DayPages({ days, day, onDay, ref, children }: {
       <div className="track" ref={track}>
       {days.map((d, n) => <section key={d} className="page" data-day={d} inert={d !== day}>
         {/* Only this day, the ones beside it and any still leaving, so a long trip stays light. */}
-        {(Math.abs(n - at) <= 1 || leaving.includes(d)) && <>{children(d)}<nav className="turn" aria-label="Other days">{other(days[n - 1], 'before')}{other(days[n + 1], 'after')}</nav></>}
+        {(Math.abs(n - at) <= 1 || leaving.includes(d)) && children(d)}
       </section>)}
       </div>
     </div>

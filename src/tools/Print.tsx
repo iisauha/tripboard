@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import { Sheet } from '../Sheet'
 import { supabase } from '../supabase'
 import { clock, clockIn, dayCount, longDay, shortDay } from '../time'
-import { buildSchedule } from '../trip/schedule'
-import { length, travelModes } from '../trip/Timeline'
+import { buildSchedule, isTravel } from '../trip/schedule'
+import { length } from '../trip/Timeline'
+import { modeName } from '../trip/modes'
 import type { TripView } from '../trip/view'
 import { money } from './ExpensesCard'
 import { nameOf, useSave } from './live'
@@ -72,7 +73,7 @@ function Paper({ view, options }: { view: TripView; options: Options }) {
             // A ride without a length has no start yet, only a time to be there.
             const noStart = e.ride?.end === 'to_airport' && i.travel_minutes === null
             const flight = flights.find((f) => f.item_id === i.id)
-            const mode = travelModes.find(([m]) => m === i.travel_mode)?.[1]
+            const mode = !isTravel(i) && i.travel_mode ? modeName(i.travel_mode) : null
             return <tr key={i.id}>
               <td>{flight ? clockIn(flight.departs_at, flight.from_time_zone) : noStart ? '' : clock(i.start_time)}{!flight && i.kind !== 'lodging' && i.end_time && <p>to {clock(i.end_time)}</p>}</td>
               <td><b>{i.kind === 'lodging' ? `Check in: ${i.title}` : i.title}</b>{i.plan === 'B' && ' (Plan B)'}{i.optional && ' (optional)'}
