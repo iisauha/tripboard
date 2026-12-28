@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Actions, Big, Line, Lines, Pick, TextButton } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { Sheet } from '../Sheet'
@@ -23,6 +23,10 @@ export function ListsCard({ view }: { view: TripView }) {
   const lists = useRows<List>(trip.id, 'trip_lists', 'id, title, visibility', 'created_at')
   const entries = useRows<Entry>(trip.id, 'list_items', 'id, list_id, label, done', 'created_at')
   const [open, setOpen] = useState<string | null>(null)
+  // A list just made. "New list" stays up until it has loaded, then hands over in one step:
+  // a gap between two sheets steps the history back, which can close the second one.
+  const [made, setMade] = useState<string | null>(null)
+  if (made && lists.rows?.some((l) => l.id === made)) { setMade(null); setOpen(made) }
   if (!lists.rows || !entries.rows) return lists.failed || entries.failed
     ? <Unavailable title="Lists" icon="checklist" retry={() => { void lists.reload(); void entries.reload() }} /> : null
 
@@ -36,16 +40,21 @@ export function ListsCard({ view }: { view: TripView }) {
       {lists.rows.length > 0 ? <Lines>{lists.rows.map((l) => (
         <Line key={l.id} arrow={false} icon={/pack|bag|luggage/i.test(l.title) ? 'bag' : 'check'} title={l.title} value={state(l)} onClick={() => setOpen(l.id)} />
       ))}</Lines> : <p className="empty">What to pack, and what to do before you go.</p>}
-      {open === 'new' && <NewList tripId={trip.id} canShare={canEdit} onClose={() => setOpen(null)}
-        onSaved={(id) => { setOpen(id); void lists.reload(); void entries.reload() }} />}
+      {open === 'new' && <NewList tripId={trip.id} canShare={canEdit} saved={made !== null} onClose={() => { setOpen(null); setMade(null) }}
+        onSaved={(id) => { setMade(id); void lists.reload(); void entries.reload() }} />}
       {current && <OpenList key={current.id} list={current} tripId={trip.id} entries={entries.rows.filter((e) => e.list_id === current.id)}
         canChange={canEdit || current.visibility === 'private'} onChanged={() => { void lists.reload(); void entries.reload() }} onClose={() => setOpen(null)} />}
     </section>
   )
 }
 
-function NewList({ tripId, canShare, onClose, onSaved }: { tripId: string; canShare: boolean; onClose: () => void; onSaved: (id: string) => void }) {
-  const { busy, error, save } = useSave()
+function NewList({ tripId, canShare, saved, onClose, onSaved }: {
+  tripId: string; canShare: boolean; saved: boolean; onClose: () => void; onSaved: (id: string) => void
+}) {
+  const { busy: saving, error, save } = useSave()
+  const busy = saving || saved
+  const closed = useRef(false)
+  useEffect(() => { closed.current = false; return () => { closed.current = true } }, [])
   const [kind, setKind] = useState('Packing')
   // Named after what it starts with until the person types something else.
   const [typed, setTyped] = useState<string>()
@@ -59,7 +68,7 @@ function NewList({ tripId, canShare, onClose, onSaved }: { tripId: string; canSh
       const made = await supabase.from('trip_lists').insert({ id, trip_id: tripId, title: title.trim(), visibility })
       if (made.error || !labels.length) return made
       return supabase.from('list_items').insert(labels.map((label) => ({ trip_id: tripId, list_id: id, label })))
-    })) onSaved(id)
+    }) && !closed.current) onSaved(id)
   }
   return (
     <Sheet title="New list" onClose={onClose}>
