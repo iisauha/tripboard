@@ -30,14 +30,16 @@
 .lit span { display: flex; align-items: center; justify-content: center; background: var(--ink); color: #fff; }
 .lit b { color: inherit; }
 
-/* One event, one line, always the same height. Long names are cut and show in full on tap. */
+/* One event, always the same height, with at most one small line under its name. Long text is cut and shows in full on tap. */
 .timeline { list-style: none; }
 .timeline > li, .dayhead + .empty { border-top: 1px solid var(--line); }
 .stop { display: flex; align-items: center; }
 .stophead { flex: 1; min-width: 0; width: 100%; display: flex; justify-content: flex-start; align-items: center; gap: .875rem; height: calc(var(--row) - 1px); padding: 0; background: none; border-radius: .5rem; text-align: left; font-size: 1.0625rem; font-weight: 500; }
 .stophead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stophead .name > * { display: block; overflow: hidden; text-overflow: ellipsis; }
-.stophead.done .name { text-decoration: line-through; color: var(--quiet); }
+.stophead small { margin-top: .0625rem; }
+.stophead small .icon { display: inline-block; width: .875rem; height: .875rem; margin-right: .25rem; vertical-align: -.125rem; }
+.stophead.done .name > span { text-decoration: line-through; color: var(--quiet); }
 .stophead .when { max-width: 50%; white-space: nowrap; }
 .when.good { color: var(--good); font-weight: 500; }
 .when.todo { color: var(--accent); font-weight: 500; }

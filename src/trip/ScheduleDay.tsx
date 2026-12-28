@@ -4,6 +4,7 @@ import { Icon } from '../Icon'
 import { citiesOn } from '../places/cities'
 import type { Flight, Item, TravelMode } from '../supabase'
 import { clock, clockIn, longDay, longWeekday } from '../time'
+import { detailOf, hasFile, itemDetail } from './details'
 import { flightTrouble } from './FlightCard'
 import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
@@ -42,6 +43,7 @@ export function rowOf(e: Entry, d: Day): Row {
 const stopRow = (i: Item): Row => ({ icon: i.kind, title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time), done: i.status === 'done' })
 
 export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: string; view: TripView; onRide: OpenRide }) {
+  const added = view.documents.rows
   const spots = forkSpots(d, view.forks.rows ?? [])
   const split = (key: string) => spots.get(key)?.map((f) => <li key={f.id}><ForkRow fork={f} onOpen={() => view.open({ sheet: 'fork', id: f.id })} /></li>)
   // Saved for the whole day before forks existed.
@@ -58,7 +60,8 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
   return (
     <>
       {(d.entries.length > 0 || spots.size > 0) && <ol className="timeline">{d.entries.map((e, n) => {
-        const row = rowOf(e, d)
+        const id = e.type === 'item' ? e.item.id : e.type === 'land' ? e.flight.item_id : ''
+        const row = { ...rowOf(e, d), detail: detailOf(e, added), file: hasFile(id, added) }
         const inplan = e.type === 'item' && e.item.fork_id ? 'inplan' : undefined
         return <Fragment key={e.key}>
           {split(e.key)}
@@ -68,7 +71,7 @@ export function ScheduleDay({ day: d, now, view, onRide }: { day: Day; now?: str
         </Fragment>
       })}{split('')}</ol>}
       {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{spare.map((i) => <li key={i.id}><EventRow row={stopRow(i)} onOpen={() => event(i.id)} /></li>)}</ol></>}
+        <ol className="timeline">{spare.map((i) => <li key={i.id}><EventRow row={{ ...stopRow(i), detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
     </>
   )
 }

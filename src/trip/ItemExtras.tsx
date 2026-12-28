@@ -6,10 +6,9 @@ import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
 import { AttachmentButtons, AttachmentRows } from '../tools/Attachments'
 import { useSave } from '../tools/live'
+import { firstLine } from './details'
 import { linkName, linksOf } from './links'
 import type { TripView } from './view'
-
-const firstLine = (text: string) => text.split('\n').find((l) => l.trim())?.replace(/^\s*[-*•]\s+/, '')
 
 // What was added to an event, one row each: its files, links and details. Older links and
 // notes are saved on the event itself. `before` and `children` are more rows around them.
