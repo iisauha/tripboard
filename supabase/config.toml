@@ -9,3 +9,7 @@ verify_jwt = false
 # Checks the sign-in and the trip's owner itself. See supabase/functions/delete-trip/handler.ts.
 [functions.delete-trip]
 verify_jwt = false
+
+# Checks the sign-in, the trip and the limits itself. See supabase/functions/google-places/handler.ts.
+[functions.google-places]
+verify_jwt = false

@@ -159,6 +159,40 @@ select t.ok(t.look('owner', 'XX4') = 'limit', 'monthly limit for everyone');
 reset role;
 set role authenticated;
 
+-- Google: only the server role gets in, it starts switched off, and the limits hold
+select t.login('owner');
+select t.denied('select * from public.' || x, 'not readable: ' || x) from unnest(array['google_switch', 'google_calls']) x;
+select t.denied('update public.google_switch set is_on = true', 'an owner cannot switch Google on');
+select t.denied('delete from public.google_calls', 'the Google count cannot be reset');
+select t.denied('select public.begin_google_call(auth.uid(), auth.uid(), ''map'')', 'Google is only asked through the function');
+reset role;
+create function t.google(who text, kind text) returns text language sql as $$
+  select public.begin_google_call((select id from t.v where k = who), (select id from t.v where k = 'trip'), kind) $$;
+set role service_role;
+select t.ok(t.google('owner', 'suggest') = 'off', 'Google starts switched off');
+select t.denied('update public.google_switch set is_on = true', 'the function cannot switch Google on either');
+reset role;
+update public.google_switch set is_on = true;
+set role service_role;
+select t.ok(t.google('outsider', x) = 'denied', 'outsider cannot ask Google: ' || x) from unnest(array['suggest', 'place', 'map']) x;
+select t.ok(t.google('viewer', 'suggest') = 'denied', 'viewer cannot use up searches');
+select t.ok(public.begin_google_call(null, null, 'map') = 'denied', 'missing user is refused by Google too');
+select t.denied('select t.google(''owner'', ''photo'')', 'unknown kinds are refused');
+select t.ok(not exists (select 1 from public.google_calls), 'refusals are not counted');
+select t.ok(t.google('viewer', 'map') = 'go' and t.google('editor', 'suggest') = 'go', 'members see the map and editors search');
+insert into public.google_calls (kind) select 'suggest' from generate_series(1, 198);
+select t.ok(t.google('editor', 'suggest') = 'go', 'request 200 of the day goes through');
+select t.ok(t.google('owner', 'suggest') = 'limit', 'request 201 does not, for anyone');
+select t.ok(t.google('owner', 'place') = 'go', 'each kind has its own limit');
+insert into public.google_calls (kind, called_at) select 'place', now() - interval '10 days' from generate_series(1, 5999);
+select t.ok(t.google('owner', 'place') = 'limit', 'the monthly limit holds');
+reset role;
+update public.google_switch set is_on = false;
+set role service_role;
+select t.ok(t.google('owner', 'map') = 'off', 'switching off stops everything at once');
+reset role;
+set role authenticated;
+
 -- outsider with a trip of their own
 select t.login('outsider');
 insert into t.v (k, id) values ('trip2', public.create_trip('Mine', '2030-03-01', '2030-03-02'));
@@ -204,7 +238,7 @@ reset role;
 set role anon;
 select set_config('request.jwt.claims', '', false);
 select t.denied('select * from public.' || x, 'signed out: no ' || x)
-  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations','flight_lookups','flight_lookup_calls','trip_covers']) x;
+  from unnest(array['profiles','trips','trip_members','trip_invites','trip_cities','option_groups','items','flights','reservations','flight_lookups','flight_lookup_calls','google_switch','google_calls','trip_covers']) x;
 select t.denied('select public.create_trip(''x'',''2030-01-01'',''2030-01-02'')', 'signed out: cannot create trips');
 select t.denied('select public.accept_invite(''x'')', 'signed out: cannot join');
 select t.denied('select * from public.trip_reservations(gen_random_uuid())', 'signed out: cannot read booking codes');

@@ -75,6 +75,11 @@ untrusted there.
 - **Maps:** OpenStreetMap data, because Google's free demo key bans production use and a
   standard key needs a card. If Google is added later, switch search and map together: its
   terms forbid showing Places results on another map, or keeping coordinates past 30 days.
+- **Google place search and map (being built, switched off):** chosen on 2026-12-28, at
+  $0. The `google-places` function is the only way to Google. It counts each request before asking
+  and stops at 200 a day or 6,000 in 32 days per kind; Google's free allowance is 10,000 a month.
+  Daily quotas in Google's console are a second limit. `google_switch` is the off switch, and only
+  the database owner can change it. Google bans saving its addresses, so only place IDs are kept.
 - **Place search** never sends a web address, and typing sends nothing. It runs only on the Find row,
   the Search button, Return, or a pasted Google link, which holds a place's name. Photon is tried first,
   then Nominatim. Photon allows "very occasional searches" and Nominatim bans autocomplete, so no
