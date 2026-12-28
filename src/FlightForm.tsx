@@ -121,7 +121,7 @@ export function FlightForm({ trip, day, onClose, onSaved }: { trip: Trip; day: s
     <Sheet title="Add a flight" onClose={onClose}>
       <form onSubmit={(e) => void save(e)}>
         <fieldset disabled={busy !== ''}>
-          <label>Flight number<input required placeholder="XX 1234" maxLength={9} value={number} onChange={(e) => { setNumber(e.target.value); forget() }}
+          <label>Flight number<input required autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="XX 1234" maxLength={9} value={number} onChange={(e) => { setNumber(e.target.value); forget() }}
             pattern="[A-Za-z0-9]{2,3}[ \-]?[0-9]{1,4}[A-Za-z]?" title="Airline code and number, such as XX 1234" /></label>
           <label>Leaves on<input type="date" value={date} onChange={(e) => changeDate(e.target.value)} /></label>
           {ready && !picked && legs.length === 0 && <button type="button" className="wide" onClick={() => void look()}>{busy === 'look' ? 'Looking…' : 'Look up flight'}</button>}
