@@ -34,7 +34,7 @@ export function RouteRow({ route }: { route: DayRoute }) {
         : "One Google Maps link can't hold this whole day, so open these in order."}</p>
       <ul className="rows routeparts">{parts.map((p, n) => <li key={p.from}><a className="stophead" href={p.url} {...away}>
         <span className="slot">{n + 1}</span>
-        <span className="name"><span>{p.stops[0]!.title}</span><small>to {p.stops.at(-1)!.title} · {p.stops.length} stops</small></span><Open text="Open" /></a></li>)}</ul>
+        <span className="name"><span>{p.stops[0]!.title}</span><small>to {p.stops.at(-1)!.title} · {p.to - p.from + 1} stops</small></span><Open text="Open" /></a></li>)}</ul>
     </Sheet>}
   </>
 }

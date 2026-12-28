@@ -63,7 +63,7 @@ export function placeText(s: Stop) {
   return `${name}, ${address}`
 }
 
-const samePlace = (a: Stop, b: Stop) => hasPosition(a) && hasPosition(b)
+export const samePlace = (a: Stop, b: Stop) => hasPosition(a) && hasPosition(b)
   ? a.lat === b.lat && a.lng === b.lng
   : placeText(a) === placeText(b) || Boolean(a.address?.trim() && a.address.trim() === b.address?.trim())
 
