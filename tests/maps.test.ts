@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
 import { findStop, fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
-import { directionsUrl, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, travelMinutes, type Stop } from '../src/maps/routes.ts'
+import { directionsUrl, fullAddress, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, travelMinutes, type Stop } from '../src/maps/routes.ts'
 
 const stop = (title: string, lat: number | null, lng: number | null, more: Partial<Stop> = {}): Stop => ({ title, address: null, lat, lng, ...more })
 const line = (n: number, more: Partial<Stop> = {}) => Array.from({ length: n }, (_, i) => stop(`S${i + 1}`, 10 + i / 100, 20, more))
@@ -94,9 +94,20 @@ test('Google gets the address, or the name with it when the address only names t
   assert.equal(at('Sample Museum', null, null), '')
   assert.equal(at('S', '48, Example Street, Quarter, District 4e, City, Region, 75004, Nowhere'), '48 Example Street, 75004, Nowhere')
 })
+test('a custom name never reaches Google, and the address keeps the street', () => {
+  // Saved before names could be changed: the street is only in the title.
+  const old = stop('Rua Example', 1, 2, { address: '4000-001 Porto, Portugal' })
+  assert.equal(placeText(old), 'Rua Example, 4000-001 Porto, Portugal')
+  const address = fullAddress(old.title, old.address!)
+  assert.equal(address, 'Rua Example, 4000-001 Porto, Portugal')
+  assert.equal(fullAddress(old.title, address), address)
+  for (const title of ['Dinner with friends', "Anna's birthday"])
+    assert.equal(placeText({ ...old, title, place_name: 'Rua Example', address }), address)
+  assert.equal(fullAddress('Sample Tavern', 'Sample Street 4, Sampletown'), 'Sample Street 4, Sampletown')
+})
 test('house numbers are told apart from postcodes and ordinals', () => {
-  for (const a of ['12 Example St', 'Carrer Example 401, Sampletown', 'Carrer Example, 401', '5, Avenue Example', 'Cafe, 5b Example Rd', '1600 Example Parkway, Sampletown, USA', '350 5th Ave']) assert.ok(hasHouseNumber(a), a)
-  for (const a of ['75001 Paris, France', 'Rue Example, 75001 Paris', '1010 Wien, Austria', '5th Avenue, New York', 'Rue Example, Paris 7e Arrondissement', 'Old Quarter, Sampletown', 'AAA airport']) assert.ok(!hasHouseNumber(a), a)
+  for (const a of ['12 Example St', 'Carrer Example 401, Sampletown', 'Carrer Example, 401', '5, Avenue Example', 'Cafe, 5b Example Rd', '1600 Example Parkway, Sampletown, USA', '350 5th Ave', 'Rua Example 12, 4000-001 Porto', '10-12 Example St, Sampletown']) assert.ok(hasHouseNumber(a), a)
+  for (const a of ['75001 Paris, France', 'Rue Example, 75001 Paris', '4000-001 Porto, Portugal', 'Rua Example, 4000-001 Porto', '00-001 Warszawa', '111 22 Stockholm', '1010 Wien, Austria', '5th Avenue, New York', 'Rue Example, Paris 7e Arrondissement', 'Old Quarter, Sampletown', 'AAA airport']) assert.ok(!hasHouseNumber(a), a)
 })
 test('separators are escaped, and one stop with and without a position is not repeated', () => {
   const url = directionsUrl([stop('a', 1, 2), stop('b', null, null, { address: '1|2 Main St' }), stop('c', 3, 4)], 'bike')

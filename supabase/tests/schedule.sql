@@ -30,9 +30,13 @@ select t.denied(format('insert into public.items (trip_id,title,kind,day,end_day
 select t.denied(format('insert into public.items (trip_id,title,kind,bags_time) values (%L,''x'',''food'',''10:00'')', t.id('trip')), 'only a stay has a time to drop bags');
 insert into t.v (k, id) values ('bagstay', gen_random_uuid());
 insert into public.items (id, trip_id, title, kind, day, bags_time) values (t.id('bagstay'), t.id('trip'), 'Flat', 'lodging', '2030-06-01', '10:00');
+select t.denied(format('update public.items set place_name = '''' where id = %L', t.id('bagstay')), 'a place name is never blank');
+select t.touches(format('update public.items set title = ''Our flat'', place_name = ''Flat'' where id = %L', t.id('bagstay')), 1, 'editor can rename a stay and keep the name of the place');
 select t.login('viewer');
+select t.touches(format('update public.items set place_name = ''x'' where id = %L', t.id('bagstay')), 0, 'viewer cannot change the name of a place');
 select t.touches(format('update public.items set bags_time = ''11:00'' where id = %L', t.id('bagstay')), 0, 'viewer cannot change when bags are dropped');
 select t.login('outsider');
+select t.touches('select place_name from public.items', 0, 'outsider cannot see the name of a place');
 select t.touches('select bags_time from public.items', 0, 'outsider cannot see when bags are dropped');
 select t.login('editor');
 select t.touches(format('delete from public.items where id = %L', t.id('bagstay')), 1, 'editor can delete that stay');

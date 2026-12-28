@@ -4,7 +4,7 @@ import type { TravelMode } from '../supabase'
 // https://developers.google.com/maps/documentation/urls/get-started
 // travel_mode is how you get to this stop from the one before it.
 export type Stop = {
-  title: string; address: string | null; lat?: number | null; lng?: number | null; travel_mode?: string | null
+  title: string; place_name?: string | null; address: string | null; lat?: number | null; lng?: number | null; travel_mode?: string | null
 }
 export type Leg<S extends Stop = Stop> = { url: string; from: number; to: number; stops: S[] }
 
@@ -28,8 +28,10 @@ const ONLY_DOING = new RegExp(String.raw`\b(?:${DOING})\b`, 'i')
 // "Carrer Example 12", "12 Example St", "12, Example St" and "Cafe, 12 Example St" have a house
 // number. "75001 Paris", "5th Avenue" and "Paris 7e" don't. A number over 999 counts only
 // where postcodes come last, because elsewhere it may be a postcode.
+// Postcodes in two parts, such as "4000-001 Porto", are taken out first.
+const SPLIT_POSTCODE = /(^|,)\s*(?:\d{4,5}-\d{3}|\d{3}-\d{4}|\d{2}-\d{3}|\d{3} \d{2})(?=\s+\p{L}|\s*(?:,|$))/gu
 export function hasHouseNumber(address: string) {
-  const start = address.split(',').slice(0, 2).join(',')
+  const start = address.replace(SPLIT_POSTCODE, '$1').split(',').slice(0, 2).join(',')
   return /\b\d{1,3}(?!\s?(?:er|e|è|ème|th|st|nd|rd|º|ª)(?![a-z]))[a-d]?\b/i.test(start)
     || (/\b(?:USA|United States|Canada)\s*$/i.test(address) && /(?:^|,\s*)\d{4,5}\s+[a-z]/i.test(start))
 }
@@ -56,12 +58,17 @@ export function placeText(s: Stop) {
     const full = shorter(address)
     return full.includes(',') || !spot ? full : spot
   }
-  const name = s.title.trim().replace(LEAD, '')
+  const name = (s.place_name || s.title).trim().replace(LEAD, '')
   if (name && address.toLowerCase().startsWith(name.toLowerCase())) return address
   // "Hotel Example" is a name, "the hotel" isn't.
   if (!name || ONLY_DOING.test(name.replace(/\b(?:Hotel|Hostel)\s+(?=\p{Lu})/gu, ''))) return spot || address
   return `${name}, ${address}`
 }
+
+// The address an event keeps once its name can be anything: with the place's name in it when it
+// would otherwise only name the area, so the street is never lost.
+export const fullAddress = (name: string, address: string) =>
+  (hasHouseNumber(address) ? address : placeText({ title: name, address })).slice(0, 300)
 
 export const samePlace = (a: Stop, b: Stop) => hasPosition(a) && hasPosition(b)
   ? a.lat === b.lat && a.lng === b.lng

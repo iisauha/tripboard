@@ -55,6 +55,11 @@ export const PickDate = ({ label, value, onChange, disabled, min, max, required 
 export const TextPill = ({ label, size = 6, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <input className="pill typed" aria-label={label} style={{ width: `${size + 3}ch` }} autoComplete="off" {...input} />
 )
+// What to call it. It starts as the place's own name, which comes back when it is left empty.
+export const NameRow = ({ value, place, onChange }: { value: string; place: string; onChange: (value: string) => void }) => (
+  <Ask label="Name"><input className="pill typed named" aria-label="Name" value={value} placeholder={place} maxLength={200} autoComplete="off" autoCapitalize="words" enterKeyHint="done"
+    onChange={(e) => onChange(e.target.value)} /></Ask>
+)
 // A pill that opens something of your own.
 export const ButtonPill = ({ label, text, onClick, disabled }: { label: string; text: string; onClick: () => void; disabled?: boolean }) => (
   <button type="button" className="pill" aria-label={`${label}: ${text}`} disabled={disabled} onClick={onClick}><span className="pilltext">{text}</span><Icon name="down" /></button>

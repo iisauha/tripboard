@@ -16,6 +16,8 @@
 .pill:has(:focus-visible) { box-shadow: 0 0 0 3px rgb(10 132 255 / .35); }
 @media (hover: hover) { .pill:hover:not(:has(> :disabled)) { background-color: var(--press); } }
 input.pill.typed { max-width: 60%; text-align: center; }
+input.pill.named { flex: 1; max-width: none; text-align: left; text-overflow: ellipsis; }
+.pick:has(> .named) .ask { margin-right: .5rem; }
 
 .big { grid-column: 1 / -1; position: relative; display: block; }
 .big > .icon { position: absolute; left: 1rem; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }

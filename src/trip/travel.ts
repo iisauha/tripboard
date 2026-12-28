@@ -11,8 +11,8 @@ export function wayUrl(from: Stop | undefined, to: Stop, mode: TravelMode) {
   return directionsUrl([{ title: '', address: null }, to], mode).replace('origin=&', '')
 }
 
-export type Spot = { key: string; title: string; note?: string; address: string | null; lat: number | null; lng: number | null; item?: Item; flight?: Flight }
-const spotOf = (item: Item, note?: string): Spot => ({ key: item.id, title: item.title, note, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item })
+export type Spot = { key: string; title: string; place_name?: string | null; note?: string; address: string | null; lat: number | null; lng: number | null; item?: Item; flight?: Flight }
+const spotOf = (item: Item, note?: string): Spot => ({ key: item.id, title: item.title, place_name: item.place_name, note, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item })
 export const samePlace = (a: Stop, b: Stop) => routeStops([a, b]).length === 1 && routeStops([a]).length === 1
 
 // What a new way can follow: everything on the day except the ways themselves.

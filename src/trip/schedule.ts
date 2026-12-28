@@ -9,7 +9,7 @@ import { sortKey } from './order.ts'
 export type End = 'to_airport' | 'from_airport'
 type City = { time_zone: string | null; arrive_on: string | null }
 // The end of a ride that isn't the airport.
-export type Place = { title: string; address: string | null; lat?: number | null; lng?: number | null; stay?: Item }
+export type Place = { title: string; place_name?: string | null; address: string | null; lat?: number | null; lng?: number | null; stay?: Item }
 export type Ride = { flight: Flight; end: End; group: OptionGroup; place?: Place }
 type What =
   | { type: 'item'; item: Item; flight?: Flight; overnight?: boolean; ride?: Ride }
@@ -92,10 +92,13 @@ export const rideAirport = (f: Flight, end: End) => (end === 'to_airport' ? f.fr
 
 // Where a ride starts or ends: the place someone picked, or else the stay that night.
 export function ridePlace(items: Item[], f: Flight, end: End, group?: OptionGroup): Place | undefined {
+  // A stay that was renamed since is still that stay.
+  const renamed = group?.place_title && items.find((i) => i.kind === 'lodging' && i.place_name && [i.title, i.place_name].includes(group.place_title!))
+  if (renamed) return { title: renamed.title, place_name: renamed.place_name, address: renamed.address, lat: renamed.lat, lng: renamed.lng }
   if (group?.place_title) return { title: group.place_title, address: group.place_address ?? null, lat: group.place_lat, lng: group.place_lng }
   const { day } = curb(f, end, group)
   const stay = stayOn(items, end === 'to_airport' ? shiftDay(day, -1) : day)
-  return stay && { title: stay.title, address: stay.address, lat: stay.lat, lng: stay.lng, stay }
+  return stay && { title: stay.title, place_name: stay.place_name, address: stay.address, lat: stay.lat, lng: stay.lng, stay }
 }
 // Null without a real place, since Google would guess from a name.
 export function rideUrl(f: Flight, end: End, place: Place | undefined, mode: TravelMode) {
@@ -121,9 +124,13 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
 
   // A way to a saved place goes where that place is now, even after its address was corrected.
   const placed = (way: Item): Item => {
-    const to = isTravel(way) && items.find((i) => i.title === placeIn(way.title) && i.kind !== 'transport' && routeStops([i]).length)
-    const named = isTravel(way) ? { ...way, title: freshTitle(way.title) } : way
-    return to ? { ...named, address: to.address, lat: to.lat, lng: to.lng } : named
+    if (!isTravel(way)) return way
+    const name = placeIn(way.title)
+    const title = freshTitle(way.title)
+    const places = items.filter((i) => i.kind !== 'transport' && routeStops([i]).length)
+    // An event that was given another name since still has the old one as its place's name.
+    const to = name ? places.find((i) => i.title === name) ?? places.find((i) => i.place_name === name) : undefined
+    return to ? { ...way, title: title.slice(0, -name!.length) + to.title, place_name: to.place_name, address: to.address, lat: to.lat, lng: to.lng } : { ...way, title }
   }
   for (const saved of items) {
     if (saved.plan !== 'A' || !saved.day) continue

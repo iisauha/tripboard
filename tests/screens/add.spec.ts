@@ -290,3 +290,52 @@ test('travel to another place finds it in the same kind of field', async ({ page
   await expect(sheet(page)).toHaveCount(0)
   expect(db.tables.items!.find((i) => i.kind === 'transport')).toMatchObject({ title: 'Walk to Sample cafe', lat: 38.7, lng: -9.1 })
 })
+
+test('the name starts as the place, and changing it keeps the street for the map', async ({ page }) => {
+  // Saved with the street only in its name.
+  const [old, walk] = [item({ title: 'Rua Example', address: '4000-001 Porto, Portugal', lat: 41, lng: -8, start_time: '10:00:00' }),
+    item({ title: 'Walk back to Rua Example', kind: 'transport', travel_mode: 'walk', address: '4000-001 Porto, Portugal', lat: 41, lng: -8, start_time: '18:00:00' })]
+  const db = await fake(page, { items: [old, walk, item({ title: 'Museum', address: '3 Sample St, Porto', lat: 41.01, lng: -8, start_time: '12:00:00' })] })
+  const names = page.locator('.page:not([inert]) .timeline .name > span:first-child')
+  const edit = async () => { await sheet(page).getByRole('button', { name: 'Edit', exact: true }).click(); return sheet(page).last().getByLabel('Name', { exact: true }) }
+  await page.goto(`trip/${TRIP}`)
+  await page.getByRole('button', { name: /^Rua Example/ }).first().click()
+  const name = await edit()
+  await expect(name).toHaveValue('Rua Example')
+  await name.fill('Dinner with friends')
+  await save(page).click()
+  await expect(sheet(page)).toHaveCount(0)
+  const full = 'Rua Example, 4000-001 Porto, Portugal'
+  expect(db.tables.items![0]).toMatchObject({ title: 'Dinner with friends', place_name: 'Rua Example', address: full, lat: 41 })
+  await expect(names).toHaveText(['Dinner with friends', 'Museum', 'Walk back to Dinner with friends'])
+  const q = new URL((await page.locator('.page:not([inert])').getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
+  expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual([full, '3 Sample St, Porto', full])
+
+  // Emptied, it goes back to the place's own name.
+  await page.getByRole('button', { name: /^Dinner with friends/ }).first().click()
+  await expect(sheet(page).getByText(full)).toBeVisible()
+  await (await edit()).fill('')
+  await save(page).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.items![0]).toMatchObject({ title: 'Rua Example', place_name: null, address: full })
+})
+
+test('a place can be named while adding it, and another place keeps that name', async ({ page }) => {
+  const db = await fake(page)
+  await suggest(page)
+  await start(page, 'food')
+  const find = async () => {
+    await sheet(page).getByLabel('Name').fill('tavern')
+    await sheet(page).getByRole('button', { name: 'Find “tavern”' }).click()
+    await sheet(page).getByRole('button', { name: /^Sample Tavern/ }).click()
+  }
+  await find()
+  await expect(sheet(page).getByLabel('Name')).toHaveValue('Sample Tavern')
+  await sheet(page).getByLabel('Name').fill('Birthday')
+  await sheet(page).getByRole('button', { name: 'Change' }).click()
+  await find()
+  await expect(sheet(page).getByLabel('Name')).toHaveValue('Birthday')
+  await sheet(page).getByRole('button', { name: 'Add food' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  expect(db.tables.items![0]).toMatchObject({ title: 'Birthday', place_name: 'Sample Tavern', address: 'Sample Street 4, Sampletown' })
+})

@@ -88,6 +88,9 @@ untrusted there.
   house number, or the place's name with it when it only names the area, so stops show as real
   places. Coordinates are the fallback when neither would surely find the right spot. Typed titles
   stay out where possible: "Check in" plus a full address opened the shop next door when tried.
+- **Names:** an event's title starts as the place's own name and can be anything. When it differs, `items.place_name`
+  keeps the place's name, and Google gets that or the address, never the title. Renaming also puts the street in
+  the address if it was only in the name (`fullAddress`).
 - **Day map** numbers every stop like the route. Stops with only an address are looked up when the
   map opens, and an editor's app saves the spot on the event, so each is looked up once. A spot for
   a vague address is a guess, so it is not saved. All place searches keep 1.1 seconds apart. Airport positions come from OurAirports (public domain).

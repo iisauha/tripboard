@@ -52,7 +52,7 @@ export function RideSheet({ view, flight, end, group, onChanged, onClose }: {
   const place = ridePlace(view.items, flight, end, group)
   const usual = ridePlace(view.items, flight, end)
   const stays = view.items.filter((i) => i.kind === 'lodging' && i.id !== usual?.stay?.id && (i.address || hasPosition(i)))
-  const picked = group?.place_title ? stays.find((s) => s.title === group.place_title && s.address === (group.place_address ?? null))?.id ?? 'picked' : 'stay'
+  const picked = group?.place_title ? stays.find((s) => (s.place_name ? [s.title, s.place_name].includes(group.place_title!) : s.title === group.place_title && s.address === (group.place_address ?? null)))?.id ?? 'picked' : 'stay'
   const maps = rideUrl(flight, end, place, chosen?.travel_mode ?? mode)
   const spot = useSpot(place, code)
   const guess = (m: TravelMode) => rideGuess(flight, end, spot, m)
