@@ -1,7 +1,7 @@
 import type { Flight, Item, OptionGroup, TravelMode } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
 import { directionsUrl, routeStops } from '../maps/routes.ts'
-import { modeName } from './modes.ts'
+import { modeName, placeIn } from './modes.ts'
 import { sortKey } from './order.ts'
 
 // Puts the whole trip in one line, from leaving home to getting back. Nothing here
@@ -114,8 +114,14 @@ export function buildSchedule({ days, items, flights, groups = [], cities = [], 
   const following: { entry: Entry; after: string }[] = []
   const flightOf = new Map(flights.map((f) => [f.item_id, f]))
 
-  for (const item of items) {
-    if (item.plan !== 'A' || !item.day) continue
+  // A way to a saved place goes where that place is now, even after its address was corrected.
+  const placed = (way: Item): Item => {
+    const to = isTravel(way) && items.find((i) => i.title === placeIn(way.title) && i.kind !== 'transport' && routeStops([i]).length)
+    return to ? { ...way, address: to.address, lat: to.lat, lng: to.lng } : way
+  }
+  for (const saved of items) {
+    if (saved.plan !== 'A' || !saved.day) continue
+    const item = placed(saved) as Item & { day: string }
     const flight = flightOf.get(item.id)
     if (flight) {
       const out = departs(flight)

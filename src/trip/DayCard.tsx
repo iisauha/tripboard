@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../Icon'
 import { DayMap } from '../maps/DayMap'
-import { DayRoute } from '../maps/DayRoute'
-import { routeStops } from '../maps/routes'
+import { dayRoute } from '../maps/dayRoute.ts'
+import { RouteRow } from '../maps/RouteRow'
 import type { Flight, OptionGroup } from '../supabase'
 import { longDay, longWeekday, today } from '../time'
 import { useRows } from '../tools/live'
@@ -65,17 +65,17 @@ export function DayCard({ view }: { view: TripView }) {
       <DayPages ref={pager} days={days} day={day} onDay={show}>{(id) => {
         const d = schedule.find((x) => x.day === id)!
         const planA = sortDay(items.filter((i) => i.day === id && i.plan === 'A' && !isTravel(i)))
-        const places = planA.filter((i) => i.kind !== 'flight' && i.kind !== 'note')
+        const route = dayRoute(d)
         const open = mapOf === id
         return <>
           <DayHeading day={id} number={tripDays.indexOf(id) + 1} view={view}
-            map={routeStops(places).length ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
+            map={route.stops.some((s) => !s.airport) ? { open, toggle: () => { setMapOf(open ? null : id); pager.current?.toTop() } } : undefined} />
           {open && <div className="daymapbox">
-            <Boundary message="The map couldn't load. The route links still work."><DayMap items={places} /></Boundary>
-            <DayRoute items={places} />
+            <Boundary message="The map couldn't load. The day's route still works."><DayMap stops={route.stops} /></Boundary>
             <Reorder day={id} items={planA} view={view} />
           </div>}
           <ScheduleDay day={d} now={moment.now} view={view} onRide={setRide} />
+          <RouteRow route={route} />
           {canEdit && tripDays.includes(id) && <button className="addtoday" aria-label={`Add to ${longDay(id)}`} onClick={() => { show(id); view.open({ sheet: 'add' }) }}>
             <span className="badge"><Icon name="plus" /></span>Add to {longWeekday(id)}</button>}
         </>

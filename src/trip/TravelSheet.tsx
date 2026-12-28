@@ -25,7 +25,7 @@ export function TravelSheet({ view, item, to, onClose }: { view: TripView; item?
   const day = item?.day ?? to?.day ?? view.day
   const { items, flights, cities, canEdit } = view
   const plan = useMemo(() => buildSchedule({ days: [day], items, flights, cities }).find((d) => d.day === day)!, [day, items, flights, cities])
-  return own || event ? <Saved key={day} view={view} item={(own ?? event)!} own={Boolean(own)} plan={plan} onClose={onClose} />
+  return own || event ? <Saved key={day} view={view} item={own ? plan.entries.flatMap((e) => (e.type === 'item' && e.item.id === own.id ? [e.item] : []))[0] ?? own : event!} own={Boolean(own)} plan={plan} onClose={onClose} />
     : canEdit && !item && !to ? <New view={view} plan={plan} onClose={onClose} /> : null
 }
 

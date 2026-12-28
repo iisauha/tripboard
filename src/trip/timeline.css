@@ -34,8 +34,9 @@
 .timeline { list-style: none; }
 .timeline > li, .dayhead + .empty { border-top: 1px solid var(--line); }
 .stop { display: flex; align-items: center; }
-.stophead { flex: 1; min-width: 0; display: flex; justify-content: flex-start; align-items: center; gap: .875rem; height: calc(var(--row) - 1px); padding: 0; background: none; border-radius: .5rem; text-align: left; font-size: 1.0625rem; font-weight: 500; }
+.stophead { flex: 1; min-width: 0; width: 100%; display: flex; justify-content: flex-start; align-items: center; gap: .875rem; height: calc(var(--row) - 1px); padding: 0; background: none; border-radius: .5rem; text-align: left; font-size: 1.0625rem; font-weight: 500; }
 .stophead .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stophead .name > * { display: block; overflow: hidden; text-overflow: ellipsis; }
 .stophead.done .name { text-decoration: line-through; color: var(--quiet); }
 .stophead .when { max-width: 50%; white-space: nowrap; }
 .when.good { color: var(--good); font-weight: 500; }

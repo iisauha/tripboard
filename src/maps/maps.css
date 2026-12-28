@@ -8,16 +8,17 @@
 .maphint { color: var(--quiet); font-size: .8125rem; line-height: 1.4; padding: .5rem 0 0; text-wrap: pretty; }
 
 /* A row of choices where one is on. */
-.modes, .choices { display: flex; gap: .125rem; padding: .1875rem; border-radius: .875rem; background: var(--field); }
-.modes { margin-top: 1rem; }
-.modes button, .choices button { flex: 1; min-height: 2.5rem; padding-inline: .25rem; border-radius: .6875rem; background: none; color: var(--quiet); font-size: .9375rem; }
-.modes [aria-pressed=true], .choices [aria-pressed=true], .modes [aria-pressed=true]:hover, .choices [aria-pressed=true]:hover { background: #fff !important; color: var(--ink); box-shadow: 0 1px 4px rgb(20 32 34 / .18); }
-.routelinks { padding-top: .5rem; }
-.routelinks li + li { border-top: 1px solid var(--line); }
-.routelinks a { display: flex; align-items: center; gap: .75rem; min-height: var(--row); padding: .5rem 0; text-decoration: none; }
-.routelinks b { font-weight: 600; }
-.routelinks svg:first-child { color: var(--blue); }
-.routelinks svg:last-child { color: #a3adb0; }
+.choices { display: flex; gap: .125rem; padding: .1875rem; border-radius: .875rem; background: var(--field); }
+.choices button { flex: 1; min-height: 2.5rem; padding-inline: .25rem; border-radius: .6875rem; background: none; color: var(--quiet); font-size: .9375rem; }
+.choices [aria-pressed=true], .choices [aria-pressed=true]:hover { background: #fff !important; color: var(--ink); box-shadow: 0 1px 4px rgb(20 32 34 / .18); }
+/* The whole day's route: the last row of a day, shaped like an event. */
+.routerow { border-top: 1px solid var(--line); border-radius: 0; color: inherit; text-decoration: none; }
+.routerow:hover { text-decoration: none; }
+.routerow .when, .routeparts .when { display: flex; align-items: center; gap: .25rem; color: var(--blue); font-weight: 500; }
+.routerow .when svg, .routeparts .when svg { width: 1.25rem; height: 1.25rem; }
+.routeparts a { color: inherit; text-decoration: none; }
+.button.openall { display: flex; min-height: 3rem; }
+.routeparts .slot { flex: none; width: 2.25rem; text-align: center; color: var(--quiet); }
 
 .placepicker { display: grid; gap: .25rem; font-size: .8125rem; line-height: 1.3; }
 .placepicker > label { color: var(--quiet); }
