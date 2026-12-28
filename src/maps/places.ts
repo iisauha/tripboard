@@ -41,6 +41,16 @@ async function get(url: string, signal: AbortSignal): Promise<unknown> {
   return res.json()
 }
 
+// Both services ask for at most one question a second, whichever screen is asking.
+const GAP = 1100
+let free = 0
+async function turn(signal: AbortSignal) {
+  const wait = free - Date.now()
+  free = Math.max(free, Date.now()) + GAP
+  if (wait > 0) await new Promise((done) => setTimeout(done, wait))
+  signal.throwIfAborted()
+}
+
 export async function searchPlaces(text: string, near: Near, signal: AbortSignal) {
   const q = text.trim()
   // Checked here too, so no screen can send one, such as the day map with a saved address.
@@ -51,6 +61,7 @@ export async function searchPlaces(text: string, near: Near, signal: AbortSignal
   const key = `${q}|${lat}|${lng}`
   const known = seen.get(key)
   if (known) return known
+  await turn(signal)
 
   const photon = new URLSearchParams({ q, limit: '6', lang: 'en' })
   const nominatim = new URLSearchParams({ q, limit: '6', format: 'jsonv2', 'accept-language': 'en' })

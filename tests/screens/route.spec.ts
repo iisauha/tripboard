@@ -43,7 +43,7 @@ test('a long day says how it opens and loses no stop', async ({ page, isMobile }
 })
 
 test('the link carries addresses, and the open map looks up the stops that only have one', async ({ page }) => {
-  await fake(page, { items: [
+  const db = await fake(page, { items: [
     item({ title: 'Check in', start_time: '09:00:00', address: '12 Example St, Sampletown', lat: 41, lng: 2 }),
     item({ title: 'Lunch @ Sample Cafe', start_time: '10:00:00', address: 'Old Quarter, Sampletown' }),
     item({ title: 'Museum', start_time: '11:00:00', address: '9 Lost St, Sampletown' })] })
@@ -60,4 +60,11 @@ test('the link carries addresses, and the open map looks up the stops that only 
   await page.getByRole('button', { name: /map/i }).first().click()
   await expect(page.locator('.maphint')).toHaveText(/^Not on the map: 3\. Museum\./)
   expect(asked).toEqual(['Sample Cafe, Old Quarter, Sampletown', '9 Lost St, Sampletown'])
+
+  // Found once, saved on the event, and not asked again after a fresh start.
+  await expect.poll(() => db.tables.items!.map((i) => i.lat)).toEqual([41, 41.01, null])
+  await page.reload()
+  await page.getByRole('button', { name: /map/i }).first().click()
+  await expect(page.locator('.maphint')).toHaveText(/^Not on the map: 3\. Museum\./)
+  expect(asked.slice(2)).toEqual(['9 Lost St, Sampletown'])
 })
