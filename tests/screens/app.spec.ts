@@ -538,11 +538,11 @@ test('a ride from the airport asks three things, and Google Maps gets the real p
   const day = shownDay(page)
   await day.getByRole('button', { name: /Getting from LIS/ }).click()
   const [how, to] = ['How', 'Where to'].map((name) => sheet(page).getByRole('combobox', { name, exact: true })) as [Locator, Locator]
-  await expect(how.locator('option:checked')).toHaveText('Taxi or Uber')
+  await expect(how.locator('option:checked')).toHaveText('Taxi/Uber')
   await expect(sheet(page).getByRole('combobox')).toHaveCount(3)
   // The stay has no address yet, so nothing vague goes to Google.
-  await sheet(page).getByRole('button', { name: 'Add taxi' }).click()
-  await expect(sheet(page).getByRole('heading', { name: 'Taxi to Sample flat' })).toBeVisible()
+  await sheet(page).getByRole('button', { name: 'Add Taxi/Uber' }).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to Sample flat' })).toBeVisible()
   await expect(sheet(page).getByRole('link', { name: /Google Maps/ })).toHaveCount(0)
   await expect(sheet(page).getByRole('button', { name: 'Add address to Sample flat' })).toBeVisible()
 
@@ -552,13 +552,17 @@ test('a ride from the airport asks three things, and Google Maps gets the real p
   await how.selectOption('transit')
   const link = sheet(page).getByRole('link', { name: 'Open Google Maps' })
   await expect(link).toHaveAttribute('href', /origin=LIS\+airport&destination=38.7%2C-9.1&travelmode=transit/)
-  await sheet(page).getByRole('combobox', { name: 'Leave' }).selectOption('30 min after landing')
-  await expect(sheet(page)).toContainText('Out around 10:30 AM')
+  // The length starts as a guess from the distance, and moves the arrival.
+  const time = sheet(page).getByRole('combobox', { name: 'Est. travel time' })
+  await expect(time.locator('option:checked')).toHaveText(/min$/)
+  await time.selectOption('45 min')
+  await expect(sheet(page)).toContainText('Out around 11:00 AM, there around 11:45 AM')
   await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('10:30 AM')
+  await expect(day.getByRole('button', { name: /Transit to Other flat/ })).toContainText('11:00 AM')
   await expect(day.getByRole('button', { name: /Getting from LIS/ })).toHaveCount(0)
   // The taxi is kept for whoever goes back to it.
   expect(db.tables.items!.filter((i) => i.option_group_id)).toHaveLength(2)
+  expect(db.tables.items!.find((i) => i.travel_mode === 'transit')).toMatchObject({ travel_minutes: 45 })
 
   await day.getByRole('button', { name: /Transit to/ }).click()
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
@@ -574,7 +578,7 @@ test('the way to an event is a row of its own, and minutes from another way are 
   const saved = () => db.tables.items!.find((i) => i.id === museum.id)
   await shownDay(page).getByRole('button', { name: 'Walk to Museum' }).click()
   await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('taxi')
-  await expect(sheet(page).getByRole('heading', { name: 'Taxi to Museum' })).toBeVisible()
+  await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber to Museum' })).toBeVisible()
   await expect(sheet(page).getByRole('link', { name: 'Open Google Maps' })).toHaveAttribute('href', /origin=38.71%2C-9.12&destination=38.7%2C-9.1&travelmode=driving/)
   expect(saved()).toMatchObject({ travel_mode: 'taxi', travel_minutes: null })
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
@@ -624,9 +628,9 @@ test('walking back somewhere is an entry that follows its event', async ({ page 
 
   await shownDay(page).getByRole('button', { name: 'Walk back to Sample flat' }).click()
   await sheet(page).getByRole('combobox', { name: 'How' }).selectOption('taxi')
-  await expect(sheet(page).getByRole('heading', { name: 'Taxi back to Sample flat' })).toBeVisible()
+  await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber back to Sample flat' })).toBeVisible()
   await sheet(page).getByRole('combobox', { name: 'Where to' }).selectOption('Show, earlier today')
-  await expect(sheet(page).getByRole('heading', { name: 'Taxi back to Show' })).toBeVisible()
+  await expect(sheet(page).getByRole('heading', { name: 'Taxi/Uber back to Show' })).toBeVisible()
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
   await sheet(page).getByRole('button', { name: 'Really delete?' }).click()
   await expect.poll(rows).toEqual(['Museum', 'Show', 'Dinner'])

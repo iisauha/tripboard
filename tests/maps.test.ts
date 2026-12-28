@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { looksLikeLink, parseLink, parsePosition } from '../src/maps/links.ts'
 import { findStop, fromNominatim, fromPhoton, searchPlaces } from '../src/maps/places.ts'
-import { directionsUrl, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, type Stop } from '../src/maps/routes.ts'
+import { directionsUrl, hasHouseNumber, legEstimate, placeText, routeParts, routeStops, travelMinutes, type Stop } from '../src/maps/routes.ts'
 
 const stop = (title: string, lat: number | null, lng: number | null, more: Partial<Stop> = {}): Stop => ({ title, address: null, lat, lng, ...more })
 const line = (n: number, more: Partial<Stop> = {}) => Array.from({ length: n }, (_, i) => stop(`S${i + 1}`, 10 + i / 100, 20, more))
@@ -172,4 +172,12 @@ test('place searches keep a second apart, and a cancelled one is never sent', as
   await Promise.all([cancelled, searchPlaces('gap 1', undefined, on), searchPlaces('gap 2', undefined, on)])
   assert.equal(at.length, 2)
   assert.ok(at[1]! - at[0]! >= 1000)
+})
+
+test('a travel time is guessed from the distance, and only with both places known', () => {
+  const airport = { title: 'BCN', address: null, lat: 41.2971, lng: 2.0785 }, center = { title: 'Center', address: null, lat: 41.39, lng: 2.165 }
+  assert.equal(travelMinutes(airport, center, 'taxi'), 25)
+  assert.ok(travelMinutes(airport, center, 'transit')! > 25)
+  assert.equal(travelMinutes(center, center, 'taxi'), 5)
+  assert.equal(travelMinutes(airport, { title: 'Hotel', address: 'Street 1' }, 'taxi'), null)
 })
