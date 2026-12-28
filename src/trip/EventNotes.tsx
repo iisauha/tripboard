@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Actions, Pick } from '../Form'
-import { Icon } from '../Icon'
+import { Actions, Line, Pick } from '../Form'
 import { Sheet } from '../Sheet'
 import { supabase, type Item } from '../supabase'
 import type { Doc } from '../tools/DocumentsCard'
 import { noteTitle, seenBy, type Visibility } from '../tools/DocumentSheets'
 import { useSave } from '../tools/live'
+import { firstLine } from './details'
 import type { TripView } from './view'
 
-// What people wrote about one event, in full, in its own section: tap it to write. A note is a
-// `documents` row, so it can be private. Older ones are saved on the event itself.
-// Without `add` the section shows only when something is written.
+// What people wrote about one event, one row each, for inside `Lines`. A tap opens it to read and write.
+// A note is a `documents` row, so it can be private. Older ones are saved on the event itself.
+// Without `add` there is a row only when something is written.
 type Note = { key: string; text: string; doc?: Doc; canEdit: boolean }
 
 export function EventNotes({ item, view, add = false }: { item: Item; view: TripView; add?: boolean }) {
@@ -25,15 +25,13 @@ export function EventNotes({ item, view, add = false }: { item: Item; view: Trip
   if (!notes.length && !canAdd) return null
   const current = notes.find((n) => n.key === open)
   const close = () => setOpen(null)
-  return (
-    <section className="attached eventnotes">
-      <h3>Notes</h3>
-      {notes.map((n) => <button type="button" key={n.key} onClick={() => setOpen(n.key)}>
-        <span>{n.text}</span>{n.doc?.visibility === 'private' && <small>Only you</small>}</button>)}
-      {canAdd && <button type="button" className="blank" onClick={() => setOpen('new')}><span>Add notes</span><Icon name="edit" /></button>}
-      {(current || (open === 'new' && canAdd)) && createPortal(<Write key={open} item={item} view={view} note={current} onClose={close} />, document.body)}
-    </section>
-  )
+  // Nearly always there is one. Several need telling apart.
+  const several = notes.length + Number(canAdd) > 1
+  return <>
+    {notes.map((n) => <Line key={n.key} icon="note" title={several ? `Notes: ${firstLine(n.text) ?? ''}` : 'Notes'} value={n.doc?.visibility === 'private' && 'Only you'} onClick={() => setOpen(n.key)} />)}
+    {canAdd && <Line icon="note" title={several ? 'Your notes' : 'Notes'} value="Add" onClick={() => setOpen('new')} />}
+    {(current || (open === 'new' && canAdd)) && createPortal(<Write key={open} item={item} view={view} note={current} onClose={close} />, document.body)}
+  </>
 }
 
 function Write({ item, view, note, onClose }: { item: Item; view: TripView; note?: Note; onClose: () => void }) {

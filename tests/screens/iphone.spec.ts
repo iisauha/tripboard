@@ -250,7 +250,7 @@ test('every event is one row of the same height, shown once, and opens on tap', 
 
   await page.getByRole('button', { name: /^Basílica/ }).click()
   const sheet = page.getByRole('dialog')
-  for (const text of [/4:45 PM to 6:15 PM/, /^Meet the guide/, 'tickets.example.org']) await expect(sheet.getByText(text)).toBeVisible()
+  for (const text of [/4:45 PM to 6:15 PM/, /^Notes$/, 'tickets.example.org']) await expect(sheet.getByText(text)).toBeVisible()
   // What it costs is in Costs, and nothing asks to book it.
   await expect(sheet.getByText(/129|book/i)).toHaveCount(0)
 })

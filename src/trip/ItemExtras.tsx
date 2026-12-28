@@ -8,16 +8,16 @@ import { linkName, linksOf } from './links'
 import type { TripView } from './view'
 
 // What was added to an event: its links, then its notes, then its files last. `before` and
-// `children` are more rows around the links. `addNotes` offers the notes section while it is empty.
+// `children` are more rows around them. `addNotes` keeps a row for notes while there are none.
 export function ItemLines({ item, view, before, children, addNotes }: { item: Item; view: TripView; before?: ReactNode; children?: ReactNode; addNotes?: boolean }) {
   return <>
     <Lines>
       {before}
       <AttachmentRows itemId={item.id} view={view} />
       {linksOf(item).map((u) => <Line key={u} icon="link" title={linkName(u)} href={u} />)}
+      <EventNotes item={item} view={view} add={addNotes} />
       {children}
     </Lines>
-    <EventNotes item={item} view={view} add={addNotes} />
     <AttachedFiles itemId={item.id} view={view} />
   </>
 }

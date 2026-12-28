@@ -32,7 +32,7 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
   await page.getByRole('button', { name: 'Swap anyway' }).click()
   await expect(sheet(page)).toHaveCount(1)
   await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Tapas around the corner')
-  await expect(sheet(page)).not.toContainText('Table by the window')
+  await expect(sheet(page).getByRole('button', { name: 'Notes Add', exact: true })).toBeVisible()
   expect(db.tables.items!.filter((i) => i.option_group_id === 'g' && i.day).map((i) => i.title)).toEqual(['Tapas around the corner'])
 
   // The new one has no booking, so going back takes a single tap.
@@ -41,7 +41,7 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
   await page.getByRole('button', { name: 'Use Dinner by the harbor' }).click()
   await expect(sheet(page)).toHaveCount(1)
   await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Dinner by the harbor')
-  await expect(sheet(page)).toContainText('Table by the window')
+  await expect(sheet(page).getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
   await sheet(page).getByRole('button', { name: 'Close' }).click()
   await expect(row(page, 'Dinner by the harbor')).toBeVisible()
   await expect(row(page, 'Fly to')).toHaveCount(1)
