@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { PlacePicker, type Picked } from './maps/PlacePicker'
 import { hasPosition } from './maps/routes'
 import { Icon } from './Icon'
@@ -111,6 +111,13 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
     onSaved()
   }
 
+  // On a phone the return key puts the keyboard away. Saving takes a tap on Save.
+  function done(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || !matchMedia('(pointer: coarse)').matches) return
+    e.preventDefault()
+    e.target.blur()
+  }
+
   // The few fields each type needs sit in view. Where one shows depends on the type, but
   // every field is always in the form, so a folded one is never lost on save.
   const timed = !stay && type !== 'note'
@@ -124,7 +131,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
 
   return (
     <Sheet title={item ? item.title : `Add ${names[type] ?? 'to the trip'}`} onClose={onClose}>
-      <form onSubmit={(e) => void save(e)}>
+      <form onSubmit={(e) => void save(e)} onKeyDown={done}>
         <fieldset disabled={!canEdit || busy}>
           {!item && typePicker}
           {canEdit && !isFlight ? <PlacePicker near={items.filter((i) => i.day === day).find(hasPosition) ?? items.find(hasPosition)} name={{ value: title, onChange: setTitle }} onPick={pick} />
@@ -146,7 +153,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             {!isFlight && placeable && <label className="wide" key={`${day}${plan}`}>Comes after<select name="after" defaultValue={currentAfter()}>
               <option value="">First thing</option>
               {others.map((i) => <option key={i.id} value={i.id}>{i.start_time ? `${clock(i.start_time)} ` : ''}{i.title}</option>)}</select></label>}
-            <label className="wide">Address<input name="address" maxLength={300} value={address}
+            <label className="wide">Address<input name="address" maxLength={300} autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" value={address}
               onChange={(e) => { setAddress(e.target.value); setSpot({ lat: null, lng: null }) }} /></label>
             {type !== 'note' && notes}
 
@@ -158,7 +165,7 @@ export function ItemForm({ view, trip, items, days, item, kind, day: openDay, ca
             <label>Currency<input name="currency" pattern="[A-Za-z]{3}" title="Three letters, such as EUR" required defaultValue={item?.currency ?? trip.home_currency} /></label>
             <label className="wide check"><input type="checkbox" name="estimated" defaultChecked={item?.cost_estimated} />The cost is a rough guess</label>
             <div className="wide linklist">
-              {links.map((l, n) => <label key={n}>{n ? `Link ${n + 1}` : 'Link'}<input inputMode="url" maxLength={1990} pattern="\S+" title="A web address without spaces"
+              {links.map((l, n) => <label key={n}>{n ? `Link ${n + 1}` : 'Link'}<input inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" maxLength={1990} pattern="\S+" title="A web address without spaces"
                 value={l} onChange={(e) => setLinks(links.map((x, m) => (m === n ? e.target.value : x)))} /></label>)}
               {canEdit && links.at(-1) && links.length < MAX_LINKS && <button type="button" className="more" onClick={() => setLinks([...links, ''])}>Add another link</button>}
             </div>
