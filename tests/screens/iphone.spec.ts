@@ -289,9 +289,12 @@ for (const [name, width, height, bottom] of [['iPhone Pro Max', 440, 894, 34], [
     await page.evaluate((px) => document.documentElement.style.setProperty('--bottom', px), `${bottom}px`)
     await page.getByRole('button', { name: /Casa Azul/ }).first().click()
     const sheet = page.getByRole('dialog')
-    await expect(sheet.getByRole('listitem')).toHaveCount(6)
+    await expect(sheet.getByRole('listitem')).toHaveCount(7)
     const seen = await sheet.evaluate((e) => ({ over: e.scrollHeight - e.clientHeight, share: e.clientHeight / innerHeight,
       taps: Math.min(...[...e.querySelectorAll('.lines button, .lines a, .bits button, .actions > *')].map((b) => b.getBoundingClientRect().height)) }))
+    // Rows are all as tall, whether or not they can be tapped. Only the smallest phone has no room for that.
+    const rows = await sheet.locator('.lines > li > *').evaluateAll((all) => all.filter((r) => innerHeight > 700 || r.tagName !== 'DIV' || r.querySelector('select')).map((r) => r.getBoundingClientRect().height))
+    expect(Math.max(...rows) - Math.min(...rows), 'one row height').toBeLessThan(1)
     expect(seen.over, 'nothing to scroll').toBeLessThanOrEqual(0)
     expect(seen.share).toBeLessThanOrEqual(.751)
     expect(seen.taps, 'easy to tap').toBeGreaterThanOrEqual(43.9)

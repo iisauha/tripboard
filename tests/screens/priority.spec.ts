@@ -12,7 +12,7 @@ test('an event is marked must-do or optional from its popup, and cleared again',
   const height = (await fort.boundingBox())!.height
   expect(await shade(fort)).toBe(WHITE)
   await page.getByRole('button', { name: 'Old fort' }).click()
-  const pick = page.getByRole('dialog').getByRole('combobox', { name: 'Must-do or optional' })
+  const pick = page.getByRole('dialog').getByRole('combobox', { name: 'Priority' })
   const shades = new Set<string>()
   for (const [value, word] of [['must', 'Must-do'], ['optional', 'Optional']] as const) {
     await pick.selectOption(value)
@@ -42,7 +42,7 @@ test('every row of a marked stay and flight has its color, and other rows stay w
   await expect(row(page, 'Check in at Harbor hotel')).toHaveAttribute('data-priority', 'optional')
   await expect(row(page, 'Old fort')).not.toHaveAttribute('data-priority')
   await page.getByRole('button', { name: /Land in Lisbon/ }).click()
-  await expect(page.getByRole('combobox', { name: 'Must-do or optional' })).toHaveValue('must')
+  await expect(page.getByRole('combobox', { name: 'Priority' })).toHaveValue('must')
 })
 
 test('words stay readable on both colors', async ({ page }) => {
@@ -61,7 +61,7 @@ test('a mark that could not be saved goes away and says so', async ({ page }) =>
   const db = await fake(page, { items: [item({ title: 'Old fort' })] })
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: 'Old fort' }).click()
-  const pick = page.getByRole('combobox', { name: 'Must-do or optional' })
+  const pick = page.getByRole('combobox', { name: 'Priority' })
   await expect(pick).toBeVisible()
   db.broken = true
   await pick.selectOption('must')
