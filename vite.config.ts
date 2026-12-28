@@ -45,7 +45,7 @@ function pagesFallback(): Plugin {
   }
 }
 
-// Fonts and image decoders that PDF.js fetches only when a PDF needs them. Used for printing.
+// Fonts and image decoders that PDF.js fetches only when a PDF needs them. Used for the PDF of saved documents.
 function pdfParts(): Plugin {
   let dist = ''
   return {
