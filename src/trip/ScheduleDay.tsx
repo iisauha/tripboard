@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { airport } from '../airports'
 import { Icon } from '../Icon'
 import { citiesOn } from '../places/cities'
@@ -8,6 +8,8 @@ import { clock, clockIn, longDay, shortDay, weekdayOf } from '../time'
 import { useSave } from '../tools/live'
 import { flightTrouble } from './FlightCard'
 import { backupNote } from './backups'
+import { ForkRow } from './Fork'
+import { forkSpots, type Fork } from './forks'
 import type { Hint } from './gaps'
 import { curb, departs, lands, rideTitle, wayTo, type Day, type End, type Entry } from './schedule'
 import { EventRow, length, price, travelTo, type Row, type Way } from './Timeline'
@@ -71,21 +73,25 @@ function rowOf(e: Entry, way: Way, items: Item[]): Row {
   }
 }
 
-export function ScheduleDay({ day: d, items, moment, onRide, onEvent }: {
-  day: Day; items: Item[]; moment: { now?: string; next?: string }; onRide: OpenRide; onEvent: (key: string) => void
+export function ScheduleDay({ day: d, items, forks, moment, onRide, onEvent, onFork }: {
+  day: Day; items: Item[]; forks: Fork[]; onFork: (id: string) => void; moment: { now?: string; next?: string }; onRide: OpenRide; onEvent: (key: string) => void
 }) {
-  if (!d.entries.length && !d.planB.length) return <p className="empty">Nothing planned yet.</p>
+  const spots = forkSpots(d, forks)
+  const split = (key: string) => spots.get(key)?.map((f) => <li key={f.id}><ForkRow fork={f} onOpen={() => onFork(f.id)} /></li>)
+  // Saved for the whole day before forks existed.
+  const spare = d.planB.filter((i) => !forks.some((f) => f.id === i.fork_id))
+  if (!d.entries.length && !spare.length && !spots.size) return <p className="empty">Nothing planned yet.</p>
   // Every row opens the event it belongs to, so a landing opens its flight.
   const open = (e: Entry) => e.type === 'ride' ? onRide(e) : e.type === 'item' && e.ride ? onRide(e.ride) : onEvent(e.type === 'land' ? e.flight.item_id : e.type === 'layover' ? e.to.item_id : e.item.id)
   return (
     <>
-      {d.entries.length > 0 && <ol className="timeline">{d.entries.map((e) => {
+      {(d.entries.length > 0 || spots.size > 0) && <ol className="timeline">{d.entries.map((e) => {
         const at = e.key === moment.now ? 'now' : e.key === moment.next ? 'next' : undefined
-        return <li key={e.key} data-moment={at}><EventRow row={rowOf(e, wayTo(d, e.key), items)} onOpen={() => open(e)}
-          mark={at && <small className={`moment ${at}`}>{at === 'now' ? 'Now' : 'Next'}</small>} /></li>
-      })}</ol>}
-      {d.planB.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{d.planB.map((i) => <li key={i.id}><EventRow row={stopRow(i, wayTo(d, i.id))} onOpen={() => onEvent(i.id)} /></li>)}</ol></>}
+        return <Fragment key={e.key}>{split(e.key)}<li data-moment={at} className={e.type === 'item' && forks.some((f) => f.id === e.item.fork_id) ? 'inplan' : undefined}><EventRow row={rowOf(e, wayTo(d, e.key), items)} onOpen={() => open(e)}
+          mark={at && <small className={`moment ${at}`}>{at === 'now' ? 'Now' : 'Next'}</small>} /></li></Fragment>
+      })}{split('')}</ol>}
+      {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
+        <ol className="timeline">{spare.map((i) => <li key={i.id}><EventRow row={stopRow(i, wayTo(d, i.id))} onOpen={() => onEvent(i.id)} /></li>)}</ol></>}
     </>
   )
 }

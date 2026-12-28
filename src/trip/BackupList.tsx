@@ -1,30 +1,40 @@
 import { useState, type FormEvent } from 'react'
+import { Actions, Ask, Line, Lines, Pick, TextButton, TextPill } from '../Form'
 import { Badge, Icon } from '../Icon'
 import { PlacePicker, type Picked } from '../maps/PlacePicker'
 import { hasPosition } from '../maps/routes'
 import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup } from '../supabase'
-import { clock, shortDay } from '../time'
-import { asLink, field, nameOf, useRows, useSave } from '../tools/live'
+import { shortDay } from '../time'
+import { nameOf, useRows, useSave } from '../tools/live'
 import { about, backupsOf, isHeld, type Choice } from './backups'
+import { NewFork } from './Fork'
+import { replaceable } from './forks'
+import { heldWhy } from './held'
 import { sortDay } from './order'
 import { isRide } from './schedule'
 import type { TripView } from './view'
 import './backups.css'
 
-const REASONS = ["If it's full", 'If tired', 'If it rains', 'If it costs too much']
+const REASONS = ["If it's full", "If we're tired", 'If it rains', 'If it costs too much']
 const CANT_SWAP = "Couldn't swap. Check your connection and try again."
 const swapIn = (id: string) => supabase.rpc('swap_backup', { p_item: id })
 
-// An event's backups, inside its details. Swapping puts one on the itinerary and keeps
-// the event as a backup, so the same button brings it back.
-export function Backups({ event, view, onSwapped }: { event: Item; view: TripView; onSwapped: (now: Item) => void }) {
+export const HeldWarning = ({ why, what, busy, go, onGo, stay, onStay }: { why: string; what: string; busy: boolean; go: string; onGo: () => void; stay: string; onStay: () => void }) => (
+  <div className="swapask" role="alert">
+    <p><b>{why}</b> {what} doesn't cancel it. If you won't go, cancel it with them yourself.</p>
+    <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onGo}>{go}</button>
+      <button type="button" disabled={busy} onClick={onStay}>{stay}</button></div>
+  </div>
+)
+
+// An event's backups, and the way to a plan B for more than this one event. Using one puts it
+// on the itinerary and keeps the event as a backup, so the same button brings it back.
+export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { event: Item; view: TripView; onSwapped: (now: Item) => void; onFork: (id: string) => void; onClose: () => void }) {
   const { busy, error, save } = useSave()
-  const [adding, setAdding] = useState(false)
+  const [step, setStep] = useState<'add' | 'fork' | ''>('')
   const [asking, setAsking] = useState<{ to: Item; why: string } | null>(null)
   const backups = backupsOf(event, view.items)
-  if (event.kind === 'flight' || isRide(event) || !event.day || event.plan === 'B') return null
-  if (!view.canEdit && !backups.length) return null
 
   async function swap(to: Item) {
     setAsking(null)
@@ -32,35 +42,30 @@ export function Backups({ event, view, onSwapped }: { event: Item; view: TripVie
   }
   // Nothing here cancels a booking, so say so before leaving one behind.
   async function ask(to: Item) {
-    let why = isHeld(event) ? `${event.title} is booked${event.reserved_time ? ` for ${clock(event.reserved_time)}` : ''}.` : ''
-    if (!why) await save(async () => {
-      const { data, error } = await supabase.rpc('trip_reservations', { p_trip: view.trip.id })
-      if (error) why = `Couldn't check whether ${event.title} is booked.`
-      else if ((data as { item_id: string }[]).some((b) => b.item_id === event.id)) why = `${event.title} has a booking.`
-      return { error: null }
-    })
+    let why = ''
+    await save(async () => { why = await heldWhy([event], view.trip.id); return { error: null } })
     if (why) setAsking({ to, why })
     else await swap(to)
   }
 
+  if (step === 'add') return <AddBackup view={view} event={event} onClose={() => setStep('')} onSaved={() => { setStep(''); view.reload() }} />
+  if (step === 'fork') return <NewFork event={event} view={view} onClose={() => setStep('')} onSaved={(id) => { view.reload(); onFork(id) }} />
   return (
-    <section className="bookings backups">
-      <h3>Backups</h3>
-      {backups.length > 0 && <ul className="rows">{backups.map((i) => (
-        <li key={i.id} className="option">
-          <button className="optionname" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>
-            <span className="name"><span>{i.title}</span>{about(i) && <small className={isHeld(i) ? 'held' : undefined}>{about(i)}</small>}</span></button>
-          {view.canEdit && <button disabled={busy || (i.kind === 'lodging') !== (event.kind === 'lodging')} aria-label={`Swap in ${i.title}`} onClick={() => void ask(i)}>Swap in</button>}
-        </li>))}</ul>}
-      {asking && <div className="swapask" role="alert">
-        <p><b>{asking.why}</b> Swapping doesn't cancel it. If you won't go, cancel it with them yourself.</p>
-        <div className="actions"><button className="primary" disabled={busy} onClick={() => void swap(asking.to)}>Swap anyway</button>
-          <button disabled={busy} onClick={() => setAsking(null)}>Don't swap</button></div>
-      </div>}
+    <Sheet title="Backups" onClose={onClose}>
+      <p className="lead">In case {event.title} doesn't work out.</p>
+      <ul className="lines">{backups.map((i) => (
+        <li key={i.id}><div>
+          <button type="button" className="spare" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}><Badge name={i.kind} />
+            <span className="name">{i.title}{about(i) && <small className={isHeld(i) ? 'held' : undefined}>{about(i)}</small>}</span></button>
+          {view.canEdit && <button type="button" className="use" disabled={busy || (i.kind === 'lodging') !== (event.kind === 'lodging')} aria-label={`Use ${i.title}`} onClick={() => void ask(i)}>Use this</button>}
+        </div></li>))}</ul>
+      {asking && <HeldWarning why={asking.why} what="Swapping" busy={busy} go="Swap anyway" onGo={() => void swap(asking.to)} stay="Don't swap" onStay={() => setAsking(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
-      {adding ? <AddBackup view={view} event={event} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); view.reload() }} />
-        : view.canEdit && !asking && <button className="more" onClick={() => setAdding(true)}>Add a backup</button>}
-    </section>
+      {view.canEdit && !asking && <TextButton onClick={() => setStep('add')}>Add a backup</TextButton>}
+      {(event.fork_id || (view.canEdit && replaceable(event, view.items).length > 0)) && !asking && <Lines>
+        <Line icon="fork" title={event.fork_id ? 'Plan A and plan B' : 'Plan B from here'} note={event.fork_id ? 'For this part of the day' : 'Change more than this one event'}
+          onClick={() => (event.fork_id ? onFork(event.fork_id) : setStep('fork'))} /></Lines>}
+    </Sheet>
   )
 }
 
@@ -72,12 +77,11 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
   const [reason, setReason] = useState('')
   const [place, setPlace] = useState<Picked>({})
   const stay = event ? event.kind === 'lodging' : false
-  const free = view.items.filter((i) => !i.option_group_id && i.id !== event?.id && i.kind !== 'flight' && (i.kind === 'lodging') === stay && (!i.day || (i.plan === 'B' && i.day === event?.day)))
+  const free = view.items.filter((i) => !i.option_group_id && !i.fork_id && i.id !== event?.id && i.kind !== 'flight' && (i.kind === 'lodging') === stay && (!i.day || (i.plan === 'B' && i.day === event?.day)))
   const near = event && hasPosition(event) ? event : view.items.find(hasPosition)
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    const link = field(new FormData(e.currentTarget), 'url')
     if (await save(async () => {
       const made = event ? await supabase.rpc('backup_group', { p_item: event.id }) : { data: group!.id, error: null }
       if (made.error) return made
@@ -85,39 +89,42 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
       if (saved) return supabase.from('items').update({ ...about, day: null, plan: 'A' }).eq('id', saved)
       return supabase.from('items').insert({
         ...about, day: null, trip_id: view.trip.id, kind: event?.kind ?? view.items.find((i) => i.option_group_id === group!.id)?.kind ?? 'activity', city_id: event?.city_id ?? null, title: title.trim(),
-        address: place.address?.slice(0, 300) ?? null, lat: place.lat ?? null, lng: place.lng ?? null, url: link ? asLink(link) : place.url ?? null,
+        address: place.address?.slice(0, 300) ?? null, lat: place.lat ?? null, lng: place.lng ?? null, url: place.url ?? null,
       })
     })) onSaved()
   }
   return (
-    <form onSubmit={(e) => void submit(e)}>
-      <fieldset disabled={busy}>
-        {free.length > 0 && <label className="wide">Which place<select value={saved} onChange={(e) => setSaved(e.target.value)}>
-          <option value="">Somewhere new</option>{free.map((i) => <option key={i.id} value={i.id}>{i.title}</option>)}</select></label>}
-        {!saved && <>
-          <PlacePicker near={near} onPick={(p) => { setPlace((old) => ({ ...old, ...p })); if (p.title && !title.trim()) setTitle(p.title.slice(0, 200)) }} />
-          <label className="wide">Name<input required maxLength={200} pattern=".*\S.*" title="A name" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label className="wide">Link<input name="url" inputMode="url" maxLength={1990} pattern="\S+" title="A web address without spaces" /></label></>}
-        <ReasonField value={reason} onChange={setReason} />
-      </fieldset>
-      {error && <p role="alert" className="error">{error}</p>}
-      <div className="actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Add'}</button><button type="button" disabled={busy} onClick={onClose}>Cancel</button></div>
-    </form>
+    <Sheet title={event ? 'Add a backup' : 'Add an option'} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)}>
+        <fieldset disabled={busy}>
+          {!saved && <PlacePicker near={near} name={{ value: title, onChange: setTitle }} onPick={(p) => setPlace((old) => ({ ...old, ...p }))} />}
+          {free.length > 0 && <Pick label="Or a saved place" value={saved || 'new'} onChange={(v) => setSaved(v === 'new' ? '' : v)}
+            options={[['new', 'None'], ...free.map((i) => [i.id, i.title] as const)]} />}
+          <ReasonPick label="Use it" value={reason} onChange={setReason} />
+        </fieldset>
+        {error && <p role="alert" className="error">{error}</p>}
+        <Actions><button className="primary" disabled={busy}>{busy ? 'Saving…' : event ? 'Save backup' : 'Save option'}</button></Actions>
+      </form>
+    </Sheet>
   )
 }
 
-export const ReasonField = ({ value, onChange }: { value: string; onChange: (reason: string) => void }) => (
-  <div className="wide reason">
-    <label>When to use it<input name="reason" maxLength={80} value={value} onChange={(e) => onChange(e.target.value)} /></label>
-    <div className="reasons">{REASONS.map((r) => <button key={r} type="button" aria-pressed={value === r} onClick={() => onChange(value === r ? '' : r)}>{r}</button>)}</div>
-  </div>
-)
+// When to use a backup or a plan B: one of the usual reasons, or your own words.
+export function ReasonPick({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange: (reason: string) => void }) {
+  const [own, setOwn] = useState<string | null>(null)
+  const list = value && !REASONS.includes(value) ? [...REASONS, value] : REASONS
+  if (own !== null) return <Ask label={label}><TextPill label={label} autoFocus size={16} maxLength={80} placeholder="If the line is long" value={own} disabled={disabled}
+    onChange={(e) => setOwn(e.target.value)} onBlur={() => { onChange(own.trim()); setOwn(null) }}
+    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} /></Ask>
+  return <Pick label={label} value={value || 'any'} disabled={disabled} onChange={(v) => (v === 'own' ? setOwn('') : onChange(v === 'any' ? '' : v))}
+    options={[['any', 'Any time'], ...list.map((r) => [r, r] as const), ['own', 'Something else']]} />
+}
 
 // A saved Plan B item belongs to a day, not an event. Naming its event makes it a backup.
 export function BackupFor({ item, view, onDone }: { item: Item; view: TripView; onDone: () => void }) {
   const { busy, error, save } = useSave()
   const events = sortDay(view.items.filter((i) => i.day === item.day && i.plan === 'A' && i.kind !== 'flight' && i.kind !== 'note' && !isRide(i) && (i.kind === 'lodging') === (item.kind === 'lodging')))
-  if (!view.canEdit || item.plan !== 'B' || !item.day || item.option_group_id || item.kind === 'flight' || !events.length) return null
+  if (!view.canEdit || item.plan !== 'B' || !item.day || item.fork_id || item.option_group_id || item.kind === 'flight' || !events.length) return null
   async function attach(event: string) {
     if (await save(async () => {
       const made = await supabase.rpc('backup_group', { p_item: event })
@@ -168,6 +175,7 @@ function PickSheet({ view, group, options, onChanged, onClose }: { view: TripVie
     if (!deleting) return setDeleting(true)
     if (await save(() => supabase.from('option_groups').delete().eq('id', group.id))) { onClose(); onChanged(); view.reload() }
   }
+  if (adding) return <AddBackup view={view} group={group} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); view.reload() }} />
   return (
     <Sheet title={group.title} onClose={onClose}>
       {view.canEdit && <label>Day<select value={day} disabled={busy} onChange={(e) => setDay(e.target.value)}>
@@ -183,10 +191,9 @@ function PickSheet({ view, group, options, onChanged, onClose }: { view: TripVie
         </li>
       })}</ul>
       {error && <p role="alert" className="error">{error}</p>}
-      {view.canEdit && (adding ? <AddBackup view={view} group={group} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); view.reload() }} />
-        : <><p className="hint">The one you pick goes on that day. The rest become its backups.</p>
+      {view.canEdit && <><p className="hint">The one you pick goes on that day. The rest become its backups.</p>
           <div className="cardlinks"><button className="more" onClick={() => setAdding(true)}>Add an option</button>
-            <button className="more quiet" disabled={busy} onClick={() => void remove()}>{deleting ? 'Tap again to split them up' : 'Keep as separate places'}</button></div></>)}
+            <button className="more quiet" disabled={busy} onClick={() => void remove()}>{deleting ? 'Tap again to split them up' : 'Keep as separate places'}</button></div></>}
     </Sheet>
   )
 }

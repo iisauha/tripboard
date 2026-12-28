@@ -76,10 +76,20 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
       const now = tables.items!.find((i) => i.id === a.p_item)!
       const group = tables.option_groups!.find((g) => g.id === now.option_group_id)!
       const before = tables.items!.find((i) => i.id === group.chosen_item_id)
-      Object.assign(now, { day: before?.day ?? group.day, start_time: now.start_time ?? (before ?? group).start_time, end_time: now.start_time ? now.end_time : before?.end_time ?? null, plan: 'A' })
-      if (before && before !== now) before.day = null
+      Object.assign(now, { day: before?.day ?? group.day, fork_id: before?.fork_id ?? null, fork_branch: before?.fork_branch ?? null, start_time: now.start_time ?? (before ?? group).start_time, end_time: now.start_time ? now.end_time : before?.end_time ?? null, plan: before?.plan ?? 'A' })
+      if (before && before !== now) Object.assign(before, { day: null, plan: 'A', fork_id: null, fork_branch: null })
       group.chosen_item_id = now.id
       return null
+    },
+    // And the forks migration.
+    start_fork: (a) => {
+      const id = randomUUID()
+      ;(tables.forks ??= []).push({ id, trip_id: TRIP, day: a.p_day, position: 0, reason: a.p_reason || null, plan: 'A', created_at: String(++made) })
+      for (const i of tables.items!) {
+        if ((a.p_items as string[]).includes(i.id as string)) Object.assign(i, { fork_id: id, fork_branch: 'A' })
+        else if (i.day === a.p_day && i.plan === 'B' && !i.fork_id) Object.assign(i, { fork_id: id, fork_branch: 'B' })
+      }
+      return id
     },
     save_expense: (a) => {
       const shares = a.p_shares as Row, paid = (a.p_paid ?? { [a.p_paid_by as string]: a.p_amount }) as Row, weights = (a.p_weights ?? {}) as Row
@@ -97,6 +107,16 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
       if (a.p_close) tables.expenses!.filter((e) => e.charged).forEach((e) => { e.settled = true })
       return id
     },
+  }
+
+  // What the database does by itself after a change to a fork or an event in one.
+  function followForks() {
+    for (const i of tables.items!) {
+      if (!i.fork_id) continue
+      const fork = tables.forks?.find((f) => f.id === i.fork_id)
+      if (fork) Object.assign(i, { day: fork.day, plan: i.fork_branch === fork.plan ? 'A' : 'B' })
+      else Object.assign(i, { fork_id: null, fork_branch: null, day: i.plan === 'B' ? null : i.day, plan: 'A' })
+    }
   }
 
   async function answer(route: Route) {
@@ -138,11 +158,13 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     if (method === 'POST') {
       const added = (Array.isArray(body) ? body : [body!]).map((r) => table === 'items' ? item(r) : { id: randomUUID(), created_at: new Date().toISOString(), created_by: ME, user_id: ME, visibility: 'shared', ...r })
       rows.push(...added)
+      followForks()
       return reply(added, 201)
     }
     const hit = rows.filter((r) => matches(r, url.searchParams))
     if (method === 'PATCH') hit.forEach((r) => Object.assign(r, body))
     if (method === 'DELETE') tables[table] = rows.filter((r) => !hit.includes(r))
+    followForks()
     return reply(hit)
   }
 

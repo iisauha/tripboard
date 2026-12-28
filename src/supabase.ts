@@ -36,7 +36,7 @@ export type TravelMode = 'walk' | 'transit' | 'taxi' | 'drive' | 'bike' | 'train
 export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string; countries?: string[] }
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null }
 export type Item = {
-  id: string; city_id: string | null; option_group_id: string | null; backup_reason?: string | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
+  id: string; city_id: string | null; option_group_id: string | null; backup_reason?: string | null; fork_id?: string | null; fork_branch?: 'A' | 'B' | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
   url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'; optional: boolean
   start_time: string | null; end_time: string | null; reserved_time: string | null; position: number; updated_at: string
   cost_per_person: number | null; currency: string | null; cost_estimated: boolean
