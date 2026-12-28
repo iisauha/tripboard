@@ -6,6 +6,7 @@ import { supabase, type Item } from '../supabase'
 import { clock, longDay } from '../time'
 import { useSave } from '../tools/live'
 import { isHeld } from './backups'
+import { eventIcon } from './eventIcons'
 import { heldWhy } from './held'
 import { inWords, otherPlan, planOf, replaceable, type Branch, type Fork } from './forks'
 import { HeldWarning, ReasonPick } from './BackupList'
@@ -51,7 +52,7 @@ export function ForkSheet({ fork, view, onClose }: { fork: Fork; view: TripView;
       <p className="lead">{longDay(fork.day)}{!view.canEdit && fork.reason ? `. Plan B${inWords(fork.reason)}.` : ''}</p>
       <div className="plans" role="group" aria-label="Look at a plan">{(['A', 'B'] as const).map((b) => (
         <button key={b} type="button" aria-pressed={shown === b} onClick={() => { setShown(b); setWarning('') }}>Plan {b}{fork.plan === b && <small>On now</small>}</button>))}</div>
-      <Lines>{events.map((i) => <Line key={i.id} badge={i.kind} title={i.title} note={isHeld(i) ? 'Booked' : null} value={clock(i.start_time)} onClick={() => view.open({ sheet: 'event', id: i.id })} />)}</Lines>
+      <Lines>{events.map((i) => <Line key={i.id} badge={eventIcon(i)} title={i.title} note={isHeld(i) ? 'Booked' : null} value={clock(i.start_time)} onClick={() => view.open({ sheet: 'event', id: i.id })} />)}</Lines>
       {!events.length && <p className="hint">Nothing in plan {shown} yet. {view.canEdit && 'Add as many events as you like.'}</p>}
       {view.canEdit && <>
         <TextButton onClick={() => { view.pickDay(fork.day); view.open({ sheet: 'add', fork: { fork_id: fork.id, fork_branch: shown } }) }}>Add to plan {shown}</TextButton>

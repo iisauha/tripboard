@@ -133,6 +133,9 @@ untrusted there.
   event's rows, green or light red (`src/trip/priority.css`). The word always leads the line under the name, since color alone
   doesn't work for everyone. It says whether an event can be skipped, never whether its time can move. The older
   `items.optional` is unused.
+- **Event icons** (`items.icon`, empty for the kind's own) are picked by tapping the icon before the name in an event's popup.
+  Food and activities have 20 each, listed in `src/trip/eventIcons.ts`. A new one also needs its shape in `Icon.tsx` and a migration for
+  the check on the column. The color always stays the kind's. Use `eventIcon(item)` wherever an event shows its icon.
 - **Popups** are built from `src/Form.tsx`: a title, rows with the answer in a pill on the right, and one main
   button. Use these parts instead of new ones. The real `select` or `input` lies invisibly over its pill, so phones
   open their own picker. What can be added, and in which order, is listed once in `src/trip/AddSheet.tsx`. Each kind has one name, in `src/kinds.ts`, for every screen.

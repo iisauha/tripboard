@@ -57,6 +57,8 @@ export type Item = {
   crossed?: Crossed[]
   // Whether it can be skipped. Not whether its time can move.
   priority?: Priority | null
+  // The one someone picked, from trip/eventIcons.ts. Empty is its kind's own.
+  icon?: string | null
   // The place's own name, set when the title is something else.
   place_name?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { iconShape, type IconName } from '../Icon'
+import { iconShape, tint, type IconName } from '../Icon'
 import { cityOn, inOrder, route, type City } from '../places/cities'
 import { PlaceArt } from '../places/PlaceArt'
 import { photoOf } from '../places/PlacePhoto'
@@ -9,6 +9,7 @@ import type { Item, OptionGroup } from '../supabase'
 import { clock, clockIn, dayAndDate, dayCount, longDay, weekdayOf } from '../time'
 import { isBackup } from '../trip/backups'
 import { placeText } from '../maps/routes'
+import { eventIcon } from '../trip/eventIcons'
 import { mapsSearch } from '../trip/links'
 import { travelTitle } from '../trip/modes'
 import { priorityNames } from '../trip/priorityNames'
@@ -58,7 +59,7 @@ const COLORS: Partial<Record<IconName, string>> = { flight: '#0a9cf5', lodging: 
 function badge(p: Paper, name: IconName, x: number, y: number) {
   const { path, offset: [dx, dy] } = iconShape(name)
   p.draw((c) => {
-    const color = COLORS[name] ?? '#1f7bf2'
+    const color = COLORS[tint(name)] ?? '#1f7bf2'
     c.fillStyle = color
     c.globalAlpha = .13
     c.beginPath(); c.arc(x + 12, y + 12, 12, 0, Math.PI * 2); c.fill()
@@ -199,7 +200,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
   }
   if (waiting.length) {
     heading('No day yet')
-    for (const i of waiting) row(p, { icon: i.kind, title: i.title, lines: i.address ? [[i.address, mapsSearch(findable(i))]] : [] })
+    for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: i.address ? [[i.address, mapsSearch(findable(i))]] : [] })
   }
   // The licences ask for the author's name and a link.
   const credits = ordered.flatMap((c) => { const { photo } = pictures.get(c.id)!; return photo ? [{ name: c.name, ...photo }] : [] })

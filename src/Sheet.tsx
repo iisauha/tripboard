@@ -3,7 +3,8 @@ import { useBackToClose } from './back'
 import { Icon } from './Icon'
 import { stopTyping } from './keyboard'
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+// `icon` goes before the title.
+export function Sheet({ title, icon, onClose, children }: { title: string; icon?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const typed = useRef(false)
   const leaving = useRef(false)
@@ -11,8 +12,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     const sheet = ref.current
     if (sheet && !sheet.open) {
       sheet.showModal()
-      // The browser picks the close button, and an iPhone draws a ring around it.
-      if (document.activeElement?.getAttribute('aria-label') === 'Close') sheet.focus()
+      // The browser picks the first button at the top, and an iPhone draws a ring around it.
+      if (document.activeElement?.closest('header')) sheet.focus()
     }
     return stopTyping
   }, [])
@@ -61,6 +62,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
             letGo(!typed.current && (far > 120 || (far > 40 && far / (e.timeStamp - drag.current.at) > .5)))
           }}
           onPointerCancel={() => { if (drag.current) letGo(false) }}>
+          {icon}
           <h2>{title}</h2>
           <button type="button" className="round small" aria-label="Close" onClick={leave}><Icon name="close" /></button>
         </header>

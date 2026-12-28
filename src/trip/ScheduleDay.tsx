@@ -8,6 +8,7 @@ import { clock, clockIn, clockRange, longDay, longWeekday } from '../time'
 import { useSave } from '../tools/live'
 import { crossOf, isCrossed, withCross } from './crossed'
 import { detailOf, hasFile, itemDetail } from './details'
+import { eventIcon } from './eventIcons'
 import { flightTrouble } from './FlightCard'
 import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
@@ -46,7 +47,7 @@ export function rowOf(e: Entry, d: Day): Row {
 }
 // A stay's end is its check-out, days later.
 const whenOf = (i: Item) => (i.start_time && i.end_time && i.kind !== 'lodging' ? clockRange(i.start_time, i.end_time) : clock(i.start_time))
-const stopRow = (i: Item): Row => ({ icon: i.kind, title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time) })
+const stopRow = (i: Item): Row => ({ icon: eventIcon(i), title: i.kind === 'lodging' ? `Check in at ${i.title}` : i.title, when: clock(i.start_time) })
 
 export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; done: boolean; now?: string; view: TripView; onRide: OpenRide }) {
   const added = view.documents.rows

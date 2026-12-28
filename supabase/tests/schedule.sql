@@ -94,6 +94,17 @@ select t.login('outsider');
 select t.touches('select priority from public.items where priority is not null', 0, 'outsider sees no marks');
 select t.touches(format('update public.items set priority = null where id = %L', t.id('dinner')), 0, 'outsider cannot clear one');
 
+-- a picked icon
+select t.login('editor');
+select t.touches(format('update public.items set icon = ''cupcake'' where id = %L', t.id('dinner')), 1, 'editor picks an icon');
+select t.denied(format('update public.items set icon = ''<svg>'' where id = %L', t.id('dinner')), 'only icons the app knows');
+select t.login('viewer');
+select t.touches(format('select 1 from public.items where id = %L and icon = ''cupcake''', t.id('dinner')), 1, 'viewer sees the icon');
+select t.touches(format('update public.items set icon = null where id = %L', t.id('dinner')), 0, 'viewer cannot change it');
+select t.login('outsider');
+select t.touches('select icon from public.items where icon is not null', 0, 'outsider sees no icons');
+select t.touches(format('update public.items set icon = null where id = %L', t.id('dinner')), 0, 'outsider cannot change one');
+
 -- ways that follow an event
 select t.login('editor');
 insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;

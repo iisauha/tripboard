@@ -8,6 +8,7 @@ import { useSave } from '../tools/live'
 import { addedBy } from './addedBy'
 import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
+import { EventIcon } from './EventIcon'
 import { FlightCard } from './FlightCard'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { PriorityRow } from './Priority'
@@ -40,7 +41,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   // Its files stay in Documents, and what it cost stays in Costs.
   const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
-    <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} onClose={onClose}>
+    <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} icon={i.kind !== 'note' && <EventIcon item={i} view={view} />} onClose={onClose}>
       {flight ? <><FlightCard f={flight} view={view} />{by && <p className="under">{by}</p>}</>
         : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}{stay && by && <> · <span className="together">{by}</span></>}</span>}{by && !(stay && i.address) && <span>{by}</span>}</p>}
       <ItemLines item={i} view={view} addNotes before={<>{stay && i.day && <>
