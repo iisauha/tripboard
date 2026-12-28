@@ -13,6 +13,7 @@ import { aftersOn, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, ty
 import type { TripView } from './view'
 
 const OTHER = 'other'
+const FOUND = 'found'
 const START = 'start'
 const place = (s: Spot | Item) => ({ address: s.address, lat: s.lat ?? null, lng: s.lng ?? null })
 
@@ -45,9 +46,9 @@ function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () 
   const [after, setAfter] = useState(afters.at(-1)?.key ?? START)
   const [picked, setPicked] = useState<string>()
   const [found, setFound] = useState<Spot>()
-  const spots = spotsOn(plan, after)
+  const spots = [...(found ? [found] : []), ...spotsOn(plan, after)]
   const where = picked && (picked === OTHER || spots.some((s) => s.key === picked)) ? picked : spots[0]?.key ?? OTHER
-  const spot = where === OTHER ? found : spots.find((s) => s.key === where)
+  const spot = spots.find((s) => s.key === where)
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -70,8 +71,8 @@ function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () 
     <Sheet title="Add travel" onClose={onClose}>
       <form onSubmit={(e) => void add(e)}>
         <Pick label="How" value={mode} disabled={busy} options={modeOptions()} onChange={(m) => setMode(m as TravelMode)} />
-        <Pick label="Where to" value={where} disabled={busy} options={whereOptions(spots, found)} onChange={setPicked} />
-        {where === OTHER && <Finder view={view} onFound={setFound} />}
+        <Pick label="Where to" value={where} disabled={busy} options={whereOptions(spots)} onChange={setPicked} />
+        {where === OTHER && <Finder view={view} onFound={(s) => { setFound(s); setPicked(FOUND) }} />}
         {afters.length > 0 && <Pick label="After" value={after} disabled={busy} options={[[START, 'Start of the day'], ...afters.map((a) => [a.key, a.title] as const)]} onChange={setAfter} />}
         {error && <p role="alert" className="error">{error}</p>}
         <Actions><button className="primary" disabled={busy || !spot || Boolean(spot.flight && !groups.rows)}>{busy ? 'Saving…' : addMode(mode)}</button></Actions>
@@ -80,14 +81,14 @@ function New({ view, plan, onClose }: { view: TripView; plan: Plan; onClose: () 
   )
 }
 
-const whereOptions = (spots: Spot[], found?: { title: string }) => [
+const whereOptions = (spots: Spot[]) => [
   ...spots.map((s) => [s.key, s.note ? `${s.title}, ${s.note}` : s.title, s.title] as const),
-  [OTHER, 'Another place', found?.title ?? 'Another place'] as const,
+  [OTHER, 'Another place'] as const,
 ]
 
 export const Finder = ({ view, onFound }: { view: TripView; onFound: (spot: Spot) => void }) => (
   <PlacePicker near={view.items.find(hasPosition)} onPick={(p) => {
-    if (p.lat !== undefined && p.lng !== undefined) onFound({ key: OTHER, title: (p.title || p.address || 'Pinned spot').slice(0, 150), address: p.address?.slice(0, 300) ?? null, lat: p.lat, lng: p.lng })
+    if (p.lat !== undefined && p.lng !== undefined) onFound({ key: FOUND, title: (p.title || p.address || 'Pinned spot').slice(0, 150), address: p.address?.slice(0, 300) ?? null, lat: p.lat, lng: p.lng })
   }} />
 )
 
