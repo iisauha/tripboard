@@ -41,7 +41,7 @@ export function ForkSheet({ fork, view, onEvent, onChanged, onClose }: {
   // Nothing here cancels a booking, so say so before leaving one behind.
   async function ask() {
     let why = ''
-    await save(async () => { why = await heldWhy(planOf(fork, otherPlan(shown), view.items), view.trip.id); return { error: null } })
+    await save(async () => { why = await heldWhy(planOf(fork, otherPlan(shown), view.items), view); return { error: null } })
     if (why) setWarning(why)
     else await turnOn()
   }

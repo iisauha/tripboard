@@ -128,7 +128,7 @@ untrusted there.
 - **Backups:** an event and its backups are one `option_groups` row. The chosen item is on a day, and
   the others have no day, a `backup_reason`, and show only inside the event. `swap_backup` trades places:
   the day always follows the event, but an item keeps its own time, booking, files, cost and map pin, so
-  swapping back restores it. Nothing is ever cancelled, and the app warns when the event is booked. It can't
+  swapping back restores it. Nothing is ever cancelled, and the app warns when the event is booked or has a file, which may be its ticket. It can't
   warn about another traveler's private booking. A stay swaps only with a stay, and flights have no backups.
   A `plan` of B without a fork is older: a spare for the whole day, until someone names its event.
 - **Fork in the road:** a `forks` row splits part of a day into two plans, each with any number of events.
