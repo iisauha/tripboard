@@ -14,7 +14,7 @@ test('a booked dinner warns, swaps, and swaps back', async ({ page }) => {
   const db = await fake(page, {
     items: [a, b, tapas({ title: 'Pizza to go', backup_reason: 'If tired' }), f, item({ title: 'Evening walk', start_time: '22:00:00' })], flights: [flight(f.id)],
     option_groups: [group({ chosen_item_id: a.id })],
-    documents: [{ id: 'd', trip_id: TRIP, item_id: a.id, kind: 'note', title: 'Table by the window', visibility: 'shared', body: 'x', created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
+    documents: [{ id: 'd', trip_id: TRIP, item_id: a.id, kind: 'note', title: 'Table by the window', visibility: 'shared', body: 'Table by the window', created_by: ME, created_at: '2030-01-01T00:00:00Z' }],
   })
   await page.goto(`trip/${TRIP}`)
   await expect(row(page, 'Dinner by the harbor')).toBeVisible()

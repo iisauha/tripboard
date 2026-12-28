@@ -184,6 +184,8 @@ test("an event's files come last, under their own heading", async ({ page }) => 
   // Links, then notes, then files.
   await expect(sheet(page).getByRole('heading', { level: 3 })).toHaveText(['Notes', 'Attached files'])
   await expect(btn(page, 'Ring twice')).toBeVisible()
+  const left = (at: string) => sheet(page).locator(at).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().left)))
+  expect(new Set(await left('.eventnotes button span')).size, 'notes line up on the left').toBe(1)
   await expect(btn(page, 'Drop off bags only')).toBeVisible()
   await expect(btn(page, 'Add notes')).toHaveCount(0)
   await files.getByRole('button', { name: /Front door/ }).click()
