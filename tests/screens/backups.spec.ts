@@ -102,18 +102,18 @@ test('adding a backup, new or saved', async ({ page }) => {
   expect(db.tables.items!.find((i) => i.title === 'Bakery')).toMatchObject({ backup_reason: "If we're tired", kind: 'food', day: null })
 })
 
-test('a saved choice nobody made waits under No day yet', async ({ page }) => {
+test('a saved choice nobody made waits under Extras', async ({ page }) => {
   const a = tapas({ title: 'One' })
   const db = await fake(page, { items: [a, tapas({ title: 'Two' })], option_groups: [group({ title: 'First night' })], option_votes: [{ trip_id: TRIP, item_id: a.id, user_id: FRIEND }] })
   await page.goto(`trip/${TRIP}`)
-  await page.getByText('No day yet').click()
+  await page.locator('.extras summary').filter({ hasText: 'Extras' }).click()
   await page.getByRole('button', { name: 'One or Two' }).click()
   await expect(sheet(page)).toContainText('Sam Sample')
   await page.getByRole('button', { name: 'Vote for Two' }).click()
   await expect.poll(() => db.tables.option_votes!.length).toBe(2)
   await page.getByRole('button', { name: 'Pick Two' }).click()
   await expect(row(page, 'Two')).toBeVisible()
-  await expect(page.getByText('No day yet')).toHaveCount(0)
+  await expect(page.locator('.extras summary').filter({ hasText: 'Extras' })).toHaveText('Extras')
 })
 
 test('backups of a deleted event wait under their own names', async ({ page }) => {
@@ -123,14 +123,14 @@ test('backups of a deleted event wait under their own names', async ({ page }) =
   await row(page, 'Dinner by the harbor').click()
   await sheet(page).getByRole('button', { name: 'Delete' }).click()
   await sheet(page).getByRole('button', { name: 'Sure?' }).click()
-  await page.getByText('No day yet').click()
+  await page.locator('.extras summary').filter({ hasText: 'Extras' }).click()
   await expect(page.getByRole('button', { name: 'Tapas around the corner or Pizza to go' })).toBeVisible()
   await expect(page.getByText('Dinner by the harbor')).toHaveCount(0)
   db.tables.option_groups![0]!.chosen_item_id = null // the database clears this by itself
   await page.getByRole('button', { name: 'Tapas around the corner or Pizza to go' }).click()
   await page.getByRole('button', { name: 'Pick Pizza to go' }).click()
   await expect(row(page, 'Pizza to go')).toContainText('7:00 PM')
-  await expect(page.getByText('No day yet')).toHaveCount(0)
+  await expect(page.locator('.extras summary').filter({ hasText: 'Extras' })).toHaveText('Extras')
 })
 
 test('a viewer sees backups but cannot swap', async ({ page }) => {

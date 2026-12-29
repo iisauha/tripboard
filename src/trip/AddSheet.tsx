@@ -14,8 +14,8 @@ export const adds: { label: string; icon: IconName; to: Open }[] = [
   { label: kindNames.flight, icon: 'flight', to: { sheet: 'flight' } },
 ]
 
-export const AddSheet = ({ view, fork, onClose }: { view: TripView; fork?: InFork; onClose: () => void }) => (
-  <Sheet title={`Add to ${fork ? `plan ${fork.fork_branch}` : longWeekday(view.day)}`} onClose={onClose}>
-    <Lines>{adds.filter((a) => !fork || a.to.sheet === 'item').map((a) => <Line key={a.label} badge={a.icon} title={a.label} onClick={() => view.open(a.to.sheet === 'item' ? { ...a.to, fork } : a.to)} />)}</Lines>
+export const AddSheet = ({ view, fork, extra, onClose }: { view: TripView; fork?: InFork; extra?: boolean; onClose: () => void }) => (
+  <Sheet title={`Add to ${extra ? 'Extras' : fork ? `plan ${fork.fork_branch}` : longWeekday(view.day)}`} onClose={onClose}>
+    <Lines>{adds.filter((a) => (extra ? a.to.sheet === 'item' && a.to.kind !== 'lodging' : !fork || a.to.sheet === 'item')).map((a) => <Line key={a.label} badge={a.icon} title={a.label} onClick={() => view.open(a.to.sheet === 'item' ? { ...a.to, fork, extra } : a.to)} />)}</Lines>
   </Sheet>
 )

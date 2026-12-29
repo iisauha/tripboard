@@ -45,7 +45,7 @@ export function DocumentsCard({ view }: { view: TripView }) {
       <header><Badge name="folder" /><h2>Documents</h2>
         <button className="cardicon add" aria-label="Add document" onClick={() => setOpen('new')}><Icon name="plus" /></button></header>
       {sorted.length > 0 ? <Lines>{(all || sorted.length <= FEW ? sorted : sorted.slice(0, FEW - 1)).map((d) => (
-        <Line key={d.id} arrow={false} icon={iconOf(d)} title={d.title} value={dayOf(d) ? dayAndDate(dayOf(d)) : d.item_id ? 'No day yet' : 'Whole trip'} onClick={() => setOpen(d.id)} />
+        <Line key={d.id} arrow={false} icon={iconOf(d)} title={d.title} value={dayOf(d) ? dayAndDate(dayOf(d)) : d.item_id ? 'Extras' : 'Whole trip'} onClick={() => setOpen(d.id)} />
       ))}</Lines> : <p className="empty">Tickets, links and notes, all in one place.</p>}
       {sorted.length > FEW && !all && <button className="more" onClick={() => setAll(true)}>See all {sorted.length}</button>}
       {open === 'new' && <AddDocument view={view} onClose={close} onSaved={changed} />}

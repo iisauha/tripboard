@@ -89,7 +89,7 @@ test('removing a fork keeps every event', async ({ page }) => {
   await page.getByRole('button', { name: 'Keep only plan B?' }).click()
   await expect(row(page, 'Plan B is on')).toHaveCount(0)
   await expect(row(page, 'Lunch at the market')).toBeVisible()
-  await expect(page.getByText(/Not scheduled yet|No day yet/)).toBeVisible()
+  await expect(page.locator('.extras summary').filter({ hasText: 'Extras' })).toHaveText('Extras1')
   expect(db.tables.items!.length).toBe(4)
 })
 
