@@ -14,6 +14,7 @@ import { mapsSearch } from '../trip/links'
 import { travelTitle } from '../trip/modes'
 import { priorityNames } from '../trip/priorityNames'
 import { modeIcon, rowOf } from '../trip/ScheduleDay'
+import { setMinutes } from '../trip/ways'
 import { buildSchedule, curb, departs, hasLeg, lands, type Entry } from '../trip/schedule'
 import { length } from '../trip/Timeline'
 import type { TripView } from '../trip/view'
@@ -189,7 +190,8 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
     d.entries.forEach((e, at) => {
       const leg = e.type === 'item' && hasLeg(d.entries, at) && e.item
       if (leg) {
-        const about = list([leg.travel_minutes !== null && length(leg.travel_minutes), leg.travel_note])
+        const minutes = setMinutes(d, leg) ?? leg.travel_minutes
+        const about = list([minutes !== null && length(minutes), leg.travel_note])
         row(p, { icon: modeIcon(leg.travel_mode), title: travelTitle(leg.travel_mode!, leg.title), lines: about ? [[about]] : [] })
       }
       const r = rowOf(e, d)

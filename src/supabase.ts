@@ -38,6 +38,8 @@ export type Crossed = 'event' | 'way' | 'bags' | 'checkout' | 'land' | 'layover'
 export type Priority = 'must' | 'optional'
 export type Trip = { id: string; title: string; start_date: string; end_date: string; home_currency: string; countries?: string[] }
 export type Member = { user_id: string; role: Role; profiles: { display_name: string } | null }
+// The rows of an event that a way can lead to.
+export type WayPart = 'event' | 'bags' | 'checkout'
 export type Item = {
   id: string; city_id: string | null; option_group_id: string | null; backup_reason?: string | null; fork_id?: string | null; fork_branch?: 'A' | 'B' | null; kind: Kind; status: Status; title: string; notes: string | null; address: string | null
   url: string | null; links?: string[]; day: string | null; plan: 'A' | 'B'
@@ -51,6 +53,9 @@ export type Item = {
   bags_time?: string | null
   // How you get here from the stop before.
   travel_mode: TravelMode | null; travel_minutes: number | null; travel_note: string | null
+  // What someone set for the way to each of its rows. The minutes only count from that row before
+  // it, and the mode is for rows travel_mode doesn't cover.
+  ways?: Partial<Record<WayPart, { from?: string; minutes?: number; mode?: TravelMode }>>
   // Set on a way to get somewhere: the event it follows.
   after_item_id?: string | null
   // The ones someone crossed off as done.

@@ -5,7 +5,8 @@ import { inOrder, type City } from '../places/cities'
 import { forgetTrip, savedTrip, updateSaved } from '../tools/offline'
 import type { useRows } from '../tools/live'
 import type { Fork } from './forks'
-import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip } from '../supabase'
+import type { Stop } from '../maps/routes'
+import { supabase, type Flight, type Item, type Kind, type Member, type Role, type Trip, type WayPart } from '../supabase'
 
 // The plan something new is added to, on a day with a fork in it.
 export type InFork = { fork_id: string; fork_branch: 'A' | 'B' }
@@ -16,8 +17,9 @@ export type Open =
   | { sheet: 'item'; kind: Kind; item?: Item; fork?: InFork }
   // Any event, whether or not it has a day.
   | { sheet: 'event'; id: string }
-  // A new way to get somewhere, a saved one, or how to reach an event.
-  | { sheet: 'travel'; item?: Item; to?: Item }
+  // A new way to get somewhere, a saved one, or how to reach an event or another of its
+  // rows. `from` is where it starts, when the day already says.
+  | { sheet: 'travel'; item?: Item; to?: Item; part?: WayPart; from?: Stop }
   // Both plans for part of a day.
   | { sheet: 'fork'; id: string }
   | { sheet: 'flight' }

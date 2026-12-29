@@ -108,8 +108,10 @@ untrusted there.
 - **Day order:** stops with a time sort by the clock. A stop without one keeps `position`, counted in
   minutes into the day, so it stays between its neighbors (`src/trip/order.ts`).
 - **Travel lines** (`WayRow` in `src/trip/Timeline.tsx`): all travel, airport rides too, is a small line with a bent arrow
-  under the event before it. Between two events with a place, `src/trip/ways.ts` guesses one when nobody saved it: a walk
-  up to 30 minutes, else Taxi/Uber, with minutes from the distance alone. A guess is never stored. When an editor opens a
+  under the event before it, with no divider around it and no clock time (that is in its popup). Between two events with a place, `src/trip/ways.ts` guesses one when nobody saved it: a walk
+  up to 30 minutes, else Taxi/Uber, with minutes from the distance alone. A guess is never stored. A tap changes
+  the way of going (`travel_mode`, or `items.ways` for a bag drop or check-out) and the minutes (`items.ways`), which count
+  only from the row they were set from, so they never move to two other places. When an editor opens a
   day, `src/maps/useSpots.ts` sends addresses without a position to the free place search, once each, and saves the exact ones.
 - **Travel** to the next event is stored on that event, and shows as that line. Any other way,
   such as "Walk back to the hotel", is an item of its own: `kind` transport with a `travel_mode`. It follows

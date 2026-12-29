@@ -34,11 +34,14 @@ async function open(page: Page, tables: Parameters<typeof fake>[1]) {
 const words = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen.drawn.join('\n'))
 // Reads the finished file back with another program than the one that wrote it.
 async function made(page: Page) {
-  const file = await page.evaluate(async () => {
+  // Copied out as text: a list of millions of numbers took half a minute.
+  const { data, ...about } = await page.evaluate(async () => {
     const f = (window as unknown as { seen: Seen }).seen.files.at(-1)!
-    return { name: f.name, type: f.type, bytes: [...new Uint8Array(await f.arrayBuffer())] }
+    const data = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.readAsDataURL(f) })
+    return { name: f.name, type: f.type, data }
   })
-  if (process.env.KEEP_PDF) writeFileSync(`${process.env.KEEP_PDF}/${file.name}`, Buffer.from(file.bytes))
+  const file = { ...about, bytes: Buffer.from(data.slice(data.indexOf(',') + 1), 'base64') }
+  if (process.env.KEEP_PDF) writeFileSync(`${process.env.KEEP_PDF}/${file.name}`, file.bytes)
   const pdf = await getDocument({ data: new Uint8Array(file.bytes), stopAtErrors: true, verbosity: 0 }).promise
   const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, n) => {
     const p = await pdf.getPage(n + 1)
