@@ -10,6 +10,7 @@ import { clock, dayAndDate } from './time'
 import { supabase, type Item, type Kind, type Trip } from './supabase'
 import { ReasonPick } from './trip/BackupList'
 import { isBackup } from './trip/backups'
+import { eventIcon } from './trip/eventIcons'
 import { positionAfter, sortDay } from './trip/order'
 import { isTravel } from './trip/schedule'
 import type { InFork } from './trip/view'
@@ -116,7 +117,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: n
         }} />
       : <form onSubmit={(e) => void save(e)} onKeyDown={doneOnReturn}>
         <fieldset className="bare" disabled={!canEdit || busy}>
-          <Chosen icon={kind} title={place.title} note={place.address} onChange={canEdit ? () => setFinding(true) : undefined} />
+          <Chosen icon={item ? eventIcon(item) : kind} title={place.title} note={place.address} onChange={canEdit ? () => setFinding(true) : undefined} />
           {placed && <NameRow value={name} place={place.title} onChange={setName} />}
           {stay ? <>
             <Ask label="Check in"><SelectPill label="Check in" value={day} options={daysFrom([...days, day], 'Not sure yet')} onChange={changeDay} />

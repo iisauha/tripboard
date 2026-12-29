@@ -9,6 +9,7 @@ import { supabase, type Item, type OptionGroup } from '../supabase'
 import { shortDay } from '../time'
 import { nameOf, useRows, useSave } from '../tools/live'
 import { about, backupsOf, choiceName, isHeld, type Choice } from './backups'
+import { eventIcon } from './eventIcons'
 import { NewFork } from './Fork'
 import { replaceable } from './forks'
 import { heldWhy } from './held'
@@ -56,7 +57,7 @@ export function BackupsSheet({ event, view, onSwapped, onFork, onClose }: { even
       <p className="lead">In case {event.title} doesn't work out.</p>
       <ul className="lines">{backups.map((i) => (
         <li key={i.id}><div>
-          <button type="button" className="spare" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}><Badge name={i.kind} />
+          <button type="button" className="spare" onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}><Badge name={eventIcon(i)} />
             <span className="name">{i.title}{about(i) && <small className={isHeld(i) ? 'held' : undefined}>{about(i)}</small>}</span></button>
           {view.canEdit && <button type="button" className="use" disabled={busy || (i.kind === 'lodging') !== (event.kind === 'lodging')} aria-label={`Use ${i.title}`} onClick={() => void ask(i)}>Use this</button>}
         </div></li>))}</ul>
@@ -109,7 +110,7 @@ function AddBackup({ view, event, group, onClose, onSaved }: { view: TripView; e
           options={[['', 'Choose'], ...free.map((i) => [i.id, i.title] as const)]} />}
       </> : <form onSubmit={(e) => void submit(e)}>
         <fieldset className="bare" disabled={busy}>
-          <Chosen icon={old?.kind ?? kind} title={old?.title ?? place.title} note={old ? old.address : place.address} onChange={() => setFinding(true)} />
+          <Chosen icon={old ? eventIcon(old) : kind} title={old?.title ?? place.title} note={old ? old.address : place.address} onChange={() => setFinding(true)} />
           {placed && !old && <NameRow value={name} place={place.title} onChange={setName} />}
           <ReasonPick label="Use it" value={reason} onChange={setReason} />
         </fieldset>
@@ -155,7 +156,7 @@ export function UndecidedRows({ view, choices, onChanged }: { view: TripView; ch
   const shown = choices.find((w) => w.group.id === open)
   return <>
     {choices.map(({ group, options }) => (
-      <li key={group.id}><button onClick={() => setOpen(group.id)}><Badge name={options[0]!.kind} />
+      <li key={group.id}><button onClick={() => setOpen(group.id)}><Badge name={eventIcon(options[0]!)} />
         <span className="name">{choiceName(options)}<small>{options.length > 1 ? `${options.length} to pick from` : 'Tap to put it on a day'}</small></span>
         <span className="when">{group.day ? shortDay(group.day) : ''}</span></button></li>))}
     {shown && <PickSheet view={view} {...shown} onChanged={onChanged} onClose={() => setOpen('')} />}
