@@ -56,11 +56,17 @@ select t.login('editor');
 select t.touches(format('update public.items set crossed = array[''event'', ''bags''] where id = %L', t.id('dinner')), 1, 'editor crosses off what is done');
 select t.denied(format('update public.items set crossed = array[''anything''] where id = %L', t.id('dinner')), 'only known rows can be crossed off');
 select t.denied(format('update public.items set crossed = null where id = %L', t.id('dinner')), 'and never nothing at all');
+select t.touches(format('update public.items set ways = ''{"event": {"from": "x", "minutes": 25}, "bags": {"mode": "taxi"}}'' where id = %L', t.id('dinner')), 1, 'editor sets how long the way takes');
+select t.denied(format('update public.items set ways = ''{"anything": 1}'' where id = %L', t.id('dinner')), 'only for known rows');
+select t.denied(format('update public.items set ways = ''[]'' where id = %L', t.id('dinner')), 'and in the known shape');
+select t.denied(format('update public.items set ways = jsonb_build_object(''event'', repeat(''x'', 2000)) where id = %L', t.id('dinner')), 'and not without end');
 select t.login('viewer');
 select t.touches(format('select 1 from public.items where id = %L and crossed = array[''event'', ''bags'']', t.id('dinner')), 1, 'viewer sees what is done');
 select t.touches(format('update public.items set crossed = ''{}'' where id = %L', t.id('dinner')), 0, 'viewer cannot bring it back');
+select t.touches(format('update public.items set ways = ''{}'' where id = %L', t.id('dinner')), 0, 'viewer cannot change how long the way takes');
 select t.login('outsider');
 select t.touches('select crossed from public.items where crossed <> ''{}''', 0, 'outsider sees nothing crossed off');
+select t.touches('select ways from public.items', 0, 'outsider sees no travel times');
 select t.touches(format('update public.items set crossed = ''{}'' where id = %L', t.id('dinner')), 0, 'outsider cannot change it');
 
 -- crossing off whole days

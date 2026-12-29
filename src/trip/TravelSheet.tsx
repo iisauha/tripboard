@@ -2,10 +2,10 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Actions, Delete, Pick } from '../Form'
 import { PlacePicker } from '../maps/PlacePicker'
 import { cityFor, nearOn } from '../maps/near'
-import { hasPosition } from '../maps/routes'
+import { hasPosition, type Stop } from '../maps/routes'
 import { locate } from '../maps/useSpots'
 import { Sheet } from '../Sheet'
-import { supabase, type Item, type OptionGroup, type TravelMode } from '../supabase'
+import { supabase, type Item, type OptionGroup, type TravelMode, type WayPart } from '../supabase'
 import { useRows, useSave } from '../tools/live'
 import { addedBy } from './addedBy'
 import { ItemBits, ItemLines } from './ItemExtras'
@@ -14,23 +14,25 @@ import { addRide } from './rides'
 import { buildSchedule, ridePlace, wayTo } from './schedule'
 import { aftersOn, fromHere, isBack, nextAfter, placeAfter, samePlace, spotsOn, wayUrl, type Spot } from './travel'
 import type { TripView } from './view'
-import { likelyMode } from './ways'
+import { length } from './Timeline'
+import { likelyMode, rowKey, setMinutes, startOf, usesMode, wayMinutes } from './ways'
 
 const OTHER = 'other'
 const FOUND = 'found'
 const START = 'start'
+const TIMES = [...Array.from({ length: 20 }, (_, n) => n + 1), 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 240, 300]
 const place = (s: Spot | Item) => ({ address: s.address, lat: s.lat ?? null, lng: s.lng ?? null, ...(s.place_name ? { place_name: s.place_name } : {}) })
 
 // A walk, train or taxi. Without `item` or `to` it asks for a new one. `item` is a saved one with
 // its own row, and `to` is an event that has the way there saved on itself.
-export function TravelSheet({ view, item, to, onClose }: { view: TripView; item?: Item; to?: Item; onClose: () => void }) {
+export function TravelSheet({ view, item, to, part = 'event', from, onClose }: { view: TripView; item?: Item; to?: Item; part?: WayPart; from?: Stop; onClose: () => void }) {
   // The latest copy of each, or nothing once it is deleted.
   const own = view.items.find((i) => i.id === item?.id)
   const event = view.items.find((i) => i.id === to?.id)
-  const day = item?.day ?? to?.day ?? view.day
+  const day = (part === 'checkout' ? to?.end_day : undefined) ?? item?.day ?? to?.day ?? view.day
   const { items, flights, cities, canEdit } = view
   const plan = useMemo(() => buildSchedule({ days: [day], items, flights, cities }).find((d) => d.day === day)!, [day, items, flights, cities])
-  return own || event ? <Saved key={day} view={view} item={own ? plan.entries.flatMap((e) => (e.type === 'item' && e.item.id === own.id ? [e.item] : []))[0] ?? own : event!} own={Boolean(own)} plan={plan} onClose={onClose} />
+  return own || event ? <Saved key={day} view={view} item={own ? plan.entries.flatMap((e) => (e.type === 'item' && e.item.id === own.id ? [e.item] : []))[0] ?? own : event!} own={Boolean(own)} part={part} start={from} plan={plan} onClose={onClose} />
     : canEdit && !item && !to ? <New view={view} plan={plan} onClose={onClose} /> : null
 }
 
@@ -97,11 +99,16 @@ export const Finder = ({ view, onFound }: { view: TripView; onFound: (spot: Spot
   }} />
 )
 
-function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item; own: boolean; plan: Plan; onClose: () => void }) {
+function Saved({ view, item, own, part, start, plan, onClose }: { view: TripView; item: Item; own: boolean; part: WayPart; start?: Stop; plan: Plan; onClose: () => void }) {
   const { busy, error, save } = useSave()
   const [finding, setFinding] = useState(false)
-  const { from } = wayTo(plan, item.id)
-  const mode = item.travel_mode ?? likelyMode(from && locate(from), locate(item))
+  const from = start ?? wayTo(plan, rowKey(item, part)).from
+  // A bag drop or a check-out goes to its stay and nowhere else.
+  const free = usesMode(item, part)
+  const picked = free ? item.travel_mode : item.ways?.[part]?.mode
+  const mode = picked ?? likelyMode(from && locate(from), locate(item))
+  const about = wayMinutes({ ...item, travel_mode: mode }, from, locate)
+  const minutes = setMinutes(plan, item, part)
   const before = plan.entries[plan.entries.findIndex((e) => e.key === item.id) - 1]?.key
   const spots = own ? spotsOn(plan, item.id) : [{ key: item.id, title: item.title, place_name: item.place_name, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item }, ...spotsOn(plan, item.id)]
   // A name someone wrote stays. One made from the way and the place follows both.
@@ -119,31 +126,43 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
     return result
   })
   const table = supabase.from('items')
-  const pickMode = (m: TravelMode) => change(() => table.update({
-    travel_mode: m, travel_minutes: null, ...(own && name ? { title: travelTitle(m, name, / back to /.test(item.title)) } : {}),
+  // Minutes for a walk say nothing about a taxi, so another way starts from the estimate again.
+  const { [part]: _, ...otherWays } = item.ways ?? {}
+  const cleared = item.ways?.[part] ? { ways: otherWays } : {}
+  const pickMode = (m: TravelMode) => change(() => table.update(!free ? { ways: { ...otherWays, [part]: { mode: m } } } : {
+    travel_mode: m, travel_minutes: null, ...cleared, ...(own && name ? { title: travelTitle(m, name, / back to /.test(item.title)) } : {}),
   }).eq('id', item.id))
+  const pickMinutes = (value: string) => change(() => table.update({
+    ...(free ? { travel_mode: mode } : {}),
+    ways: value ? { ...otherWays, [part]: { ...(free ? {} : { mode }), from: startOf(plan, rowKey(item, part)), minutes: Number(value) } }
+      : free ? otherWays : { ...otherWays, [part]: { mode } },
+  }).eq('id', item.id))
+  // Back to nothing saved. With both places known, the line then shows the estimate again.
+  const none = { ...(free ? { travel_mode: null, travel_minutes: null, travel_note: null } : {}), ...cleared }
   async function go(spot: Spot) {
     setFinding(false)
     const row = { ...(item.place_name ? { place_name: null } : {}), ...place(spot), title: travelTitle(mode, spot.title, isBack(plan, spot, before)).slice(0, 200) }
-    if (own) return void change(() => table.update(row).eq('id', item.id))
+    if (own) return void change(() => table.update({ ...row, travel_minutes: null, ...cleared }).eq('id', item.id))
     // It no longer leads to the event it was saved on, so it becomes an entry of its own.
     if (await change(async () => {
       const id = plan.entries.find((e) => e.key === before)
       const made = await table.insert({ trip_id: view.trip.id, kind: 'transport', day: plan.day, travel_mode: mode, ...row,
         ...behind(view, id && 'item' in id && id.type !== 'bags' ? id.item.id : id?.type === 'land' ? id.flight.item_id : undefined), position: placeAfter(plan, before) })
-      return made.error ? made : supabase.from('items').update({ travel_mode: null, travel_minutes: null, travel_note: null }).eq('id', item.id)
+      return made.error ? made : supabase.from('items').update(none).eq('id', item.id)
     })) onClose()
   }
   async function remove() {
-    if (await save(() => own ? table.delete().eq('id', item.id) : table.update({ travel_mode: null, travel_minutes: null, travel_note: null }).eq('id', item.id))) { onClose(); void view.reload() }
+    if (await save(() => own ? table.delete().eq('id', item.id) : table.update(none).eq('id', item.id))) { onClose(); void view.reload() }
   }
   const where = finding ? OTHER : current?.key ?? 'saved'
   return (
     <Sheet title={title} onClose={onClose}>
       {by && <p className="under">{by}</p>}
-      <Pick label="How" value={item.travel_mode ?? (own ? '' : mode)} disabled={busy || !view.canEdit} options={modeOptions(item.travel_mode)} onChange={(m) => void pickMode(m as TravelMode)} />
-      <Pick label="Where to" value={where} disabled={busy || !view.canEdit} options={[...(current ? [] : [['saved', name ?? item.address ?? 'Not set'] as const]), ...whereOptions(spots.filter((s) => !s.flight))]}
-        onChange={(key) => { const spot = spots.find((s) => s.key === key); if (key === OTHER) setFinding(true); else if (spot && key !== where) void go(spot); else setFinding(false) }} />
+      <Pick label="How" value={picked ?? (own ? '' : mode)} disabled={busy || !view.canEdit} options={modeOptions(picked)} onChange={(m) => void pickMode(m as TravelMode)} />
+      <Pick label="Est. travel time" value={minutes === null ? '' : String(minutes)} disabled={busy || !view.canEdit} onChange={(m) => void pickMinutes(m)}
+        options={[['', about === null ? 'Not set' : `About ${length(about)}`], ...TIMES.map((m) => [String(m), length(m)] as const)]} />
+      {free && <Pick label="Where to" value={where} disabled={busy || !view.canEdit} options={[...(current ? [] : [['saved', name ?? item.address ?? 'Not set'] as const]), ...whereOptions(spots.filter((s) => !s.flight))]}
+        onChange={(key) => { const spot = spots.find((s) => s.key === key); if (key === OTHER) setFinding(true); else if (spot && key !== where) void go(spot); else setFinding(false) }} />}
       {finding && <Finder view={view} onFound={(s) => void go(s)} />}
       {own && <ItemLines item={item} view={view} />}
       {!maps && <p className="hint">{own ? 'Pick a place so Google Maps can find the way.' : `${item.title} has no address yet, so Google Maps can't find it.`}</p>}
@@ -153,7 +172,7 @@ function Saved({ view, item, own, plan, onClose }: { view: TripView; item: Item;
         {maps ? <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">{maps === here ? 'Directions' : 'Route'}</a>
           : !own && view.canEdit && <button className="primary" onClick={() => view.open({ sheet: 'item', kind: item.kind, item })}>Add address</button>}
         {here && here !== maps && <a className="button" href={here} target="_blank" rel="noopener noreferrer">From here</a>}
-        {view.canEdit && item.travel_mode && <Delete disabled={busy} onDelete={() => void remove()} />}
+        {view.canEdit && (own || (free ? picked : item.ways?.[part])) && <Delete {...(!own && about !== null ? { label: 'Reset', sure: 'Reset?' } : {})} disabled={busy} onDelete={() => void remove()} />}
       </Actions>
     </Sheet>
   )

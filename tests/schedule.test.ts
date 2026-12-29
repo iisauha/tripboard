@@ -7,7 +7,7 @@ import { buildSchedule, curb, hasLeg, layovers, nowAndNext, ridePlace, rideStart
 import { detailOf, hasFile } from '../src/trip/details.ts'
 import { aftersOn, fromHere, isBack, nextAfter, placeAfter, spotsOn, wayUrl } from '../src/trip/travel.ts'
 import { clockRange, daysBetween } from '../src/time.ts'
-import { wayMinutes, waysOn } from '../src/trip/ways.ts'
+import { setMinutes, wayMinutes, waysOn } from '../src/trip/ways.ts'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id, city_id: null, option_group_id: null, kind: 'activity', status: 'idea', title: id, notes: null, address: null, url: null, day: '2030-06-02', plan: 'A',
@@ -279,6 +279,20 @@ test('travel between two places is guessed from the distance, and never where so
   // Landing leads on by itself for someone who can't add a ride.
   const s = buildSchedule({ days, items: [outItem, at('lunch', '12:00:00', -9.14)], flights: [out] })
   assert.deepEqual([...waysOn(s[1]!)].map(([key, w]) => [key, w.mode]), [['lunch', 'taxi']])
+})
+
+test('minutes someone set count only from the row they were set from', () => {
+  const at = (id: string, time: string, lng: number, over: Partial<Item> = {}) => item(id, { start_time: time, lat: 38.7, lng, ...over })
+  const line = (...items: Item[]) => [...waysOn(buildSchedule({ days, items, flights: [] })[1]!)].map(([key, w]) => [key, w.mode, w.minutes, w.typed])
+  const cafe = at('cafe', '09:00:00', -9.1)
+  const stay = at('stay', '15:00:00', -9.2, { kind: 'lodging', end_day: '2030-06-04', bags_time: '10:00:00', ways: { bags: { from: 'cafe', minutes: 12, mode: 'transit' } } })
+  assert.deepEqual(line(cafe, stay), [['stay-bags', 'transit', 12, true]])
+  // Something in between: the way of going stays, the minutes don't.
+  assert.deepEqual(line(cafe, at('museum', '09:30:00', -9.11), stay).at(-1), ['stay-bags', 'transit', 35, false])
+  const tower = at('tower', '12:00:00', -9.2, { travel_mode: 'taxi', ways: { event: { from: 'cafe', minutes: 7 } } })
+  const day = (...items: Item[]) => buildSchedule({ days, items, flights: [] })[1]!
+  assert.equal(setMinutes(day(cafe, tower), tower), 7)
+  assert.equal(setMinutes(day(cafe, at('museum', '10:00:00', -9.11), tower), tower), null)
 })
 
 test('a time range leaves out AM and PM', () => assert.equal(clockRange('12:30:00', '13:30:00'), '12:30 - 1:30'))
