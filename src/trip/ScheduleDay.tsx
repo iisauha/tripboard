@@ -12,6 +12,8 @@ import { eventIcon } from './eventIcons'
 import { flightTrouble } from './FlightCard'
 import { ForkRow } from './Fork'
 import { forkSpots } from './forks'
+import { InsideBullets } from './EventPlaces'
+import { entrance } from './inside.ts'
 import { modeName } from './modes'
 import { hasLeg, isTravel, rideTitle, rideUrl, wayTo, type Day, type End, type Entry } from './schedule'
 import { CrossIcon, CrossOff, EventRow, length, type Row } from './Timeline'
@@ -92,10 +94,10 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
     const mode = saved ? saved.travel_mode! : guess!.mode
     const from = saved && wayTo(d, e.key).from
     const set = saved ? setMinutes(d, saved) : null
-    const minutes = saved ? set ?? wayMinutes(saved, from, locate) : guess!.minutes
+    const minutes = saved ? set ?? wayMinutes(entrance(saved), from, locate) : guess!.minutes
     const target = saved ?? guess!.item
     const row: Row = {
-      icon: modeIcon(mode), done: done || Boolean(target && partOf(e) === 'event' && markOf(target.id, 'way')), route: saved ? wayUrl(from, saved, mode) : guess!.url,
+      icon: modeIcon(mode), done: done || Boolean(target && partOf(e) === 'event' && markOf(target.id, 'way')), route: saved ? wayUrl(from, entrance(saved), mode) : guess!.url,
       title: modeName(mode), way: { to: saved?.title ?? (partOf(e) === 'event' ? guess!.item?.title : undefined) ?? to, minutes, typed: saved ? set !== null : guess!.typed, edit: Boolean(target) && view.canEdit },
     }
     return <li className={item?.fork_id ? 'under inplan' : 'under'}>
@@ -121,12 +123,13 @@ export function ScheduleDay({ day: d, done, now, view, onRide }: { day: Day; don
         return <Fragment key={e.key}>
           {way}
           {split(e.key)}
-          <li className={[inplan, under && 'under'].filter(Boolean).join(' ') || undefined} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when && !row.way ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} /></li>
+          <li className={[inplan, under && 'under'].filter(Boolean).join(' ') || undefined} data-priority={row.priority ?? undefined}><EventRow row={e.key === now && !row.tone && !row.done ? { ...row, when: row.when && !row.way ? <>Now, {row.when}</> : 'Now', tone: 'good' } : row} onOpen={() => open(e)} onCross={crosses(at)} />
+            {e.type === 'item' && <InsideBullets item={e.item} done={row.done} onOpen={() => open(e)} />}</li>
         </Fragment>
       })}{split('')}</ol>}
       {error && <p role="alert" className="error">{error}</p>}
       {spare.length > 0 && <><h4 className="planb">Plan B, if you're tired or it rains</h4>
-        <ol className="timeline">{spare.map((i) => <li key={i.id} data-priority={i.priority ?? undefined}><EventRow row={{ ...stopRow(i), when: whenOf(i), priority: i.priority, detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /></li>)}</ol></>}
+        <ol className="timeline">{spare.map((i) => <li key={i.id} data-priority={i.priority ?? undefined}><EventRow row={{ ...stopRow(i), when: whenOf(i), priority: i.priority, detail: itemDetail(i, added), file: hasFile(i.id, added) }} onOpen={() => event(i.id)} /><InsideBullets item={i} onOpen={() => event(i.id)} /></li>)}</ol></>}
     </>
   )
 }

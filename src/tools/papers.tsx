@@ -88,6 +88,8 @@ function row(p: Paper, { when, icon, title, lines = [] }: { when?: string; icon:
   p.y = Math.max(p.y, top + 24) + 14
 }
 
+const insideLines = (i: Item) => (i.places ?? []).map((s): Line => [`• ${s.title}`, placeText(s) ? mapsSearch(placeText(s)) : undefined])
+
 function detailsOf(view: TripView, e: Entry): Line[] {
   if (e.type === 'layover') return [[length(e.minutes)]]
   if (e.type === 'land' || (e.type === 'item' && e.flight)) {
@@ -110,6 +112,7 @@ function detailsOf(view: TripView, e: Entry): Line[] {
   const lines: Line[] = []
   if (line) lines.push([line[0]!.toUpperCase() + line.slice(1)])
   if (i.address && !e.ride) lines.push([i.address, mapsSearch(findable(i))])
+  lines.push(...insideLines(i))
   for (const words of [i.notes, ...added.map((d) => d.body)]) if (words?.trim()) lines.push([words.trim()])
   return lines
 }
@@ -202,7 +205,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
   }
   if (waiting.length) {
     heading('Extras')
-    for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: i.address ? [[i.address, mapsSearch(findable(i))]] : [] })
+    for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: [...(i.address ? [[i.address, mapsSearch(findable(i))] as Line] : []), ...insideLines(i)] })
   }
   // The licences ask for the author's name and a link.
   const credits = ordered.flatMap((c) => { const { photo } = pictures.get(c.id)!; return photo ? [{ name: c.name, ...photo }] : [] })

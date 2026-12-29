@@ -10,6 +10,8 @@ import { BackupFor, BackupsSheet } from './BackupList'
 import { backupsOf, isBackup } from './backups'
 import { EventIcon } from './EventIcon'
 import { FlightCard } from './FlightCard'
+import { AddInside, InsideRows } from './EventPlaces'
+import { canHold, entrance } from './inside.ts'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { PriorityRow } from './Priority'
 import { isRide } from './schedule'
@@ -28,6 +30,7 @@ function when(i: Item) {
 // What it costs is in Costs. Ways to get somewhere have their own sheets, TravelSheet and Transfers.
 export function EventSheet({ id, view, onClose }: { id: string; view: TripView; onClose: () => void }) {
   const [backups, setBackups] = useState(false)
+  const [adding, setAdding] = useState(false)
   const { busy, error, save } = useSave()
   const i = view.items.find((x) => x.id === id)
   if (!i) return null
@@ -37,14 +40,15 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
   const by = addedBy(view, i)
   const spares = backupsOf(i, view.items)
   const backable = view.canEdit && !flight && Boolean(i.day) && (i.plan === 'A' || Boolean(i.fork_id)) && i.kind !== 'note' && !isRide(i)
-  const maps = fromHere(flight ? { title: '', address: `${flight.from_airport} airport` } : i.kind === 'note' ? undefined : i, i.travel_mode)
+  // Without a place of its own, the first one inside is where to go.
+  const maps = fromHere(flight ? { title: '', address: `${flight.from_airport} airport` } : i.kind === 'note' ? undefined : i, i.travel_mode) ?? fromHere(i.places && entrance(i), i.travel_mode)
   // Its files stay in Documents, and what it cost stays in Costs.
   const remove = async () => { if (await save(() => supabase.from('items').delete().eq('id', id), "Couldn't delete it. Try again.")) { onClose(); void view.reload() } }
   return (
     <Sheet title={flight ? `Flight to ${airport(flight.to_airport)?.city ?? flight.to_airport}` : i.title} icon={i.kind !== 'note' && <EventIcon item={i} view={view} />} onClose={onClose}>
       {flight ? <><FlightCard f={flight} view={view} />{by && <p className="under">{by}</p>}</>
         : <p className="under">{!(stay && i.day) && <span>{when(i)}</span>}{i.address && <span>{i.address}{stay && by && <> · <span className="together">{by}</span></>}</span>}{by && !(stay && i.address) && <span>{by}</span>}</p>}
-      <ItemLines item={i} view={view} addNotes before={<>{stay && i.day && <>
+      <ItemLines item={i} view={view} addNotes before={<><InsideRows item={i} view={view} />{stay && i.day && <>
         {i.bags_time && <Line icon="bag" title={`Drop bags ${dayAndDate(i.day)}`} value={clock(i.bags_time)} />}
         <Line icon="calendar" title={`Check in ${dayAndDate(i.day)}`} value={clock(i.start_time)} />
         {i.end_day && <Line icon="calendar" title={`Check out ${dayAndDate(i.end_day)}`} value={clock(i.end_time)} />}
@@ -52,7 +56,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
         {spares.length > 0 && <Line icon="bulb" title={`${spares.length === 1 ? 'Backup' : 'Backups'}: ${spares.map((b) => b.title).join(', ')}`} onClick={() => setBackups(true)} />}
       </ItemLines>
       <BackupFor item={i} view={view} onDone={onClose} />
-      <ItemBits item={i} view={view} onBackup={backable ? () => setBackups(true) : undefined} />
+      <ItemBits item={i} view={view} onBackup={backable ? () => setBackups(true) : undefined} onPlace={view.canEdit && canHold(i) ? () => setAdding(true) : undefined} />
       {error && <p role="alert" className="error">{error}</p>}
       <Actions>
         {maps && <a className="button primary" href={maps} target="_blank" rel="noopener noreferrer">Directions</a>}
@@ -60,6 +64,7 @@ export function EventSheet({ id, view, onClose }: { id: string; view: TripView; 
         {view.canEdit && <button className={i.kind === 'note' ? 'wide' : undefined} onClick={() => view.open({ sheet: 'item', kind: i.kind, item: i })}>Edit</button>}
         {view.canEdit && <Delete sure="Sure?" disabled={busy} onDelete={() => void remove()} />}
       </Actions>
+      {adding && <AddInside item={i} view={view} onClose={() => setAdding(false)} />}
       {backups && <BackupsSheet event={i} view={view} onSwapped={(now) => { setBackups(false); view.open({ sheet: 'event', id: now.id }) }}
         onFork={(id) => { setBackups(false); void view.forks.reload(); view.open({ sheet: 'fork', id }) }} onClose={() => setBackups(false)} />}
     </Sheet>

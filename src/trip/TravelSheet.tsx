@@ -8,6 +8,7 @@ import { Sheet } from '../Sheet'
 import { supabase, type Item, type OptionGroup, type TravelMode, type WayPart } from '../supabase'
 import { useRows, useSave } from '../tools/live'
 import { addedBy } from './addedBy'
+import { entrance } from './inside.ts'
 import { ItemBits, ItemLines } from './ItemExtras'
 import { addMode, modeOptions, placeIn, travelTitle } from './modes'
 import { addRide } from './rides'
@@ -103,11 +104,13 @@ function Saved({ view, item, own, part, start, plan, onClose }: { view: TripView
   const { busy, error, save } = useSave()
   const [finding, setFinding] = useState(false)
   const from = start ?? wayTo(plan, rowKey(item, part)).from
+  // Where that is, for an event with places inside.
+  const goal = part === 'event' ? entrance(item) : item
   // A bag drop or a check-out goes to its stay and nowhere else.
   const free = usesMode(item, part)
   const picked = free ? item.travel_mode : item.ways?.[part]?.mode
-  const mode = picked ?? likelyMode(from && locate(from), locate(item))
-  const about = wayMinutes({ ...item, travel_mode: mode }, from, locate)
+  const mode = picked ?? likelyMode(from && locate(from), locate(goal))
+  const about = wayMinutes({ ...goal, travel_mode: mode }, from, locate)
   const minutes = setMinutes(plan, item, part)
   const before = plan.entries[plan.entries.findIndex((e) => e.key === item.id) - 1]?.key
   const spots = own ? spotsOn(plan, item.id) : [{ key: item.id, title: item.title, place_name: item.place_name, address: item.address, lat: item.lat ?? null, lng: item.lng ?? null, item }, ...spotsOn(plan, item.id)]
@@ -117,7 +120,7 @@ function Saved({ view, item, own, part, start, plan, onClose }: { view: TripView
   const title = own ? item.title : travelTitle(mode, item.title)
   // A way saved on an event has no author of its own.
   const by = own && addedBy(view, item)
-  const maps = wayUrl(from, item, mode), here = fromHere(item, mode)
+  const maps = wayUrl(from, goal, mode), here = fromHere(goal, mode)
 
   // Saved right away, and busy until the new state is here.
   const change = (work: () => PromiseLike<{ error: unknown }>) => save(async () => {

@@ -89,6 +89,38 @@ select t.login('editor');
 select t.denied(format('update public.crossed_days set trip_id = %L', t.id('trip2')), 'a crossed off day cannot move to another trip');
 select t.touches('delete from public.crossed_days', 1, 'editor brings the day back');
 
+-- places inside an event
+select t.login('editor');
+insert into t.v (k, id) values ('inside', gen_random_uuid());
+insert into public.item_places (id, trip_id, item_id, title, lat, lng) values (t.id('inside'), t.id('trip'), t.id('dinner'), 'Tile house', 1, 2);
+select t.touches(format('update public.item_places set title = ''Wave house'', position = 3 where id = %L', t.id('inside')), 1, 'editor changes a place inside');
+select t.denied(format('insert into public.item_places (trip_id,item_id,title) values (%L,%L,''  '')', t.id('trip'), t.id('dinner')), 'a place inside needs a name');
+select t.denied(format('update public.item_places set lat = null where id = %L', t.id('inside')), 'and a whole position or none');
+select t.denied(format('update public.item_places set trip_id = %L', t.id('trip2')), 'a place inside cannot move to another trip');
+select t.denied(format('update public.item_places set item_id = %L', t.id('dinner')), 'or to another event');
+select t.login('viewer');
+select t.touches('select * from public.item_places', 1, 'viewer sees places inside');
+select t.denied(format('insert into public.item_places (trip_id,item_id,title) values (%L,%L,''x'')', t.id('trip'), t.id('dinner')), 'viewer cannot add one');
+select t.touches('update public.item_places set title = ''x''', 0, 'viewer cannot change one');
+select t.touches('delete from public.item_places', 0, 'viewer cannot remove one');
+select t.login('outsider');
+select t.touches('select * from public.item_places', 0, 'outsider sees no places inside');
+select t.denied(format('insert into public.item_places (trip_id,item_id,title) values (%L,%L,''x'')', t.id('trip'), t.id('dinner')), 'outsider cannot add one');
+select t.denied(format('insert into public.item_places (trip_id,item_id,title) values (%L,%L,''x'')', t.id('trip2'), t.id('dinner')), 'nor hang one on another trip''s event through a trip of their own');
+select t.touches('update public.item_places set title = ''x''', 0, 'outsider cannot change one');
+select t.touches('delete from public.item_places', 0, 'outsider cannot remove one');
+set role anon;
+select set_config('request.jwt.claims', '', false);
+select t.denied('select * from public.item_places', 'signed out: no places inside');
+set role authenticated;
+select t.login('editor');
+insert into t.v (k, id) values ('walkabout', gen_random_uuid());
+insert into public.items (id, trip_id, title) values (t.id('walkabout'), t.id('trip'), 'Walkabout');
+insert into public.item_places (trip_id, item_id, title) values (t.id('trip'), t.id('walkabout'), 'Gate');
+delete from public.items where id = t.id('walkabout');
+select t.touches('select * from public.item_places', 1, 'places inside go with their event');
+select t.touches('delete from public.item_places', 1, 'editor removes one');
+
 -- must-do or optional
 select t.login('editor');
 select t.touches(format('update public.items set priority = ''must'' where id = %L', t.id('dinner')), 1, 'editor marks a must-do');

@@ -1,10 +1,11 @@
 import type { Flight, Item, TravelMode } from '../supabase'
 import type { Day } from '../trip/schedule'
+import { stopsOf } from '../trip/inside.ts'
 import { airportSpots } from './airportSpots.ts'
 import { legEstimate, MOST_STOPS, routeParts, routeStops, samePlace, type Leg, type Stop } from './routes.ts'
 
-// `label` says what you do there, when the title is only the place.
-export type DayStop = Stop & { airport?: boolean; label?: string; visit?: 'bags' | 'checkin' }
+// `label` says what you do there, when the title is only the place. `inside` is the id of a place inside an event.
+export type DayStop = Stop & { airport?: boolean; label?: string; visit?: 'bags' | 'checkin'; inside?: string }
 export type DayRoute = {
   stops: DayStop[]
   // Events the route can't include, because nobody said where they are.
@@ -53,7 +54,12 @@ export function dayRoute(day: Day): DayRoute {
   const missing: string[] = []
   const add = (s: DayStop) => routes.at(-1)!.push(s)
   const land = (f: Flight) => routes.push([airportStop(f.to_airport)])
-  const visit = (i: Item) => { if (routeStops([i]).length) add(i.kind === 'lodging' ? { ...i, label: `Check in at ${i.title}`, visit: 'checkin' } : i); else if (i.kind !== 'note') missing.push(i.title) }
+  const visit = (i: Item) => {
+    const stops = stopsOf(i)
+    if (i.kind === 'lodging' && stops.length) add({ ...i, label: `Check in at ${i.title}`, visit: 'checkin' })
+    else if (stops.length) stops.forEach(add)
+    else if (i.kind !== 'note') missing.push(i.title)
+  }
 
   // The day starts where you slept.
   if (day.woke) add({ ...day.woke, travel_mode: null })

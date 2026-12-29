@@ -6,6 +6,7 @@ import { airportCities } from '../src/airports.ts'
 import { airportSpots } from '../src/maps/airportSpots.ts'
 import { dayRoute } from '../src/maps/dayRoute.ts'
 import { buildSchedule } from '../src/trip/schedule.ts'
+import { waysOn } from '../src/trip/ways.ts'
 
 const D = '2030-06-04'
 const item = (id: string, time: string | null, lat: number | null, over: Partial<Item> = {}) => ({
@@ -117,4 +118,23 @@ test('an airport ride goes to the picked place', () => {
 
 test('every airport the app knows has a spot for its number on the map', () => {
   assert.equal(Object.keys(airportSpots).length, airportCities.length)
+})
+
+const inside = (id: string, lat: number | null, over = {}) => ({ id, item_id: 'x', title: id, address: null, lat, lng: lat === null ? null : 2, position: 0, ...over })
+test('places inside an event are stops, in place of an area but after a real address', () => {
+  const area = item('Old quarter', '10:00', 1.5, { address: 'Old quarter, Sampletown', places: [inside('Tile house', 1.02), inside('Just an idea', null), inside('Wave house', 1.03)] })
+  const [a, c] = [item('A', '09:00', 1.01), item('C', '12:00', 1.04)]
+  assert.deepEqual(names(route([a, area, c])), ['A', 'Tile house', 'Wave house', 'C'])
+  assert.deepEqual(names(route([a, { ...area, address: '12 Sample St, Sampletown' }, c])), ['A', 'Old quarter', 'Tile house', 'Wave house', 'C'])
+  // Without a place that can be found, the event itself stays.
+  assert.deepEqual(names(route([a, { ...area, places: [inside('Just an idea', null)] }, c])), ['A', 'Old quarter', 'C'])
+  // And an event with no place of its own is no longer missing.
+  assert.deepEqual(route([a, { ...area, address: null, lat: null, lng: null }, c]).missing, [])
+})
+test('travel lines go to the first place inside and leave from the last', () => {
+  const area = item('Old quarter', '10:00', 1.5, { places: [inside('Tile house', 1.02), inside('Wave house', 1.03)] })
+  const d = buildSchedule({ days: [D], items: [item('A', '09:00', 1.01), area, item('C', '12:00', 1.04)], flights: [] })[0]!
+  const ends = (key: string) => { const q = new URL(waysOn(d).get(key)!.url!).searchParams; return [q.get('origin'), q.get('destination')] }
+  assert.deepEqual(ends('Old quarter'), ['1.01,2', '1.02,2'])
+  assert.deepEqual(ends('C'), ['1.03,2', '1.04,2'])
 })

@@ -23,8 +23,9 @@ export function ItemLines({ item, view, before, children, addNotes }: { item: It
 }
 
 // The small buttons that add one more thing to an event. Viewers can add files of their own.
-export function ItemBits({ item, view, onBackup }: { item: Item; view: TripView; onBackup?: () => void }) {
-  if (!view.documents.rows && !onBackup) return null
-  return <div className="bits"><AttachmentButtons itemId={item.id} view={view} />
+export function ItemBits({ item, view, onBackup, onPlace }: { item: Item; view: TripView; onBackup?: () => void; onPlace?: () => void }) {
+  if (!view.documents.rows && !onBackup && !onPlace) return null
+  return <div className="bits">{onPlace && <button type="button" aria-label="Add place inside" onClick={onPlace}><Icon name="plus" />Place</button>}
+    <AttachmentButtons itemId={item.id} view={view} />
     {onBackup && <button type="button" aria-label="Add backup" onClick={onBackup}><Icon name="plus" />Backup</button>}</div>
 }

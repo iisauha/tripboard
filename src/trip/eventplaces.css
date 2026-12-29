@@ -1,0 +1,13 @@
+/* Places inside an event, as bullets that start under its name. */
+.inside, .inside:hover:not(:disabled) { display: block; width: 100%; min-height: 0; margin-top: -.375rem; padding: 0 0 .75rem 3.125rem; border-radius: .5rem; background: none; color: var(--quiet); font-size: .9375rem; font-weight: 400; line-height: 1.6; text-align: left; }
+.inside > span { position: relative; display: block; padding-left: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inside > span:not(.rest)::before { content: ''; position: absolute; left: .125rem; top: .625rem; width: .3125rem; height: .3125rem; border-radius: 50%; background: #9aa5a8; }
+.inside.done > span:not(.rest) { text-decoration: line-through; text-decoration-color: var(--danger); }
+.rows > .extra:has(> .inside) { flex-wrap: wrap; }
+
+/* A row each in the popup: the place, then its directions. */
+.lines > .insiderow { display: flex; align-items: center; }
+.lines > .insiderow > button { flex: 1; min-width: 0; width: auto; }
+.lines > .insiderow > .routelink { flex: none; width: auto; gap: .25rem; padding-left: .75rem; font-size: .9375rem; }
+.lines > .insiderow > .routelink > .icon { color: inherit; }
+@media (max-width: 350px) { .insiderow > .routelink span { display: none; } }
