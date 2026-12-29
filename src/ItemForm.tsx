@@ -18,11 +18,11 @@ import type { InFork } from './trip/view'
 const asks: Partial<Record<Kind, string>> = { food: 'Restaurant, or paste a link', lodging: 'Hotel, or paste a link', note: 'What to remember' }
 const MAX_LINKS = 11 // One main link plus ten more.
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
-type Props = { trip: Trip; items: Item[]; cities: City[]; days: string[]; item?: Item; fork?: InFork; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { trip: Trip; items: Item[]; cities: City[]; days: string[]; item?: Item; fork?: InFork; extra?: boolean; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 // Adds or edits one event: which place, which day, what time. Everything else an event can
 // have is added from its own popup, so saving here writes only the fields shown here.
-export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
+export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: newKind, day: openDay, canEdit, onClose, onSaved }: Props) {
   const kind = item?.kind ?? newKind
   const stay = kind === 'lodging'
   const backup = Boolean(item && isBackup(item))
@@ -34,7 +34,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind,
   const [name, setName] = useState(item?.title ?? '')
   const placed = Boolean(place.address) || place.lat !== undefined
   const [moved, setMoved] = useState(false) // Another place was chosen, not only another name.
-  const [day, setDay] = useState(item ? item.day ?? '' : openDay)
+  const [day, setDay] = useState(item ? item.day ?? '' : extra ? '' : openDay)
   const [time, setTime] = useState(hm(item?.start_time))
   const [endDay, setEndDay] = useState(item?.end_day ?? '')
   const [end, setEnd] = useState(hm(item?.end_time))
@@ -42,6 +42,8 @@ export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind,
   const [after, setAfter] = useState<string | null>(null) // null until it is picked
   const [reason, setReason] = useState(item?.backup_reason ?? '')
 
+  // An extra is looked for around the day it was added from.
+  const around = day || (extra ? openDay : '')
   // Something added outside the trip's dates, such as the night before, keeps its day.
   const daysFrom = (list: string[], none: string): Options => [['', none], ...[...new Set(list)].filter(Boolean).sort().map((d) => [d, dayAndDate(d)] as const)]
   const sameDay = (i: Item) => i.day === day && i.plan === (item?.plan ?? 'A')
@@ -103,7 +105,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind,
   return (
     <Sheet title={heading} onClose={onClose}>
       {finding ? <FindPlace start={place.title} icon={kind === 'note' ? 'note' : 'pin'} placeholder={asks[kind] ?? 'Place, or paste a link'} keep={place.address ?? (place.lat === undefined ? undefined : 'the same place')} search={kind !== 'note'}
-        near={nearOn(day, items, cities)} city={cityFor(day, cities)}
+        near={nearOn(around, items, cities)} city={cityFor(around, cities)}
         onFound={(found, renamed) => {
           // A name someone chose stays when the place changes. The place's own name doesn't.
           const chosen = placed ? name.trim() && name !== place.title : item && name
@@ -124,7 +126,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, kind: newKind,
             <Ask label="Check out"><SelectPill label="Check out" value={endDay} disabled={!day} options={daysFrom([...days.filter((d) => d > day), endDay], 'Not set')} onChange={setEndDay} />
               <TimePill label="Check-out time" value={end} disabled={!endDay} onChange={setEnd} /></Ask>
           </> : <>
-            <Pick label="Day" value={day} options={daysFrom([...days, day], 'Not sure yet')} onChange={changeDay} />
+            <Pick label="Day" value={day} options={daysFrom([...days, day], 'None, in Extras')} onChange={changeDay} />
             <PickTime label={item ? 'Starts' : 'Time'} value={time} onChange={setTime} />
             {item && time && <Ask label={end && end < time ? 'Ends the next day' : 'Ends'}><TimePill label="Ends" value={end} empty="Not set" onChange={setEnd} /></Ask>}
             {item && placeable && <Pick label="After" value={after ?? currentAfter()} onChange={setAfter}

@@ -81,3 +81,11 @@ test('someone who can only look sees the icon but cannot change it', async ({ pa
   await expect(page.getByRole('dialog').locator('header .badge.activity')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Change icon' })).toHaveCount(0)
 })
+
+test('something kept in Extras shows its picked icon too', async ({ page }) => {
+  await fake(page, { items: [item({ title: 'Old fort', day: null, icon: 'castle' }), item({ title: 'Side street', day: null })] })
+  await page.goto(`trip/${TRIP}`)
+  const [fort, street] = ['Old fort', 'Side street'].map((t) => page.locator('li.extra', { hasText: t }))
+  await expect(fort!).toHaveCount(1)
+  expect(await shape(fort!)).not.toBe(await shape(street!))
+})

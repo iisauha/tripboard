@@ -201,7 +201,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
     p.y += 14
   }
   if (waiting.length) {
-    heading('No day yet')
+    heading('Extras')
     for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: i.address ? [[i.address, mapsSearch(findable(i))]] : [] })
   }
   // The licences ask for the author's name and a link.
