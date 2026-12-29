@@ -106,8 +106,8 @@ test('an event without a time can be put after another one', async ({ page }) =>
   await expect(sheet(page).last().getByLabel('After')).toHaveValue(b.id)
   await sheet(page).last().getByLabel('After').selectOption(a.id)
   await save(page).click()
-  await expect.poll(() => Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeGreaterThan(1)
-  expect(Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeLessThan(2)
+  await expect.poll(() => Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeLessThan(2) // it starts at 3
+  expect(Number(db.tables.items!.find((i) => i.id === c.id)!.position)).toBeGreaterThan(1)
 })
 
 test('typing sends nothing, Find searches once, and picking a place puts it on the map', async ({ page }) => {

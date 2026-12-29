@@ -1,6 +1,7 @@
 import { airportStop } from '../maps/dayRoute.ts'
 import { directionsUrl, hasPosition, legEstimate, routeStops, samePlace, travelMinutes, type Stop } from '../maps/routes.ts'
 import type { Item, TravelMode, WayPart } from '../supabase'
+import { entrance, exit } from './inside.ts'
 import { hasLeg, isTravel, type Day, type Entry } from './schedule.ts'
 
 // The travel lines between events. Nothing here is stored: a way nobody saved is a guess from the
@@ -21,7 +22,7 @@ function endsOf(e: Entry): { at?: Stop; after?: Stop } {
       if (e.flight) return { at: airportStop(e.flight.from_airport), after: e.overnight ? undefined : airportStop(e.flight.to_airport) }
       // A ride is the way itself, so nothing leads to it.
       if (e.ride) return { after: e.ride.end === 'to_airport' ? airportStop(e.ride.flight.from_airport) : here(e.ride.place) }
-      return isTravel(e.item) ? { after: here(e.item) } : { at: here(e.item), after: here(e.item) }
+      return isTravel(e.item) ? { after: here(e.item) } : { at: here(entrance(e.item)), after: here(exit(e.item)) }
     case 'land': return { after: airportStop(e.flight.to_airport) }
     case 'bags': return { at: here(e.item), after: here(e.item) }
     // Without a time nobody said when they go back to check out.

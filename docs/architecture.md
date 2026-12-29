@@ -126,6 +126,10 @@ untrusted there.
   "Easy to forget" and "Extras" (`DayExtras.tsx`).
 - **Extras** are the items without a day: ideas for the whole trip, the same list under every day. They stay out of the schedule,
   the day's route and the travel lines until someone gives them a day. Each has its own directions from where the phone is (`fromHere`).
+- **Places inside an event** (`item_places`, `src/trip/EventPlaces.tsx`) are for an activity or food that covers several, such as exploring one
+  part of town. They show as bullets under its row, and in its popup each has its own directions from here. They have an order but
+  no times. On the day's route and map they are the stops, in place of the event, which is only an area. An event with a house number
+  stays a stop before them (`src/trip/inside.ts`). Travel lines lead to the first and leave from the last. Deleting the event deletes them.
 - **Added by:** an event's popup says who added it (`src/trip/addedBy.ts`), from `items.created_by`. The database sets that
   on insert and `keep_creator` stops anyone changing it. It is hidden on a trip with one person, and says "a former traveler" for someone who left.
 - **Crossing off:** a row's icon is its checkbox, and the red X shows for everyone on the trip. `items.crossed` lists which

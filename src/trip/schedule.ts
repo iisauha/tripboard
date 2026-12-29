@@ -1,6 +1,7 @@
 import type { Flight, Item, OptionGroup, TravelMode } from '../supabase'
 import { isoToZoned, zonedToIso } from '../time.ts'
 import { directionsUrl, routeStops } from '../maps/routes.ts'
+import { exit } from './inside.ts'
 import { freshTitle, modeName, placeIn } from './modes.ts'
 import { sortKey } from './order.ts'
 
@@ -217,17 +218,17 @@ export const hasLeg = (entries: Entry[], n: number) => {
 // What one stop is reached from: the row above it, and the last stop with a place. The day
 // starts where you slept, unless you land somewhere first.
 export function wayTo(d: Day, key: string): { prev?: Item; from?: Item } {
-  const placed = (i: Item) => routeStops([i]).length > 0
+  const placed = (i: Item) => routeStops([exit(i)]).length > 0
   const b = d.planB.findIndex((i) => i.id === key)
   const spare = d.planB[b]
   const before = d.planB.slice(0, Math.max(b, 0)).filter((i) => i.fork_id === spare!.fork_id)
-  if (spare && (before.length || !spare.fork_id)) return { prev: before.at(-1), from: before.filter(placed).at(-1) }
+  if (spare && (before.length || !spare.fork_id)) return { prev: before.at(-1), from: before.filter(placed).map(exit).at(-1) }
   let prev: Item | undefined
   let from = d.woke && placed(d.woke) ? d.woke : undefined
   for (const e of d.entries) {
     // The first event of a waiting plan is reached from where the plans split.
     if (e.key === key || (spare && (e.type === 'item' && e.item.fork_id === spare.fork_id || e.at > sortKey(spare)))) break
-    if (e.type === 'item' && !e.flight) { prev = e.item; if (placed(e.item)) from = e.item }
+    if (e.type === 'item' && !e.flight) { prev = e.item; if (placed(e.item)) from = exit(e.item) }
     else if (e.type === 'bags') { if (placed(e.item)) from = e.item }
     else if (e.type === 'item' || e.type === 'land') { prev = undefined; from = undefined }
   }

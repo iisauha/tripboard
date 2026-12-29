@@ -68,7 +68,10 @@ export type Item = {
   place_name?: string | null
   // From a chosen place or a pasted link. Clear both when the address is retyped.
   lat?: number | null; lng?: number | null
+  // The places inside it, in the order you go. Not a column: view.ts puts them here.
+  places?: ItemPlace[]
 }
+export type ItemPlace = { id: string; item_id: string; title: string; address: string | null; lat: number | null; lng: number | null; position: number }
 // Options for one slot. With a flight, they are the rides for one end of it.
 export type OptionGroup = {
   id: string; title: string; day: string | null; start_time: string | null; chosen_item_id: string | null

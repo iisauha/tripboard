@@ -4,7 +4,7 @@ import { findStop } from './places'
 import { hasPosition, placeText, type Stop } from './routes'
 
 export type Spot = { lat: number; lng: number }
-export type Placed = { stop: Stop; spot: Spot }[]
+export type Placed = { stop: DayStop; spot: Spot }[]
 
 // A spot found for a vague address, such as only a street or a part of town, is a guess. It
 // would replace the address in Google Maps links, so it is never saved.

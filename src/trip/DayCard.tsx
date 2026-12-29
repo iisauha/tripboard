@@ -70,12 +70,21 @@ export function DayCard({ view }: { view: TripView }) {
   // Only fills in what is still missing. An event renamed or moved in the meantime no longer
   // matches, so it is left alone. If saving fails, the map just looks again next time.
   async function savePlaces(placed: Placed) {
-    await Promise.allSettled(placed.map(({ stop, spot }) => supabase.from('items').update(spot)
-      .eq('trip_id', trip.id).eq('title', stop.title).eq('address', stop.address ?? '').is('lat', null)))
+    await Promise.allSettled(placed.map(({ stop, spot }) => stop.inside
+      ? supabase.from('item_places').update(spot).eq('id', stop.inside).eq('address', stop.address ?? '').is('lat', null)
+      : supabase.from('items').update(spot).eq('trip_id', trip.id)
+        .eq('title', stop.title).eq('address', stop.address ?? '').is('lat', null)))
     void view.reload()
   }
   // Puts every event at this address on the map by hand. Nothing when no event holds the place.
   function handPlace(stop: DayStop) {
+    const { inside } = stop
+    if (inside) return async (spot: { lat: number; lng: number }) => {
+      const { data, error } = await supabase.from('item_places').update(spot).eq('id', inside).select('id')
+      if (error || !data.length) return false
+      await view.reload()
+      return true
+    }
     const text = placeText(stop)
     const ids = items.filter((i) => !hasPosition(i) && i.address && placeText(i) === text).map((i) => i.id)
     if (!ids.length) return undefined

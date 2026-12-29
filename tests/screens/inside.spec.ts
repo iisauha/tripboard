@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fake, item, TRIP } from './fake.ts'
+
+const sheet = (page: Page) => page.getByRole('dialog').last()
+const day = (page: Page) => page.locator('.page:not([inert])')
+const bullets = (page: Page) => day(page).locator('.inside > span')
+const place = (item_id: unknown, title: string, position: number, over = {}) =>
+  ({ id: `p${position}`, trip_id: TRIP, item_id, title, address: `${title}, Old quarter, Sampletown`, lat: 41 + position / 100, lng: 2, position, ...over })
+
+test('places are found and added inside an event, one after another', async ({ page }) => {
+  const db = await fake(page, { items: [item({ title: 'Explore the old quarter', address: 'Old quarter, Sampletown', lat: 41.1, lng: 2.1 })] })
+  await page.route(/komoot/, (route) => route.fulfill({ json: { features: [{ geometry: { coordinates: [2.11, 41.11] }, properties: { name: 'Tile house', street: 'Sample Street', housenumber: '4', city: 'Sampletown' } }] } }))
+  await page.goto(`trip/${TRIP}`)
+  await day(page).getByRole('button', { name: /^Explore/ }).click()
+  await sheet(page).getByRole('button', { name: 'Add place inside' }).click()
+  await sheet(page).getByRole('textbox').fill('tile house')
+  await sheet(page).getByRole('button', { name: /^Find/ }).click()
+  await sheet(page).getByRole('button', { name: /^Tile house/ }).click()
+  await expect(sheet(page)).toContainText('Added Tile house.')
+  await sheet(page).getByRole('textbox').fill('Wave house')
+  await sheet(page).getByRole('button', { name: /^Just use/ }).click()
+  await expect(sheet(page)).toContainText('Added Tile house, Wave house.')
+  await sheet(page).getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(sheet(page).locator('.insiderow')).toHaveCount(2)
+  // Only a place that can be found has a way there, and it starts from the phone.
+  const links = sheet(page).getByRole('link', { name: /^Directions to/ })
+  await expect(links).toHaveCount(1)
+  const url = new URL((await links.getAttribute('href'))!)
+  expect(url.searchParams.get('destination')).toContain('Sample Street 4')
+  expect(url.searchParams.has('origin')).toBe(false)
+  expect(db.tables.item_places).toMatchObject([{ title: 'Tile house', lat: 41.11, item_id: db.tables.items![0]!.id }, { title: 'Wave house', address: null, lat: null }])
+  await sheet(page).getByRole('button', { name: 'Close' }).click()
+  await expect(bullets(page)).toHaveText(['Tile house', 'Wave house'])
+})
+
+test('places inside are the stops of the day, and can be moved up and removed', async ({ page }) => {
+  const area = item({ title: 'Explore', address: 'Old quarter, Sampletown', lat: 41.5, lng: 2, start_time: '10:00:00' })
+  const db = await fake(page, { items: [area, item({ title: 'Lunch', kind: 'food', address: '9 Hill Road, Sampletown', lat: 41.05, lng: 2, start_time: '13:00:00' })],
+    item_places: [place(area.id, 'Tile house', 1), place(area.id, 'Wave house', 2)] })
+  await page.goto(`trip/${TRIP}`)
+  await expect(day(page).locator('.routerow')).toContainText('3 stops')
+  await day(page).locator('.inside').click()
+  await sheet(page).getByRole('button', { name: /^Wave house/ }).click()
+  await sheet(page).getByRole('button', { name: 'Move up' }).click()
+  await expect(bullets(page)).toHaveText(['Wave house', 'Tile house'])
+  await sheet(page).getByRole('button', { name: /^Tile house/ }).click()
+  await sheet(page).getByRole('button', { name: 'Remove' }).click()
+  await sheet(page).getByRole('button', { name: 'Sure?' }).click()
+  await expect(bullets(page)).toHaveText(['Wave house'])
+  expect(db.tables.item_places).toHaveLength(1)
+})
+
+test('a viewer sees them in Extras too, but cannot add or change any', async ({ page }) => {
+  const area = item({ title: 'Explore', day: null })
+  await fake(page, { items: [area], item_places: [place(area.id, 'Tile house', 1), place(area.id, 'Wave house', 2)] }, { role: 'viewer' })
+  await page.goto(`trip/${TRIP}`)
+  await page.locator('.extras summary').filter({ hasText: 'Extras' }).click()
+  await page.locator('.extras .inside').click()
+  await expect(sheet(page).getByRole('button', { name: 'Add place inside' })).toHaveCount(0)
+  await sheet(page).getByRole('button', { name: /^Wave house/ }).click()
+  await expect(sheet(page).getByRole('link', { name: 'Directions' })).toBeVisible()
+  await expect(sheet(page).getByRole('button', { name: /Move up|Remove/ })).toHaveCount(0)
+})
+
+for (const width of [320, 393]) test(`long names fit a screen ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 })
+  const area = item({ title: 'Explore the old quarter and everything around it', start_time: '10:00:00', end_time: '13:00:00' })
+  await fake(page, { items: [area, item({ title: 'Later' })], item_places: Array.from({ length: 9 }, (_, n) => place(area.id, `The house with the very long name number ${n} on the corner`, n + 1)) })
+  await page.goto(`trip/${TRIP}`)
+  await expect(bullets(page)).toHaveCount(7)
+  await expect(bullets(page).last()).toHaveText('3 more')
+  // Bullets start under the event's name.
+  const left = (s: string) => day(page).locator(s).first().evaluate((e) => e.getBoundingClientRect().left)
+  expect(Math.abs(await left('.inside > span') - await left('.stophead .name'))).toBeLessThan(1.5)
+  const inside = (s: string) => page.locator(s).evaluateAll((all) => all.every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth }))
+  expect(await inside('.page:not([inert]) .inside, .page:not([inert]) .inside > span')).toBe(true)
+  await day(page).locator('.inside').click()
+  expect(await inside('dialog .insiderow *, dialog .bits button')).toBe(true)
+  expect(await page.locator('dialog .bits button').evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
+  expect(await sheet(page).evaluate((e) => e.getBoundingClientRect().height / innerHeight)).toBeLessThanOrEqual(.751)
+})
