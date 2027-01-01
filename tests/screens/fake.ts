@@ -159,7 +159,13 @@ export async function fake(page: Page, start: Tables = {}, options: { role?: str
     writes.push({ method, table, body })
     if (method === 'POST') {
       const added = (Array.isArray(body) ? body : [body!]).map((r) => table === 'items' ? item(r) : { id: randomUUID(), created_at: new Date().toISOString(), created_by: ME, user_id: ME, visibility: 'shared', ...r })
-      rows.push(...added)
+      // An upsert takes the place of the row it meets.
+      const once = url.searchParams.get('on_conflict')?.split(',')
+      for (const r of added) {
+        const old = once && rows.find((x) => once.every((c) => x[c] === (r as Row)[c]))
+        if (old) Object.assign(old, { ...r, id: old.id })
+        else rows.push(r)
+      }
       followForks()
       return reply(added, 201)
     }
