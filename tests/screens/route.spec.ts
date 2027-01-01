@@ -201,6 +201,9 @@ test('the route can start and end at any stop, by tapping or dragging, and keeps
 
   // Kept after a fresh start, and followed when an event moves in between.
   db.tables.items![4]!.start_time = '11:30:00'
+  await expect(sheet).toHaveCount(0)
+  // The closed sheet takes its step out of the history, which would cut a reload short.
+  await page.waitForFunction(() => !(history.state as { sheet?: number } | null)?.sheet)
   await page.reload()
   await expect.poll(through).toEqual([2, 3, 5, 4])
   await row.getByRole('button', { name: /^Day route/ }).click()
