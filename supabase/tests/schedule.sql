@@ -166,6 +166,20 @@ select t.login('outsider');
 select t.touches('select icon from public.items where icon is not null', 0, 'outsider sees no icons');
 select t.touches(format('update public.items set icon = null where id = %L', t.id('dinner')), 0, 'outsider cannot change one');
 
+-- the day an extra is for
+select t.login('editor');
+insert into t.v (k, id) values ('extra', gen_random_uuid());
+insert into public.items (id, trip_id, title, extra_day) values (t.id('extra'), t.id('trip'), 'Lookout', '2030-06-02');
+select t.touches(format('update public.items set extra_day = ''2030-06-03'' where id = %L', t.id('extra')), 1, 'editor moves an extra to another day');
+select t.login('viewer');
+select t.touches(format('select 1 from public.items where id = %L and extra_day = ''2030-06-03''', t.id('extra')), 1, 'viewer sees the day of an extra');
+select t.touches(format('update public.items set extra_day = null where id = %L', t.id('extra')), 0, 'viewer cannot change it');
+select t.login('outsider');
+select t.touches('select extra_day from public.items where extra_day is not null', 0, 'outsider sees no extras');
+select t.touches(format('update public.items set extra_day = null where id = %L', t.id('extra')), 0, 'outsider cannot change one');
+select t.login('editor');
+delete from public.items where id = t.id('extra');
+
 -- ways that follow an event
 select t.login('editor');
 insert into t.v (k, id) select x, gen_random_uuid() from unnest(array['walk', 'show', 'theirs']) x;

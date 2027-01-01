@@ -127,8 +127,10 @@ untrusted there.
   same height (`src/trip/Timeline.tsx`): its name, one short line of details (`details.ts`, at most two things), and
   its time. Everything else is in `EventSheet.tsx`. Under the day sit
   "Easy to forget" and "Extras" (`DayExtras.tsx`).
-- **Extras** are the items without a day: ideas for the whole trip, the same list under every day. They stay out of the schedule,
-  the day's route and the travel lines until someone gives them a day. Each has its own directions from where the phone is (`fromHere`).
+- **Extras** are ideas that are not on the itinerary: items whose `day` is empty. `extra_day` says which day an extra is for, and it shows
+  only under that day. Without one, or when that day is no longer in the trip, it shows under every day as "Any day", so none gets lost.
+  They stay out of the schedule, the day's route and the travel lines until someone gives them a `day`. Each has its own directions
+  from where the phone is (`fromHere`).
 - **Places inside an event** (`item_places`, `src/trip/EventPlaces.tsx`) are for an activity or food that covers several, such as exploring one
   part of town. They show as bullets under its row, and in its popup each has its own directions from here. They have an order but
   no times. On the day's route and map they are the stops, in place of the event, which is only an area. An event with a house number

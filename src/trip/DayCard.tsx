@@ -123,7 +123,7 @@ export function DayCard({ view }: { view: TripView }) {
         </>
       }}</DayPages>
     </section>
-    <DayExtras view={view} hints={hints.filter((h) => h.day === day)} groups={rows ?? []} onRide={setRide} onHidden={() => void hidden.reload()} onAlarm={alarms.reload} onGroups={() => void reload()} />
+    <DayExtras view={view} day={day} days={days} hints={hints.filter((h) => h.day === day)} groups={rows ?? []} onRide={setRide} onHidden={() => void hidden.reload()} onAlarm={alarms.reload} onGroups={() => void reload()} />
     {ride && <RideSheet view={view} {...ride} group={rows?.find((g) => g.flight_item_id === ride.flight.item_id && g.leg === ride.end)}
       onChanged={reload} onClose={() => setRide(null)} />}
   </>

@@ -122,6 +122,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
   const ordered = inOrder(cities)
   const days = buildSchedule({ days: view.days, items, flights, groups, cities })
   const waiting = items.filter((i) => !i.day && !isBackup(i) && !i.option_group_id)
+    .sort((a, b) => (a.extra_day ?? '9').localeCompare(b.extra_day ?? '9'))
   await loadFont(trip.title + route(cities).join(''))
   let missing = false
   const pictures = new Map(await Promise.all(ordered.map(async (city) => {
@@ -205,7 +206,7 @@ export async function itineraryPaper(view: TripView, groups: OptionGroup[]) {
   }
   if (waiting.length) {
     heading('Extras')
-    for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: [...(i.address ? [[i.address, mapsSearch(findable(i))] as Line] : []), ...insideLines(i)] })
+    for (const i of waiting) row(p, { icon: eventIcon(i), title: i.title, lines: [...(i.extra_day ? [[`For ${dayAndDate(i.extra_day)}`] as Line] : []), ...(i.address ? [[i.address, mapsSearch(findable(i))] as Line] : []), ...insideLines(i)] })
   }
   // The licences ask for the author's name and a link.
   const credits = ordered.flatMap((c) => { const { photo } = pictures.get(c.id)!; return photo ? [{ name: c.name, ...photo }] : [] })
