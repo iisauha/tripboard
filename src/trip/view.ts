@@ -14,9 +14,9 @@ export type InFork = { fork_id: string; fork_branch: 'A' | 'B' }
 
 // Sheets that can slide up over the trip. Add a line here and one in Sheets.tsx.
 export type Open =
-  // `extra` adds an idea without a day.
-  | { sheet: 'add'; fork?: InFork; extra?: boolean }
-  | { sheet: 'item'; kind: Kind; item?: Item; fork?: InFork; extra?: boolean }
+  // `extra` adds an idea for that day, off the itinerary.
+  | { sheet: 'add'; fork?: InFork; extra?: string }
+  | { sheet: 'item'; kind: Kind; item?: Item; fork?: InFork; extra?: string }
   // Any event, whether or not it has a day.
   | { sheet: 'event'; id: string }
   // A new way to get somewhere, a saved one, or how to reach an event or another of its

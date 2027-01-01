@@ -18,7 +18,7 @@ import type { InFork } from './trip/view'
 const asks: Partial<Record<Kind, string>> = { food: 'Restaurant, or paste a link', lodging: 'Hotel, or paste a link', note: 'What to remember' }
 const MAX_LINKS = 11 // One main link plus ten more.
 const hm = (t: string | null | undefined) => t?.slice(0, 5) ?? ''
-type Props = { trip: Trip; items: Item[]; cities: City[]; days: string[]; item?: Item; fork?: InFork; extra?: boolean; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
+type Props = { trip: Trip; items: Item[]; cities: City[]; days: string[]; item?: Item; fork?: InFork; extra?: string; kind: Kind; day: string; canEdit: boolean; onClose: () => void; onSaved: () => void }
 
 // Adds or edits one event: which place, which day, what time. Everything else an event can
 // have is added from its own popup, so saving here writes only the fields shown here.
@@ -35,6 +35,9 @@ export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: n
   const placed = Boolean(place.address) || place.lat !== undefined
   const [moved, setMoved] = useState(false) // Another place was chosen, not only another name.
   const [day, setDay] = useState(item ? item.day ?? '' : extra ? '' : openDay)
+  // The day it is an idea for while it is not on the itinerary. Taken off a day, it stays with that day.
+  const [extraDay, setExtraDay] = useState(item ? item.extra_day ?? item.day ?? '' : extra ?? '')
+  const idea = !day && !stay && !backup
   const [time, setTime] = useState(hm(item?.start_time))
   const [endDay, setEndDay] = useState(item?.end_day ?? '')
   const [end, setEnd] = useState(hm(item?.end_time))
@@ -43,7 +46,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: n
   const [reason, setReason] = useState(item?.backup_reason ?? '')
 
   // An extra is looked for around the day it was added from.
-  const around = day || (extra ? openDay : '')
+  const around = day || extraDay
   // Something added outside the trip's dates, such as the night before, keeps its day.
   const daysFrom = (list: string[], none: string): Options => [['', none], ...[...new Set(list)].filter(Boolean).sort().map((d) => [d, dayAndDate(d)] as const)]
   const sameDay = (i: Item) => i.day === day && i.plan === (item?.plan ?? 'A')
@@ -74,6 +77,7 @@ export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: n
       title, ...(renamed || item?.place_name ? { place_name: renamed ? place.title : null } : {}), day: day || null, start_time: time || null,
       end_time: stay ? (endDay && end) || null : (time && end) || null,
       ...(stay ? { end_day: endDay || null } : {}),
+      ...(idea ? { extra_day: extraDay || null } : item?.extra_day ? { extra_day: null } : {}),
       ...(stay && bags !== hm(item?.bags_time) ? { bags_time: bags || null } : {}),
       position: day && !time ? positionAfter(others, after ?? currentAfter()) : item?.position ?? 0,
       ...(!item || moved ? { address: place.address ?? null, lat: place.lat ?? null, lng: place.lng ?? null } : {}),
@@ -127,8 +131,9 @@ export function ItemForm({ trip, items, cities, days, item, fork, extra, kind: n
               <TimePill label="Check-out time" value={end} disabled={!endDay} onChange={setEnd} /></Ask>
           </> : <>
             <Pick label="Day" value={day} options={daysFrom([...days, day], 'None, in Extras')} onChange={changeDay} />
-            <PickTime label={item ? 'Starts' : 'Time'} value={time} onChange={setTime} />
-            {item && time && <Ask label={end && end < time ? 'Ends the next day' : 'Ends'}><TimePill label="Ends" value={end} empty="Not set" onChange={setEnd} /></Ask>}
+            {idea ? <Pick label="Extra for" value={extraDay} options={daysFrom([...days, extraDay], 'Any day')} onChange={setExtraDay} />
+              : <PickTime label={item ? 'Starts' : 'Time'} value={time} onChange={setTime} />}
+            {item && !idea && time && <Ask label={end && end < time ? 'Ends the next day' : 'Ends'}><TimePill label="Ends" value={end} empty="Not set" onChange={setEnd} /></Ask>}
             {item && placeable && <Pick label="After" value={after ?? currentAfter()} onChange={setAfter}
               options={[['', 'First thing'], ...others.map((i) => [i.id, `${i.start_time ? `${clock(i.start_time)} ` : ''}${i.title}`, i.title] as const)]} />}
           </>}
