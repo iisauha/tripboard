@@ -87,6 +87,9 @@ untrusted there.
   A flight splits it. One link holds one way of travelling, so a mixed day opens by car.
   Two events in a row at one place are one stop, except dropping bags and checking in, which each
   get a number. Google still gets that place once.
+  Tapping the row picks where it starts and ends (`RoutePicker.tsx`), kept in `day_routes` for everyone on the trip. Each end is the id of a
+  stop, not a place in line, so the route follows the day. An empty end is the day's own, and so is one whose stop was deleted. The day's map
+  shows the same stops. A viewer's choice lasts until they leave the page.
 - **What Google gets per stop** (`placeText` in `src/maps/routes.ts`): the address when it has a
   house number, or the place's name with it when it only names the area, so stops show as real
   places. Coordinates are the fallback when neither would surely find the right spot. Typed titles

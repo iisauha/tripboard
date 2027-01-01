@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { Flight, Item, OptionGroup } from '../src/supabase.ts'
 import { airportCities } from '../src/airports.ts'
 import { airportSpots } from '../src/maps/airportSpots.ts'
-import { dayRoute } from '../src/maps/dayRoute.ts'
+import { dayRoute, type Ends } from '../src/maps/dayRoute.ts'
 import { buildSchedule } from '../src/trip/schedule.ts'
 import { waysOn } from '../src/trip/ways.ts'
 
@@ -17,8 +17,8 @@ const flight = (id: string, over: Partial<Flight> = {}) => ({
   item_id: id, flight_number: 'XX1', from_airport: 'AAA', to_airport: 'BBB', from_time_zone: 'UTC', to_time_zone: 'UTC',
   departs_at: `${D}T12:00:00Z`, arrives_at: `${D}T14:00:00Z`, ...over,
 }) as Flight
-const route = (items: Item[], flights: Flight[] = [], groups: OptionGroup[] = [], day = D) =>
-  dayRoute(buildSchedule({ days: ['2030-06-03', D, '2030-06-05'], items, flights, groups }).find((d) => d.day === day)!)
+const route = (items: Item[], flights: Flight[] = [], groups: OptionGroup[] = [], day = D, ends?: Ends) =>
+  dayRoute(buildSchedule({ days: ['2030-06-03', D, '2030-06-05'], items, flights, groups }).find((d) => d.day === day)!, ends)
 const names = (r: ReturnType<typeof route>) => r.stops.map((s) => s.title)
 const mode = (url: string | undefined) => new URL(url!).searchParams.get('travelmode')
 const hotel = item('Hotel', '15:00', 1, { kind: 'lodging', day: '2030-06-03', end_day: '2030-06-05' })
@@ -137,4 +137,21 @@ test('travel lines go to the first place inside and leave from the last', () => 
   const ends = (key: string) => { const q = new URL(waysOn(d).get(key)!.url!).searchParams; return [q.get('origin'), q.get('destination')] }
   assert.deepEqual(ends('Old quarter'), ['1.01,2', '1.02,2'])
   assert.deepEqual(ends('C'), ['1.03,2', '1.04,2'])
+})
+
+test('a picked start and end cut the hotel and airport off, and follow the day', () => {
+  const day = [hotel, item('A', '09:00', 1.01), item('Lost', '09:30', null), item('B', '10:00', 1.02), item('C', '11:00', 1.03), item('Lost too', '12:00', null)]
+  const f = item('Fly', '20:00', null, { kind: 'flight' })
+  const cut = (items: Item[], start: string | null, end: string | null) => route([...items, f], [flight('Fly', { departs_at: `${D}T20:00:00Z`, arrives_at: `${D}T22:00:00Z` })], [], D, { start, end })
+  assert.deepEqual(names(cut(day, 'A', 'C')), ['A', 'B', 'C'])
+  assert.deepEqual(cut(day, 'A', 'C').missing, ['Lost'])
+  assert.deepEqual(cut(day, null, 'B').stops.map((s) => s.title), ['Hotel', 'A', 'B'])
+  // A new event in between joins in. Ends that swapped places keep what is between them.
+  assert.deepEqual(names(cut([...day, item('New', '10:30', 1.5)], 'A', 'C')), ['A', 'B', 'New', 'C'])
+  assert.deepEqual(names(cut(day, 'C', 'A')), ['A', 'B', 'C'])
+  // An end that was deleted falls back to the day's own.
+  const gone = cut(day, 'deleted', 'B')
+  assert.deepEqual([gone.from, names(gone)], [0, ['Hotel', 'A', 'B']])
+  // Only the flight itself is between its two airports.
+  assert.deepEqual(cut(day, 'Fly-from', 'Fly-to').parts(5), [])
 })

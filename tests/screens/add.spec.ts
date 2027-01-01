@@ -308,7 +308,7 @@ test('the name starts as the place, and changing it keeps the street for the map
   const full = 'Rua Example, 4000-001 Porto, Portugal'
   expect(db.tables.items![0]).toMatchObject({ title: 'Dinner with friends', place_name: 'Rua Example', address: full, lat: 41 })
   await expect(names).toHaveText(['Dinner with friends', 'Walk to Museum', 'Museum', 'Walk back to Dinner with friends'])
-  const q = new URL((await page.locator('.page:not([inert])').getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
+  const q = new URL((await page.locator('.page:not([inert])').getByRole('link', { name: 'Open Whole day route' }).getAttribute('href'))!).searchParams
   expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual([full, '3 Sample St, Porto', full])
 
   // Emptied, it goes back to the place's own name.

@@ -10,9 +10,9 @@ test('one tap opens the whole day, and it follows a new time and a swapped backu
   const db = await fake(page, { items: [a, b, Object.assign(c, { option_group_id: 'g' }), spare, item({ title: 'Lunch', start_time: '11:30:00' })],
     option_groups: [{ id: 'g', trip_id: TRIP, title: 'Stop 3', day: '2030-06-03', start_time: '11:00:00', chosen_item_id: c.id }] })
   await page.goto(`trip/${TRIP}`)
-  const row = page.getByRole('link', { name: /Whole day route/ })
+  const row = page.getByRole('link', { name: 'Open Whole day route' })
   const link = async () => { const q = new URL((await row.getAttribute('href'))!).searchParams; return [q.get('origin'), q.get('waypoints'), q.get('destination')] }
-  await expect(row).toContainText('Lunch has no place yet')
+  await expect(page.locator('.routerow')).toContainText('Lunch has no place yet')
   expect(await link()).toEqual([at(1), at(2), at(3)])
 
   // Moved by hand, in the event itself.
@@ -32,8 +32,8 @@ test('one tap opens the whole day, and it follows a new time and a swapped backu
 test('a long day says how it opens and loses no stop', async ({ page, isMobile }) => {
   await fake(page, { items: stops(8) })
   await page.goto(`trip/${TRIP}`)
-  if (!isMobile) return expect(page.getByRole('link', { name: /Whole day route/ })).toHaveAttribute('href', /waypoints=/)
-  await page.getByRole('button', { name: /Whole day route/ }).click()
+  if (!isMobile) return expect(page.getByRole('link', { name: 'Open Whole day route' })).toHaveAttribute('href', /waypoints=/)
+  await page.getByRole('button', { name: 'Open Whole day route' }).click()
   const sheet = page.getByRole('dialog')
   const all = new URL((await sheet.getByRole('link', { name: 'Open all 8 stops' }).getAttribute('href'))!).searchParams
   expect(all.get('waypoints')!.split('|')).toEqual([2, 3, 4, 5, 6, 7].map(at))
@@ -54,7 +54,7 @@ test('the link carries addresses, and the open map looks up the stops that only 
     return r.fulfill({ json: { features: q.startsWith('Sample Cafe') ? [{ geometry: { coordinates: [2.02, 41.01] }, properties: { name: 'Sample Cafe' } }] : [] } })
   })
   await page.goto(`trip/${TRIP}`)
-  const q = new URL((await page.getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
+  const q = new URL((await page.getByRole('link', { name: 'Open Whole day route' }).getAttribute('href'))!).searchParams
   expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual(['12 Example St, Sampletown', 'Sample Cafe, Old Quarter, Sampletown', '9 Lost St, Sampletown'])
   expect(asked).toEqual([])
   await page.getByRole('button', { name: /map/i }).first().click()
@@ -77,8 +77,8 @@ test('landing, dropping bags and checking in are three stops, on the route and o
     option_groups: [{ id: 'g', trip_id: TRIP, title: 'Ride', day: '2030-06-03', flight_item_id: fly.id, leg: 'from_airport', chosen_item_id: ride.id }] })
   await page.goto(`trip/${TRIP}`)
   await page.getByRole('button', { name: 'Monday, Jun 3', exact: true }).click()
-  const row = page.locator('.page:not([inert])').getByRole('link', { name: /Whole day route/ })
-  await expect(row).toContainText('3 stops by car')
+  const row = page.locator('.page:not([inert])').getByRole('link', { name: 'Open Whole day route' })
+  await expect(page.locator('.page:not([inert]) .routerow')).toContainText('3 stops by car')
   const q = new URL((await row.getAttribute('href'))!).searchParams
   expect([q.get('origin'), q.get('waypoints'), q.get('destination')]).toEqual(['LIS airport', null, '1 Sample Street, Sampletown'])
   await page.locator('.page:not([inert])').getByRole('button', { name: /map/i }).first().click()
@@ -103,7 +103,7 @@ test('a typed address nobody finds still works: saved, sent to Google Maps, and 
   await sheet.getByRole('button', { name: 'Add food', exact: true }).click()
   await expect(sheet).toHaveCount(0)
   expect(db.tables.items!.at(-1)).toMatchObject({ address: '9 Lost Lane, Sampletown', lat: null })
-  const q = new URL((await page.getByRole('link', { name: /Whole day route/ }).getAttribute('href'))!).searchParams
+  const q = new URL((await page.getByRole('link', { name: 'Open Whole day route' }).getAttribute('href'))!).searchParams
   expect(q.get('destination')).toBe('9 Lost Lane, Sampletown')
 
   await page.getByRole('button', { name: /map/i }).first().click()
@@ -148,4 +148,63 @@ test('every item gives directions from where you are, without the app asking for
   if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/dir-none-${test.info().project.name}.png` }) }
   await sheet.getByRole('button', { name: 'Add address' }).click()
   await expect(sheet.getByRole('textbox').first()).toBeVisible()
+})
+
+test('the route can start and end at any stop, by tapping or dragging, and keeps to it when the day changes', async ({ page }) => {
+  const names = ['Hotel breakfast', 'Museum of sample things', 'Market lunch', 'Old town', 'Dinner by the sea']
+  const db = await fake(page, { items: stops(5).map((s, i) => Object.assign(s, { title: names[i], address: `${i + 1} Sample Street, Sampletown` })) })
+  await page.goto(`trip/${TRIP}`)
+  const row = page.locator('.page:not([inert]) .routerow')
+  const sheet = page.getByRole('dialog')
+  const through = async () => { const q = new URL((await row.getByRole('link').getAttribute('href'))!).searchParams; return [q.get('origin'), ...(q.get('waypoints')?.split('|') ?? []), q.get('destination')].map((s) => Number(s![0])) }
+  expect(await through()).toEqual([1, 2, 3, 4, 5])
+  await row.getByRole('button', { name: /^Whole day route/ }).click()
+  await sheet.getByRole('list', { name: 'Pick the start' }).getByRole('button', { name: /^Museum/ }).click()
+  await sheet.getByRole('list', { name: 'Pick the end' }).getByRole('button', { name: /^Old town/ }).click()
+  await expect(sheet.getByRole('link', { name: /^Open 3 stops/ })).toBeVisible()
+  await expect.poll(through).toEqual([2, 3, 4])
+  await expect.poll(() => db.tables.day_routes?.length).toBe(1)
+  if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: `/tmp/pick-${test.info().project.name}.png` }) }
+
+  // B, one stop down, and A can't pass it.
+  const drag = async (n: number, rows: number) => {
+    const box = (await sheet.locator('.grab').nth(n).boundingBox())!
+    await page.mouse.move(box.x + 14, box.y + 14)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 14, box.y + 14 + rows * 52, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+  }
+  await drag(1, 1)
+  await expect.poll(through).toEqual([2, 3, 4, 5])
+  await drag(1, -1)
+  await drag(0, 4)
+  await expect.poll(through).toEqual([3, 4])
+  await drag(0, -1)
+  await expect.poll(through).toEqual([2, 3, 4])
+  // With a finger, the sheet stays put and doesn't scroll away from it.
+  if (test.info().project.name === 'phone') {
+    const touch = await page.context().newCDPSession(page)
+    const box = (await sheet.locator('.grab').nth(1).boundingBox())!
+    const send = (type: string, y: number) => touch.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + 14, y }] })
+    await send('touchStart', box.y + 14)
+    for (let n = 1; n <= 6; n++) await send('touchMove', box.y + 14 + n * 9)
+    await send('touchEnd', 0)
+    await expect.poll(through).toEqual([2, 3, 4, 5])
+    await page.waitForTimeout(300)
+    await drag(1, -1)
+    await expect.poll(through).toEqual([2, 3, 4])
+  }
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(row).toContainText('Museum of sample things to Old town')
+  if (process.env.SHOT) { await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await page.screenshot({ path: `/tmp/row-${test.info().project.name}.png` }) }
+
+  // Kept after a fresh start, and followed when an event moves in between.
+  db.tables.items![4]!.start_time = '11:30:00'
+  await page.reload()
+  await expect.poll(through).toEqual([2, 3, 5, 4])
+  await row.getByRole('button', { name: /^Day route/ }).click()
+  await sheet.getByRole('button', { name: 'Whole day', exact: true }).click()
+  await expect.poll(through).toEqual([1, 2, 3, 5, 4])
+  await expect.poll(() => db.tables.day_routes!.length).toBe(0)
 })

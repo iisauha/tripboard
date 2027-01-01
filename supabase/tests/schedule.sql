@@ -89,6 +89,29 @@ select t.login('editor');
 select t.denied(format('update public.crossed_days set trip_id = %L', t.id('trip2')), 'a crossed off day cannot move to another trip');
 select t.touches('delete from public.crossed_days', 1, 'editor brings the day back');
 
+-- where a day's route starts and ends
+select t.login('editor');
+insert into public.day_routes (trip_id, day, start_stop) values (t.id('trip'), '2030-06-01', t.id('dinner')::text || '-out');
+select t.touches(format('insert into public.day_routes (trip_id,day,end_stop) values (%L,''2030-06-01'',%L) on conflict (trip_id,day) do update set end_stop = excluded.end_stop', t.id('trip'), t.id('dinner')), 1, 'editor changes where the route ends');
+select t.denied('update public.day_routes set start_stop = ''my hotel''', 'a route end is an id, never words');
+select t.denied(format('update public.day_routes set trip_id = %L', t.id('trip2')), 'a route cannot move to another trip');
+select t.login('viewer');
+select t.touches('select * from public.day_routes', 1, 'viewer sees where the route starts');
+select t.denied(format('insert into public.day_routes (trip_id,day) values (%L,''2030-06-02'')', t.id('trip')), 'viewer cannot set a route');
+select t.touches('update public.day_routes set end_stop = null', 0, 'viewer cannot change a route');
+select t.touches('delete from public.day_routes', 0, 'viewer cannot remove a route');
+select t.login('outsider');
+select t.touches('select * from public.day_routes', 0, 'outsider sees no routes');
+select t.denied(format('insert into public.day_routes (trip_id,day) values (%L,''2030-06-02'')', t.id('trip')), 'outsider cannot set a route');
+select t.touches('update public.day_routes set end_stop = null', 0, 'outsider cannot change a route');
+select t.touches('delete from public.day_routes', 0, 'outsider cannot remove a route');
+set role anon;
+select set_config('request.jwt.claims', '', false);
+select t.denied('select * from public.day_routes', 'signed out: no routes');
+set role authenticated;
+select t.login('editor');
+select t.touches('delete from public.day_routes', 1, 'editor goes back to the whole day');
+
 -- places inside an event
 select t.login('editor');
 insert into t.v (k, id) values ('inside', gen_random_uuid());
